@@ -23,7 +23,6 @@ import {
   getThemeLabel,
   getEraLabel,
 } from '../../lib/homepage-filters';
-import { getListingHoverVideo } from '../../lib/listing-hover-videos';
 import { PORTAL_ICON_URL, MINDSCAPES_ICON_URL } from '../../design-system/patterns/Header/header-nav-assets';
 import { HeaderRightSlotWithUserMenu } from '../HeaderRightSlotWithUserMenu';
 import { ListingCardSkeleton } from '../ListingCardSkeleton';
@@ -110,7 +109,6 @@ function Card({ listing, priority, variants, shouldReduceMotion, onOpen }: CardP
         image={listing.image}
         imageLoading={priority ? 'eager' : 'lazy'}
         imageFetchPriority={priority ? 'high' : 'auto'}
-        hoverVideo={listing.hoverVideo}
         title={listing.title}
         year={listing.date}
         rating={listing.rating}
