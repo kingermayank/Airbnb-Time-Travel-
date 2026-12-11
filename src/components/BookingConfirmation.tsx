@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useDeviceType } from '../hooks/use-mobile';
+import { InteractiveVehicleCharm } from './warp/InteractiveVehicleCharm';
+import type { TeleportationMethodId } from './warp/types';
 
 interface BookingConfirmationProps {
   className?: string;
@@ -20,11 +22,21 @@ interface BookingConfirmationProps {
   onShareClick?: () => void;
   /** Optional handler to replay the chosen vehicle's 3D warp sequence */
   onReplayWarp?: () => void;
+  /** Chosen teleportation vehicle ID for the interactive 3D miniature charm */
+  vehicleMethod?: TeleportationMethodId;
+  /** Optional handler to switch teleportation vehicle directly from confirmation */
+  onSwitchVehicle?: (method: TeleportationMethodId) => void;
   /** Chosen teleportation vehicle label */
   vehicleLabel?: string;
   /** Queue position for this listing (e.g. "You're number 747 on the waiting list") — shown in title area when > 0 */
   queuePosition?: number | null;
 }
+
+const CHARM_SWITCHER_OPTIONS: Array<{ id: TeleportationMethodId; shortLabel: string }> = [
+  { id: 'delorean', shortLabel: 'DeLorean' },
+  { id: 'tardis', shortLabel: 'TARDIS' },
+  { id: 'time-stone', shortLabel: 'Time Stone' },
+];
 
 export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
   className = '',
@@ -40,6 +52,8 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
   sharedLayoutIds,
   onShareClick,
   onReplayWarp,
+  vehicleMethod,
+  onSwitchVehicle,
   vehicleLabel,
   queuePosition = null,
 }) => {
@@ -472,6 +486,76 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
               We're sending your time coordinates to the host and securing your arrival window. We'll email you when everything lines up.
             </motion.p>
           </div>
+
+          {vehicleMethod && (
+            <motion.div
+              variants={{
+                hidden: { opacity: 0, y: shouldReduceMotion ? 0 : 10 },
+                visible: {
+                  opacity: 1,
+                  y: 0,
+                  transition: {
+                    duration: shouldReduceMotion ? 0 : 0.34,
+                    ease: [0.22, 1, 0.36, 1],
+                  },
+                },
+              }}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+              }}
+            >
+              <InteractiveVehicleCharm
+                key={vehicleMethod}
+                method={vehicleMethod}
+                reducedMotion={shouldReduceMotion}
+              />
+              {onSwitchVehicle && (
+                <div
+                  role="group"
+                  aria-label="Switch teleportation vehicle"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  {CHARM_SWITCHER_OPTIONS.map((opt) => {
+                    const active = opt.id === vehicleMethod;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => onSwitchVehicle(opt.id)}
+                        style={{
+                          cursor: 'pointer',
+                          padding: '5px 11px',
+                          borderRadius: '9999px',
+                          border: active
+                            ? '1px solid rgba(30, 30, 30, 0.85)'
+                            : '1px solid rgba(30, 30, 30, 0.14)',
+                          backgroundColor: active
+                            ? 'rgba(30, 30, 30, 0.92)'
+                            : 'rgba(255, 255, 255, 0.56)',
+                          color: active ? '#ffffff' : 'rgba(30, 30, 30, 0.78)',
+                          fontSize: '12px',
+                          fontWeight: 500,
+                          fontFamily: '"Figtree", sans-serif',
+                          letterSpacing: '-0.01em',
+                          transition: 'all 180ms ease',
+                          outline: 'none',
+                        }}
+                      >
+                        {opt.shortLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </motion.div>
+          )}
 
           <motion.div
             variants={{
