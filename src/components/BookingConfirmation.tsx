@@ -18,6 +18,10 @@ interface BookingConfirmationProps {
     image?: string;
   };
   onShareClick?: () => void;
+  /** Optional handler to replay the chosen vehicle's 3D warp sequence */
+  onReplayWarp?: () => void;
+  /** Chosen teleportation vehicle label */
+  vehicleLabel?: string;
   /** Queue position for this listing (e.g. "You're number 747 on the waiting list") — shown in title area when > 0 */
   queuePosition?: number | null;
 }
@@ -35,6 +39,8 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
   topBanner,
   sharedLayoutIds,
   onShareClick,
+  onReplayWarp,
+  vehicleLabel,
   queuePosition = null,
 }) => {
   const [isShareHovered, setIsShareHovered] = useState(false);
@@ -351,6 +357,19 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
               >
                 {price}
               </span>
+              {vehicleLabel && (
+                <span
+                  style={{
+                    color: 'rgba(113, 113, 113, 1)',
+                    fontSize: px(15),
+                    fontWeight: 400,
+                    lineHeight: px(19),
+                    marginTop: px(2),
+                  }}
+                >
+                  Via {vehicleLabel}
+                </span>
+              )}
             </div>
           </section>
         </motion.div>
@@ -471,7 +490,7 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
               flexDirection: 'row',
               alignItems: 'center',
               gap: px(16),
-              flexWrap: 'nowrap',
+              flexWrap: 'wrap',
             }}
           >
             <button
@@ -507,6 +526,39 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
                 Share
               </span>
             </button>
+            {onReplayWarp && (
+              <button
+                type="button"
+                onClick={onReplayWarp}
+                style={{
+                  cursor: 'pointer',
+                  flex: '0 0 auto',
+                  height: px(54),
+                  display: 'flex',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  padding: '25px 24px',
+                  backgroundColor: 'rgba(255, 255, 255, 0.72)',
+                  border: '1px solid rgba(30, 30, 30, 0.16)',
+                  borderRadius: buttonRadiusPx,
+                  transition: 'all 0.2s ease',
+                  outline: 'none',
+                }}
+                aria-label="Replay warp sequence"
+              >
+                <span
+                  style={{
+                    color: 'rgba(30, 30, 30, 1)',
+                    fontSize: '16px',
+                    fontWeight: 500,
+                    lineHeight: px(24),
+                    letterSpacing: '-0.2px',
+                  }}
+                >
+                  Replay warp
+                </span>
+              </button>
+            )}
           </motion.div>
         </motion.section>
       </main>

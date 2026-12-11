@@ -1,6 +1,7 @@
 import { supabase, isSupabaseConfigured } from './supabase';
 import { hasDedicatedAmenityIcon } from './amenity-icons';
 import { slugifyListingTitle } from './listing-slug';
+import { HOMEPAGE_LISTINGS } from '../data/homepage-listings';
 import type {
   Listing,
   ListingWithHost,
@@ -170,7 +171,7 @@ function getMockListingDetails(listingKey: string): ListingDetails | null {
       overall_rating: 4.82,
       total_reviews: 127,
       is_guest_favorite: false,
-      date: null,
+      date: '2050 CE',
       location_description: "Olympus Mons, Mars",
       short_description: "Experience life on the Red Planet in this state-of-the-art Mars colony pod",
       full_description: "Welcome to the future of space travel! This cutting-edge Mars Colony Pod offers an unparalleled experience on the Red Planet. Located at the base of Olympus Mons, the solar system's largest volcano, you'll enjoy breathtaking views of the Martian landscape.\n\nFeatures include:\n- Fully pressurized living quarters\n- Life support systems\n- Panoramic dome views\n- Zero-gravity sleeping pods\n- Mars rover access\n- Communication array for Earth contact\n\nPerfect for space enthusiasts, scientists, or anyone looking for the ultimate adventure. Book your stay and become one of the first humans to experience life on Mars!",
@@ -257,7 +258,39 @@ function getMockListingDetails(listingKey: string): ListingDetails | null {
   const byKey = mockData[listingKey];
   if (byKey) return byKey;
   const normalized = slugifyListingTitle(listingKey);
-  return Object.values(mockData).find((listing) => slugifyListingTitle(listing.title) === normalized) || null;
+  const matchedMock = Object.values(mockData).find((listing) => slugifyListingTitle(listing.title) === normalized);
+  if (matchedMock) return matchedMock;
+
+  // Demo fallback: synthesize rich listing details from HOMEPAGE_LISTINGS when Supabase isn't configured
+  const snap = HOMEPAGE_LISTINGS.find(
+    (item) => item.id === listingKey || slugifyListingTitle(item.title) === normalized,
+  );
+  if (!snap) return null;
+
+  const base = mockData['mock-2'];
+  return {
+    ...base,
+    id: snap.id,
+    title: snap.title,
+    main_image: snap.image,
+    date: snap.date ?? '2050 CE',
+    overall_rating: snap.rating ? parseFloat(snap.rating) : 4.75,
+    is_guest_favorite: Boolean(snap.isGuestFavorite),
+    theme: snap.theme ?? null,
+    era: snap.era ?? null,
+    location_description: snap.title,
+    short_description: `Temporal stay at ${snap.title} (${snap.date ?? 'Unknown Era'}).`,
+    listing_images: [
+      {
+        id: `img-${snap.id}`,
+        listing_id: snap.id,
+        image_url: snap.image,
+        image_order: 1,
+        caption: snap.title,
+        created_at: new Date().toISOString(),
+      },
+    ],
+  };
 }
 
 /**

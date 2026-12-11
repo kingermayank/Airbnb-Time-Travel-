@@ -7,6 +7,8 @@ import { computeBookingPricing } from '../lib/booking-pricing';
 import type { ListingDetails } from '../types/database';
 import { Button, IconButton, Text, Divider, Footer } from '../design-system';
 import { BookingConfirmation } from './BookingConfirmation';
+import { WarpSequenceOverlay } from './warp/WarpSequenceOverlay';
+import type { TeleportationMethodId } from './warp/types';
 import ParticleEffectButton from 'react-particle-effect-button';
 import { DEFAULT_PARTICLE_TWEAK } from './ConfirmWarpParticleButton';
 import { getConfirmationBackgroundColor } from '../lib/warp-loading-messages';
@@ -18,7 +20,13 @@ import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-m
 import { useSetHideHeader } from '../contexts/HideHeaderContext';
 
 // Teleportation method options – video only from public/images/vehicles/ (paused on first frame by default; play once at 2x on select)
-const TELEPORTATION_METHODS = [
+const TELEPORTATION_METHODS: Array<{
+  id: TeleportationMethodId;
+  name: string;
+  description: string;
+  icon: string;
+  video: string;
+}> = [
   {
     id: 'delorean',
     name: 'Back to the Future DeLorean',
@@ -119,7 +127,7 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(PAYMENT_METHODS[0]); // Default to Bitcoin
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [tempSelectedPayment, setTempSelectedPayment] = useState(PAYMENT_METHODS[0]);
-  const [selectedTeleportation, setSelectedTeleportation] = useState('tardis');
+  const [selectedTeleportation, setSelectedTeleportation] = useState<TeleportationMethodId>('tardis');
   const [playingVideoId, setPlayingVideoId] = useState<string | null>(null);
   const vehicleVideoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
   const [insuranceSelected, setInsuranceSelected] = useState(false);
@@ -134,6 +142,7 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
   const [tempChildrenCount, setTempChildrenCount] = useState(0);
   const [showShareModal, setShowShareModal] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+  const bookingSavePromiseRef = useRef<Promise<void> | null>(null);
 
   // When playingVideoId is set, start that video at 2x; pause others at first frame
   useEffect(() => {
@@ -298,7 +307,7 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
 
   const setHideHeader = useSetHideHeader();
   useEffect(() => {
-    setHideHeader(!showWarpLoader && bookingConfirmed);
+    setHideHeader(showWarpLoader || bookingConfirmed);
     return () => setHideHeader(false);
   }, [showWarpLoader, bookingConfirmed, setHideHeader]);
 
@@ -360,6 +369,41 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
   const viewState = showWarpLoader ? 'warp' : bookingConfirmed ? 'confirmed' : 'form';
   const confirmationTotal = `${selectedPaymentMethod.symbol}${pricing.totalBtc} total`;
   const eraOrDate = listing.date || '1734 CE';
+  const selectedVehicleObj = TELEPORTATION_METHODS.find((m) => m.id === selectedTeleportation);
+
+  const startBookingPersistence = () => {
+    const bookingData = {
+      listing_id: listing.id,
+      listing_title: listing.title,
+      price_usd: pricing.totalUsd,
+      base_fare_usd: pricing.baseFareUsd,
+      service_fee_usd: pricing.serviceFeeUsd,
+      cleaning_fee_usd: pricing.cleaningFeeUsd,
+      occupancy_tax_usd: pricing.occupancyTaxUsd,
+      guest_count: guestCount,
+    };
+    bookingSavePromiseRef.current = (async () => {
+      try {
+        await createBooking(bookingData);
+        const count = await getBookingCountForListing(listing.id);
+        setQueuePosition(count);
+      } catch (saveError) {
+        console.error('Error creating booking:', saveError);
+        setBookingSaveFailed(true);
+      }
+    })();
+  };
+
+  const handleWarpComplete = async () => {
+    if (bookingSavePromiseRef.current) {
+      await bookingSavePromiseRef.current;
+      bookingSavePromiseRef.current = null;
+    }
+    setBookingConfirmed(true);
+    setShowWarpLoader(false);
+    setIsBookingSubmitting(false);
+  };
+
   const shareUrl = getShareUrl();
   const shareTitle = listing.title;
   const shareSummary = `${listing.property_type ?? 'Stay'} · ★${listing.overall_rating?.toFixed(2) ?? '—'} · ${listing.bedrooms} bedroom${listing.bedrooms !== 1 ? 's' : ''} · ${listing.beds} bed${listing.beds !== 1 ? 's' : ''} · ${listing.baths} bath${listing.baths !== 1 ? 's' : ''}`;
@@ -462,6 +506,21 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
   return (
       <LayoutGroup id={`confirmation-flow-${listing.id}`}>
         <AnimatePresence mode="sync" initial={false}>
+        {viewState === 'warp' && (
+          <WarpSequenceOverlay
+            key={`warp-${selectedTeleportation}`}
+            method={selectedTeleportation}
+            listingTitle={listing.title}
+            listingDate={eraOrDate}
+            listingImage={listing.main_image}
+            guestCount={guestCount}
+            insuranceSelected={insuranceSelected}
+            reducedMotion={shouldReduceMotion}
+            destinationBgColor={confirmationBgColor}
+            onComplete={handleWarpComplete}
+          />
+        )}
+
         {viewState === 'confirmed' && (
           <motion.div
             key="confirmed"
@@ -477,8 +536,13 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
               guests={`${guestCount} ${guestCount === 1 ? 'guest' : 'guests'}`}
               price={confirmationTotal}
               imageUrl={listing.main_image}
+              vehicleLabel={selectedVehicleObj?.name}
               onLogoClick={() => navigate('/')}
               onShareClick={() => setShowShareModal(true)}
+              onReplayWarp={() => {
+                setBookingConfirmed(false);
+                setShowWarpLoader(true);
+              }}
               queuePosition={queuePosition}
               style={{ backgroundColor: confirmationBgColor }}
             />
@@ -1377,37 +1441,17 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
                 </div>
               </div>
 
-              {/* Confirm and Warp Button – Codrops-style particle burst then confirmation */}
+              {/* Confirm and Warp Button – particle burst -> bespoke 3D vehicle warp -> confirmation */}
               {shouldReduceMotion ? (
                 <button
                   type="button"
                   disabled={isBookingSubmitting}
-                  onClick={async () => {
+                  onClick={() => {
                     if (isBookingSubmitting) return;
-                    playSound('warpWhoosh', 0.3);
+                    playSound('warpWhoosh', 0.25);
                     setIsBookingSubmitting(true);
-                    const bookingData = {
-                      listing_id: listing.id,
-                      listing_title: listing.title,
-                      price_usd: pricing.totalUsd,
-                      base_fare_usd: pricing.baseFareUsd,
-                      service_fee_usd: pricing.serviceFeeUsd,
-                      cleaning_fee_usd: pricing.cleaningFeeUsd,
-                      occupancy_tax_usd: pricing.occupancyTaxUsd,
-                      guest_count: guestCount,
-                    };
-                    try {
-                      await createBooking(bookingData);
-                      const count = await getBookingCountForListing(listing.id);
-                      setQueuePosition(count);
-                    } catch (saveError) {
-                      console.error('Error creating booking:', saveError);
-                      setBookingSaveFailed(true);
-                    } finally {
-                      setBookingConfirmed(true);
-                      setShowWarpLoader(false);
-                      setIsBookingSubmitting(false);
-                    }
+                    startBookingPersistence();
+                    setShowWarpLoader(true);
                   }}
                   style={{
                     width: '100%',
@@ -1425,7 +1469,7 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
                     textAlign: 'center',
                   }}
                 >
-                  {isBookingSubmitting ? 'Processing...' : 'Confirm and Warp'}
+                  {isBookingSubmitting ? 'Engaging warp...' : 'Confirm and Warp'}
                 </button>
               ) : (
                 <div style={{ width: '100%', marginBottom: 16 }}>
@@ -1433,32 +1477,12 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
                     className="confirm-warp-particle-button"
                     color={particleTweak.particleColor || '#FF0257'}
                     hidden={warpButtonHidden}
-                    duration={Math.round((particleTweak.wipeDurationS ?? 3) * 1000)}
+                    duration={Math.round((particleTweak.wipeDurationS ?? 0.5) * 1000)}
                     direction="right"
                     type="rectangle"
-                    onComplete={async () => {
-                      const bookingData = {
-                        listing_id: listing.id,
-                        listing_title: listing.title,
-                        price_usd: pricing.totalUsd,
-                        base_fare_usd: pricing.baseFareUsd,
-                        service_fee_usd: pricing.serviceFeeUsd,
-                        cleaning_fee_usd: pricing.cleaningFeeUsd,
-                        occupancy_tax_usd: pricing.occupancyTaxUsd,
-                        guest_count: guestCount,
-                      };
-                      try {
-                        await createBooking(bookingData);
-                        const count = await getBookingCountForListing(listing.id);
-                        setQueuePosition(count);
-                      } catch (saveError) {
-                        console.error('Error creating booking:', saveError);
-                        setBookingSaveFailed(true);
-                      } finally {
-                        setBookingConfirmed(true);
-                        setShowWarpLoader(false);
-                        setIsBookingSubmitting(false);
-                      }
+                    onComplete={() => {
+                      if (!isBookingSubmitting) return;
+                      setShowWarpLoader(true);
                     }}
                   >
                     <button
@@ -1466,9 +1490,10 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
                       disabled={isBookingSubmitting}
                       onClick={() => {
                         if (isBookingSubmitting) return;
-                        playSound('warpWhoosh', 0.3);
+                        playSound('warpWhoosh', 0.25);
                         setWarpButtonHidden(true);
                         setIsBookingSubmitting(true);
+                        startBookingPersistence();
                       }}
                       style={{
                         width: '100%',
@@ -1485,7 +1510,7 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
                         textAlign: 'center',
                       }}
                     >
-                      {isBookingSubmitting ? 'Processing...' : 'Confirm and Warp'}
+                      {isBookingSubmitting ? 'Engaging warp...' : 'Confirm and Warp'}
                     </button>
                   </ParticleEffectButton>
                 </div>
