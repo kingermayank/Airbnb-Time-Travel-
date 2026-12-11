@@ -7,7 +7,7 @@ import { computeBookingPricing } from '../lib/booking-pricing';
 import type { ListingDetails } from '../types/database';
 import { Button, IconButton, Text, Divider, Footer } from '../design-system';
 import { BookingConfirmation } from './BookingConfirmation';
-import { WarpSequenceOverlay } from './warp/WarpSequenceOverlay';
+import { WarpWorldExperience } from './warp/WarpWorldExperience';
 import type { TeleportationMethodId } from './warp/types';
 import ParticleEffectButton from 'react-particle-effect-button';
 import { DEFAULT_PARTICLE_TWEAK } from './ConfirmWarpParticleButton';
@@ -311,6 +311,33 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
     return () => setHideHeader(false);
   }, [showWarpLoader, bookingConfirmed, setHideHeader]);
 
+  // Pre-warm vehicle cinema stills and neural depth maps while user reviews checkout
+  useEffect(() => {
+    if (!listing) return;
+    const urls = [
+      '/warp-media/delorean-cockpit.jpg',
+      '/warp-media/tardis-threshold.jpg',
+      '/warp-media/timestone-sanctum.jpg',
+      '/depth/warp-delorean-cockpit.png',
+      '/depth/warp-tardis-threshold.png',
+      '/depth/warp-timestone-sanctum.png',
+      `/depth/${slugifyListingTitle(listing.title)}.png`,
+      listing.main_image,
+    ];
+    const imgs = urls.map((u) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.decoding = 'async';
+      img.src = u;
+      return img;
+    });
+    return () => {
+      imgs.forEach((img) => {
+        img.src = '';
+      });
+    };
+  }, [listing]);
+
   if (isLoading) {
     return (
       <div style={{
@@ -394,13 +421,19 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
     })();
   };
 
-  const handleWarpComplete = async () => {
+  const handleWarpArrived = async () => {
     if (bookingSavePromiseRef.current) {
       await bookingSavePromiseRef.current;
       bookingSavePromiseRef.current = null;
     }
     setBookingConfirmed(true);
+    setIsBookingSubmitting(false);
+  };
+
+  const handleBackFromWorld = () => {
     setShowWarpLoader(false);
+    setBookingConfirmed(false);
+    setWarpButtonHidden(false);
     setIsBookingSubmitting(false);
   };
 
@@ -460,19 +493,6 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
         },
   } as const;
 
-  /** Confirmed: keep the page transition to a quiet fade; children handle the staged motion. */
-  const confirmedPageVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: { duration: shouldReduceMotion ? 0.01 : 0.2, ease: easeSmooth },
-    },
-    exit: {
-      opacity: 0,
-      transition: { duration: shouldReduceMotion ? 0.01 : 0.16, ease: easeSmooth },
-    },
-  } as const;
-
   const stagedContainer = {
     hidden: { opacity: 0 },
     visible: {
@@ -503,50 +523,28 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
     },
   } as const;
 
+  const isInWorldExperience = showWarpLoader || bookingConfirmed;
+
   return (
       <LayoutGroup id={`confirmation-flow-${listing.id}`}>
         <AnimatePresence mode="sync" initial={false}>
-        {viewState === 'warp' && (
-          <WarpSequenceOverlay
-            key={`warp-${selectedTeleportation}`}
-            method={selectedTeleportation}
+        {isInWorldExperience && (
+          <WarpWorldExperience
+            key={`world-${listing.id}`}
+            initialMethod={selectedTeleportation}
             listingTitle={listing.title}
             listingDate={eraOrDate}
             listingImage={listing.main_image}
             guestCount={guestCount}
+            totalPriceDisplay={confirmationTotal}
             insuranceSelected={insuranceSelected}
+            queuePosition={queuePosition}
             reducedMotion={shouldReduceMotion}
-            destinationBgColor={confirmationBgColor}
-            onComplete={handleWarpComplete}
+            onShareClick={() => setShowShareModal(true)}
+            onReturnHome={() => navigate('/')}
+            onBackToCheckout={handleBackFromWorld}
+            onArrived={handleWarpArrived}
           />
-        )}
-
-        {viewState === 'confirmed' && (
-          <motion.div
-            key="confirmed"
-            variants={confirmedPageVariants}
-            initial="hidden"
-            animate="visible"
-            exit="exit"
-          >
-            <BookingConfirmation
-              title={listing.title}
-              location={eraOrDate}
-              date={eraOrDate}
-              guests={`${guestCount} ${guestCount === 1 ? 'guest' : 'guests'}`}
-              price={confirmationTotal}
-              imageUrl={listing.main_image}
-              vehicleLabel={selectedVehicleObj?.name}
-              onLogoClick={() => navigate('/')}
-              onShareClick={() => setShowShareModal(true)}
-              onReplayWarp={() => {
-                setBookingConfirmed(false);
-                setShowWarpLoader(true);
-              }}
-              queuePosition={queuePosition}
-              style={{ backgroundColor: confirmationBgColor }}
-            />
-          </motion.div>
         )}
 
         {viewState === 'form' && (

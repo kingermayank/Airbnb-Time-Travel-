@@ -1,0 +1,577 @@
+.warp-world-root {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 100;
+  overflow: hidden;
+  background: #05070b;
+  color: #ffffff;
+  font-family: var(--ds-font-family, "Figtree", sans-serif);
+  user-select: none;
+  touch-action: none;
+}
+
+.warp-world-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  cursor: grab;
+}
+
+.warp-world-canvas:active {
+  cursor: grabbing;
+}
+
+/* Subtle cinema gradient scrims so typography is always effortless to read without dulling the 3D art */
+.warp-world-scrim-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 140px;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(4, 6, 12, 0.72) 0%, rgba(4, 6, 12, 0) 100%);
+}
+
+.warp-world-scrim-bottom {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 290px;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(to top, rgba(4, 6, 12, 0.88) 0%, rgba(4, 6, 12, 0.42) 55%, rgba(4, 6, 12, 0) 100%);
+}
+
+/* Subtle cinema letterbox bars during Act I/II transit that retract smoothly on arrival */
+.warp-letterbox-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: #000000;
+  z-index: 5;
+  pointer-events: none;
+  transition: height 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.warp-letterbox-bar--top {
+  top: 0;
+}
+
+.warp-letterbox-bar--bottom {
+  bottom: 0;
+}
+
+/* ── Interactive 3D World Hotspots ─────────────────────────────────── */
+.warp-hotspots-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+
+.warp-hotspot-anchor {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+
+.warp-hotspot-pin {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  background: rgba(8, 12, 20, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.22s ease, background-color 0.22s ease, border-color 0.22s ease;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+}
+
+.warp-hotspot-pin:hover,
+.warp-hotspot-pin--active {
+  transform: scale(1.16);
+  background: rgba(255, 255, 255, 0.22);
+  border-color: #ffffff;
+}
+
+.warp-hotspot-core {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.9);
+}
+
+.warp-hotspot-pulse {
+  position: absolute;
+  inset: -6px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  animation: warp-hotspot-ring 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+
+@keyframes warp-hotspot-ring {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.85);
+  }
+}
+
+.warp-hotspot-card {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 12px);
+  transform: translateX(-50%);
+  width: 270px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(10, 13, 20, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  text-align: left;
+  z-index: 20;
+}
+
+.warp-hotspot-tag {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.warp-hotspot-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+  margin-bottom: 4px;
+  line-height: 1.3;
+}
+
+.warp-hotspot-detail {
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* ── Main UI Layer (Top Bar + Transit HUD + Arrival Deck) ─────────── */
+.warp-ui-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px 32px 28px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.warp-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+}
+
+.warp-glass-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(10, 13, 20, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  pointer-events: auto;
+}
+
+.warp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(10, 13, 20, 0.58);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: rgba(255, 255, 255, 0.92);
+  font-family: var(--ds-font-family, "Figtree", sans-serif);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.14s ease;
+}
+
+.warp-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.warp-btn:active {
+  transform: scale(0.97);
+}
+
+.warp-btn--icon {
+  width: 38px;
+  padding: 0;
+}
+
+.warp-btn--primary {
+  background: #ffffff;
+  color: #111111;
+  border-color: #ffffff;
+  font-weight: 600;
+}
+
+.warp-btn--primary:hover {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(255, 255, 255, 0.9);
+}
+
+.warp-btn--danger {
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+
+.warp-btn--danger:hover {
+  background: rgba(239, 68, 68, 0.25);
+  border-color: rgba(248, 113, 113, 0.8);
+  color: #ffffff;
+}
+
+/* Machine Switcher Segmented Control */
+.warp-machine-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(10, 13, 20, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  pointer-events: auto;
+}
+
+.warp-machine-tab {
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.68);
+  font-family: var(--ds-font-family, "Figtree", sans-serif);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.warp-machine-tab:hover {
+  color: #ffffff;
+}
+
+.warp-machine-tab--active {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+/* ── Transit Telemetry (Minimal Cinema Style during Act I & II) ────── */
+.warp-transit-telemetry {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(8, 10, 16, 0.64);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  font-variant-numeric: tabular-nums;
+}
+
+.warp-telemetry-pair {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.warp-telemetry-k {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.warp-telemetry-v {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.warp-telemetry-sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.warp-transit-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  text-align: center;
+}
+
+.warp-transit-caption {
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: rgba(255, 255, 255, 0.96);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.85);
+  min-height: 26px;
+}
+
+.warp-transit-bar {
+  width: 220px;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+.warp-transit-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+/* ── Arrival World Editorial Deck (Act III) ────────────────────────── */
+.warp-explore-hint {
+  position: absolute;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(8, 11, 18, 0.54);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px);
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.8);
+  pointer-events: none;
+}
+
+.warp-arrival-deck {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 28px;
+  width: 100%;
+}
+
+.warp-story-column {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 560px;
+  pointer-events: auto;
+}
+
+.warp-era-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.warp-era-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+}
+
+.warp-arrival-title {
+  margin: 0;
+  font-size: clamp(26px, 3.2vw, 40px);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.55);
+}
+
+.warp-host-transmission {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(10, 13, 20, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  max-width: 520px;
+}
+
+.warp-host-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.warp-host-quote {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+/* Boarding Pass Summary Card (Bottom-Right) */
+.warp-boarding-pass {
+  width: 348px;
+  max-width: 100%;
+  padding: 18px;
+  border-radius: 20px;
+  background: rgba(10, 13, 20, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  pointer-events: auto;
+  flex-shrink: 0;
+}
+
+.warp-pass-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.warp-pass-status {
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.warp-pass-queue {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.66);
+}
+
+.warp-pass-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.warp-pass-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.warp-pass-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.48);
+}
+
+.warp-pass-value {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.warp-pass-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.warp-pass-actions > .warp-btn {
+  flex: 1;
+}
+
+.warp-extraction-toast {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #fee2e2;
+}
+
+@media (max-width: 900px) {
+  .warp-ui-layer {
+    padding: 16px 16px 20px;
+  }
+
+  .warp-machine-switcher {
+    display: none;
+  }
+
+  .warp-arrival-deck {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .warp-boarding-pass {
+    width: 100%;
+    padding: 14px;
+  }
+
+  .warp-host-transmission {
+    padding: 12px 14px;
+  }
+}

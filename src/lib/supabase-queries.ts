@@ -160,7 +160,7 @@ function getMockListingDetails(listingKey: string): ListingDetails | null {
       id: 'mock-2',
       host_id: 'mock-host-1',
       title: "Mars Colony Pod, Olympus Mons",
-      main_image: "https://storage.googleapis.com/storage.magicpath.ai/user/331391857395396608/figma-assets/7e511fa2-8f7a-4b6f-82d0-e82efff3c406.jpg",
+      main_image: "https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/10b2efa4-819b-4a10-99a0-1f5dc580b080/home/v3-cover-fb7daeab28.webp",
       property_type: "Space Pod",
       guest_capacity: 10,
       bedrooms: 2,

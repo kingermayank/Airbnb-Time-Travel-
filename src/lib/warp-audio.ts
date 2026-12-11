@@ -1,13 +1,18 @@
 /**
- * Procedural Web Audio synthesizer for WarpBnB's 3 bespoke teleportation sequences.
- * Generates zero-dependency spatial audio unique to each machine:
- * - DeLorean: revving engine sweep, flux harmonic shimmer, lightning crackles, 88 MPH boom
- * - TARDIS: iconic rhythmic breathing "vworp-vworp" oscillation + deep vortex drone + materialization chime
- * - Time Stone: arcane Tibetan-bowl harmonic pad, accelerating clockwork ticks, Mirror Dimension glass chimes
+ * Procedural Web Audio synthesizer for WarpBnB's 3-Act Photorealistic Warp & Arrival Worlds.
  *
- * Always respects global mute state and returns a clean stop() handle.
+ * Part 1 — Departure & Optical Breach Audio (startWarpAudio):
+ *   - DeLorean: deep turbine acceleration -> flux harmonic whine -> electric arcs -> 88 MPH sonic boom
+ *   - TARDIS: iconic 4-pulse rhythmic "vworp-vworp" wheeze-groan + swirling cosmic drone + arrival chime
+ *   - Time Stone: resonant Tibetan-bowl harmonic pad, arcane clockwork ticks, Mirror Dimension glass chimes
+ *
+ * Part 2 — Living Arrival World Ambience (startEraAmbience):
+ *   - Gentle, realistic procedural ambient beds (Martian wind, underwater currents, Tokyo neon rain,
+ *     Lascaux campfire crackle, Atlantic ocean swells, palace breeze, space station hum) that fade in
+ *     smoothly upon arrival.
  */
 import type { TeleportationMethodId } from '../components/warp/types';
+import type { EraAmbienceKind } from './era-worlds';
 import { getMuteState } from './sound-effects';
 
 export interface WarpAudioController {
@@ -26,12 +31,32 @@ function createNoiseBuffer(ctx: AudioContext, durationSec: number): AudioBuffer 
   return buffer;
 }
 
+function createPinkNoiseBuffer(ctx: AudioContext, durationSec: number): AudioBuffer {
+  const sampleRate = ctx.sampleRate;
+  const length = Math.floor(sampleRate * durationSec);
+  const buffer = ctx.createBuffer(1, length, sampleRate);
+  const data = buffer.getChannelData(0);
+  let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+  for (let i = 0; i < length; i++) {
+    const white = Math.random() * 2 - 1;
+    b0 = 0.99886 * b0 + white * 0.0555179;
+    b1 = 0.99332 * b1 + white * 0.0750759;
+    b2 = 0.96900 * b2 + white * 0.1538520;
+    b3 = 0.86650 * b3 + white * 0.3104856;
+    b4 = 0.55000 * b4 + white * 0.5329522;
+    b5 = -0.7616 * b5 - white * 0.0168980;
+    data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.055;
+    b6 = white * 0.115926;
+  }
+  return buffer;
+}
+
 function scheduleDelorean(ctx: AudioContext, master: GainNode, durationSec: number) {
   const now = ctx.currentTime;
-  const peakTime = now + durationSec * 0.62; // ~88 MPH ignition
+  const peakTime = now + durationSec * 0.54; // 88 MPH breakthrough
   const endTime = now + durationSec;
 
-  // 1. Turbine / V6 engine sweep (sawtooth through resonant lowpass)
+  // 1. Deep V6/turbine acceleration sweep
   const engineOsc = ctx.createOscillator();
   const engineSub = ctx.createOscillator();
   const engineFilter = ctx.createBiquadFilter();
@@ -39,23 +64,23 @@ function scheduleDelorean(ctx: AudioContext, master: GainNode, durationSec: numb
 
   engineOsc.type = 'sawtooth';
   engineSub.type = 'triangle';
-  engineOsc.frequency.setValueAtTime(52, now);
-  engineOsc.frequency.exponentialRampToValueAtTime(140, now + durationSec * 0.35);
-  engineOsc.frequency.exponentialRampToValueAtTime(260, peakTime);
-  engineOsc.frequency.exponentialRampToValueAtTime(70, endTime);
+  engineOsc.frequency.setValueAtTime(56, now);
+  engineOsc.frequency.exponentialRampToValueAtTime(148, now + durationSec * 0.30);
+  engineOsc.frequency.exponentialRampToValueAtTime(270, peakTime);
+  engineOsc.frequency.exponentialRampToValueAtTime(64, endTime);
 
-  engineSub.frequency.setValueAtTime(28, now);
-  engineSub.frequency.exponentialRampToValueAtTime(95, peakTime);
-  engineSub.frequency.exponentialRampToValueAtTime(34, endTime);
+  engineSub.frequency.setValueAtTime(30, now);
+  engineSub.frequency.exponentialRampToValueAtTime(98, peakTime);
+  engineSub.frequency.exponentialRampToValueAtTime(32, endTime);
 
   engineFilter.type = 'lowpass';
-  engineFilter.Q.value = 3.5;
-  engineFilter.frequency.setValueAtTime(180, now);
-  engineFilter.frequency.exponentialRampToValueAtTime(1600, peakTime);
-  engineFilter.frequency.exponentialRampToValueAtTime(220, endTime);
+  engineFilter.Q.value = 3.2;
+  engineFilter.frequency.setValueAtTime(190, now);
+  engineFilter.frequency.exponentialRampToValueAtTime(1800, peakTime);
+  engineFilter.frequency.exponentialRampToValueAtTime(180, endTime);
 
   engineGain.gain.setValueAtTime(0.001, now);
-  engineGain.gain.linearRampToValueAtTime(0.18, now + 0.5);
+  engineGain.gain.linearRampToValueAtTime(0.16, now + 0.4);
   engineGain.gain.linearRampToValueAtTime(0.24, peakTime);
   engineGain.gain.exponentialRampToValueAtTime(0.001, peakTime + 0.55);
 
@@ -69,21 +94,21 @@ function scheduleDelorean(ctx: AudioContext, master: GainNode, durationSec: numb
   engineOsc.stop(endTime);
   engineSub.stop(endTime);
 
-  // 2. Flux capacitor harmonic whine (dual detuned sine/triangle climbing pitch)
+  // 2. Flux capacitor harmonic whine
   const fluxA = ctx.createOscillator();
   const fluxB = ctx.createOscillator();
   const fluxGain = ctx.createGain();
 
   fluxA.type = 'sine';
   fluxB.type = 'triangle';
-  fluxA.frequency.setValueAtTime(310, now);
-  fluxA.frequency.exponentialRampToValueAtTime(1480, peakTime);
-  fluxB.frequency.setValueAtTime(315, now);
-  fluxB.frequency.exponentialRampToValueAtTime(1510, peakTime);
+  fluxA.frequency.setValueAtTime(290, now);
+  fluxA.frequency.exponentialRampToValueAtTime(1520, peakTime);
+  fluxB.frequency.setValueAtTime(295, now);
+  fluxB.frequency.exponentialRampToValueAtTime(1555, peakTime);
 
   fluxGain.gain.setValueAtTime(0.001, now);
-  fluxGain.gain.linearRampToValueAtTime(0.06, now + 1.2);
-  fluxGain.gain.linearRampToValueAtTime(0.14, peakTime);
+  fluxGain.gain.linearRampToValueAtTime(0.05, now + 0.9);
+  fluxGain.gain.linearRampToValueAtTime(0.13, peakTime);
   fluxGain.gain.exponentialRampToValueAtTime(0.001, peakTime + 0.35);
 
   fluxA.connect(fluxGain);
@@ -94,53 +119,52 @@ function scheduleDelorean(ctx: AudioContext, master: GainNode, durationSec: numb
   fluxA.stop(peakTime + 0.4);
   fluxB.stop(peakTime + 0.4);
 
-  // 3. Electric arc crackles leading up to 88 MPH
-  const noiseBuf = createNoiseBuffer(ctx, 0.3);
-  const crackleTimes = [0.28, 0.42, 0.51, 0.57];
-  crackleTimes.forEach((ratio, i) => {
+  // 3. Electric arc crackles
+  const noiseBuf = createNoiseBuffer(ctx, 0.25);
+  [0.24, 0.36, 0.45, 0.50].forEach((ratio, i) => {
     const t = now + durationSec * ratio;
     const src = ctx.createBufferSource();
     src.buffer = noiseBuf;
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.value = 2600 + i * 700;
-    bp.Q.value = 2.2;
+    bp.frequency.value = 2400 + i * 680;
+    bp.Q.value = 2.4;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(0.16, t + 0.015);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    g.gain.linearRampToValueAtTime(0.14, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
     src.connect(bp);
     bp.connect(g);
     g.connect(master);
     src.start(t);
-    src.stop(t + 0.16);
+    src.stop(t + 0.15);
   });
 
-  // 4. 88 MPH Sonic Boom + Temporal Rift Tear
+  // 4. 88 MPH Sonic Boom + Optical Singularity Tear
   const boomOsc = ctx.createOscillator();
   const boomGain = ctx.createGain();
   boomOsc.type = 'sine';
-  boomOsc.frequency.setValueAtTime(160, peakTime);
-  boomOsc.frequency.exponentialRampToValueAtTime(28, peakTime + 0.85);
+  boomOsc.frequency.setValueAtTime(155, peakTime);
+  boomOsc.frequency.exponentialRampToValueAtTime(26, peakTime + 0.95);
   boomGain.gain.setValueAtTime(0.001, peakTime);
   boomGain.gain.linearRampToValueAtTime(0.42, peakTime + 0.025);
-  boomGain.gain.exponentialRampToValueAtTime(0.001, peakTime + 1.2);
+  boomGain.gain.exponentialRampToValueAtTime(0.001, peakTime + 1.3);
   boomOsc.connect(boomGain);
   boomGain.connect(master);
   boomOsc.start(peakTime);
-  boomOsc.stop(peakTime + 1.3);
+  boomOsc.stop(peakTime + 1.35);
 
   const tearBuf = createNoiseBuffer(ctx, 1.4);
   const tearSrc = ctx.createBufferSource();
   tearSrc.buffer = tearBuf;
   const tearFilter = ctx.createBiquadFilter();
   tearFilter.type = 'bandpass';
-  tearFilter.Q.value = 1.6;
-  tearFilter.frequency.setValueAtTime(3200, peakTime);
-  tearFilter.frequency.exponentialRampToValueAtTime(240, peakTime + 1.1);
+  tearFilter.Q.value = 1.5;
+  tearFilter.frequency.setValueAtTime(3400, peakTime);
+  tearFilter.frequency.exponentialRampToValueAtTime(220, peakTime + 1.1);
   const tearGain = ctx.createGain();
   tearGain.gain.setValueAtTime(0.001, peakTime);
-  tearGain.gain.linearRampToValueAtTime(0.28, peakTime + 0.04);
+  tearGain.gain.linearRampToValueAtTime(0.24, peakTime + 0.04);
   tearGain.gain.exponentialRampToValueAtTime(0.001, peakTime + 1.25);
   tearSrc.connect(tearFilter);
   tearFilter.connect(tearGain);
@@ -148,15 +172,15 @@ function scheduleDelorean(ctx: AudioContext, master: GainNode, durationSec: numb
   tearSrc.start(peakTime);
   tearSrc.stop(peakTime + 1.3);
 
-  // 5. Crisp arrival shimmer chord
-  const arrivalTime = now + durationSec * 0.78;
-  [523.25, 659.25, 783.99, 1046.5].forEach((freq) => {
+  // 5. Warm cinematic arrival resolution swell
+  const arrivalTime = now + durationSec * 0.72;
+  [261.63, 392.0, 523.25, 659.25].forEach((freq) => {
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, arrivalTime);
     g.gain.setValueAtTime(0.001, arrivalTime);
-    g.gain.linearRampToValueAtTime(0.045, arrivalTime + 0.18);
+    g.gain.linearRampToValueAtTime(0.04, arrivalTime + 0.3);
     g.gain.exponentialRampToValueAtTime(0.001, endTime);
     osc.connect(g);
     g.connect(master);
@@ -169,7 +193,7 @@ function scheduleTardis(ctx: AudioContext, master: GainNode, durationSec: number
   const now = ctx.currentTime;
   const endTime = now + durationSec;
 
-  // 1. Deep swirling Time Vortex drone
+  // 1. Deep cosmic nebula drone
   const padA = ctx.createOscillator();
   const padB = ctx.createOscillator();
   const padFilter = ctx.createBiquadFilter();
@@ -177,17 +201,17 @@ function scheduleTardis(ctx: AudioContext, master: GainNode, durationSec: number
 
   padA.type = 'sawtooth';
   padB.type = 'triangle';
-  padA.frequency.setValueAtTime(73.42, now); // D2
-  padB.frequency.setValueAtTime(110.0, now); // A2
+  padA.frequency.setValueAtTime(73.42, now);
+  padB.frequency.setValueAtTime(110.0, now);
   padFilter.type = 'lowpass';
-  padFilter.frequency.setValueAtTime(220, now);
-  padFilter.frequency.linearRampToValueAtTime(640, now + durationSec * 0.5);
-  padFilter.frequency.linearRampToValueAtTime(260, endTime);
-  padFilter.Q.value = 2.4;
+  padFilter.frequency.setValueAtTime(210, now);
+  padFilter.frequency.linearRampToValueAtTime(620, now + durationSec * 0.5);
+  padFilter.frequency.linearRampToValueAtTime(240, endTime);
+  padFilter.Q.value = 2.2;
 
   padGain.gain.setValueAtTime(0.001, now);
-  padGain.gain.linearRampToValueAtTime(0.11, now + 0.6);
-  padGain.gain.setValueAtTime(0.11, endTime - 0.9);
+  padGain.gain.linearRampToValueAtTime(0.1, now + 0.5);
+  padGain.gain.setValueAtTime(0.1, endTime - 0.8);
   padGain.gain.exponentialRampToValueAtTime(0.001, endTime);
 
   padA.connect(padFilter);
@@ -199,41 +223,38 @@ function scheduleTardis(ctx: AudioContext, master: GainNode, durationSec: number
   padA.stop(endTime);
   padB.stop(endTime);
 
-  // 2. Signature 4-pulse rhythmic "vworp-vworp" wheeze-groan cycles
-  const noiseBuf = createNoiseBuffer(ctx, 1.3);
-  const pulseStarts = [0.05, 0.25, 0.45, 0.66];
-  pulseStarts.forEach((ratio, idx) => {
+  // 2. Signature 4-pulse rhythmic "vworp-vworp" wheeze-groan
+  const noiseBuf = createNoiseBuffer(ctx, 1.2);
+  [0.04, 0.24, 0.44, 0.65].forEach((ratio, idx) => {
     const t = now + durationSec * ratio;
-    const pulseLen = 1.05;
+    const pulseLen = 0.98;
     const peak = t + pulseLen * 0.42;
 
-    // Resonant metallic scrape / breath noise
     const src = ctx.createBufferSource();
     src.buffer = noiseBuf;
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.Q.value = 6.5;
-    bp.frequency.setValueAtTime(320, t);
-    bp.frequency.exponentialRampToValueAtTime(920, peak);
-    bp.frequency.exponentialRampToValueAtTime(240, t + pulseLen);
+    bp.Q.value = 6.2;
+    bp.frequency.setValueAtTime(310, t);
+    bp.frequency.exponentialRampToValueAtTime(900, peak);
+    bp.frequency.exponentialRampToValueAtTime(230, t + pulseLen);
 
-    // Groaning pitch oscillator underneath
     const groan = ctx.createOscillator();
     groan.type = 'sawtooth';
-    groan.frequency.setValueAtTime(145 - idx * 4, t);
-    groan.frequency.exponentialRampToValueAtTime(210, peak);
-    groan.frequency.exponentialRampToValueAtTime(92, t + pulseLen);
+    groan.frequency.setValueAtTime(142 - idx * 4, t);
+    groan.frequency.exponentialRampToValueAtTime(206, peak);
+    groan.frequency.exponentialRampToValueAtTime(90, t + pulseLen);
 
     const groanFilter = ctx.createBiquadFilter();
     groanFilter.type = 'bandpass';
-    groanFilter.Q.value = 4.2;
-    groanFilter.frequency.setValueAtTime(420, t);
-    groanFilter.frequency.exponentialRampToValueAtTime(840, peak);
-    groanFilter.frequency.exponentialRampToValueAtTime(280, t + pulseLen);
+    groanFilter.Q.value = 4.0;
+    groanFilter.frequency.setValueAtTime(400, t);
+    groanFilter.frequency.exponentialRampToValueAtTime(820, peak);
+    groanFilter.frequency.exponentialRampToValueAtTime(260, t + pulseLen);
 
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(0.16, peak);
+    g.gain.linearRampToValueAtTime(0.15, peak);
     g.gain.exponentialRampToValueAtTime(0.001, t + pulseLen);
 
     src.connect(bp);
@@ -248,15 +269,15 @@ function scheduleTardis(ctx: AudioContext, master: GainNode, durationSec: number
     groan.stop(t + pulseLen + 0.05);
   });
 
-  // 3. Final crystalline materialization landing chord
-  const landTime = now + durationSec * 0.8;
+  // 3. Crystalline arrival landing chord
+  const landTime = now + durationSec * 0.78;
   [293.66, 440, 587.33, 880].forEach((freq) => {
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, landTime);
     g.gain.setValueAtTime(0.001, landTime);
-    g.gain.linearRampToValueAtTime(0.045, landTime + 0.25);
+    g.gain.linearRampToValueAtTime(0.042, landTime + 0.28);
     g.gain.exponentialRampToValueAtTime(0.001, endTime);
     osc.connect(g);
     g.connect(master);
@@ -269,9 +290,8 @@ function scheduleTimeStone(ctx: AudioContext, master: GainNode, durationSec: num
   const now = ctx.currentTime;
   const endTime = now + durationSec;
 
-  // 1. Resonant mystic bowl harmonic chord (E-B-F#-G# mystical shimmer)
-  const freqs = [164.81, 246.94, 369.99, 493.88, 739.99];
-  freqs.forEach((freq, idx) => {
+  // 1. Resonant mystic harmonic chord
+  [164.81, 246.94, 369.99, 493.88, 739.99].forEach((freq, idx) => {
     const osc = ctx.createOscillator();
     const lfo = ctx.createOscillator();
     const lfoGain = ctx.createGain();
@@ -279,18 +299,18 @@ function scheduleTimeStone(ctx: AudioContext, master: GainNode, durationSec: num
 
     osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
     osc.frequency.setValueAtTime(freq, now);
-    osc.frequency.exponentialRampToValueAtTime(freq * 1.018, now + durationSec * 0.65);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.016, now + durationSec * 0.62);
     osc.frequency.exponentialRampToValueAtTime(freq, endTime);
 
     lfo.type = 'sine';
-    lfo.frequency.value = 3.2 + idx * 0.7;
-    lfoGain.gain.value = freq * 0.006;
+    lfo.frequency.value = 3.0 + idx * 0.6;
+    lfoGain.gain.value = freq * 0.005;
     lfo.connect(lfoGain);
     lfoGain.connect(osc.frequency);
 
     g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.055 / (1 + idx * 0.2), now + 0.7);
-    g.gain.setValueAtTime(0.06 / (1 + idx * 0.2), now + durationSec * 0.75);
+    g.gain.linearRampToValueAtTime(0.052 / (1 + idx * 0.2), now + 0.6);
+    g.gain.setValueAtTime(0.056 / (1 + idx * 0.2), now + durationSec * 0.72);
     g.gain.exponentialRampToValueAtTime(0.001, endTime);
 
     osc.connect(g);
@@ -301,30 +321,29 @@ function scheduleTimeStone(ctx: AudioContext, master: GainNode, durationSec: num
     lfo.stop(endTime);
   });
 
-  // 2. Accelerating then reversing arcane clockwork ticks (Eye of Agamotto time scrub)
-  const tickCount = 16;
+  // 2. Arcane clockwork ticks scrubbing time
+  const tickCount = 15;
   for (let i = 0; i < tickCount; i++) {
     const frac = i / tickCount;
-    // Cluster faster in middle (time scrubbing), ease out at end
-    const eased = Math.pow(frac, 0.78) * 0.72 + 0.06;
+    const eased = Math.pow(frac, 0.78) * 0.68 + 0.06;
     const t = now + durationSec * eased;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = 'sine';
-    const basePitch = 980 + Math.sin(frac * Math.PI) * 1100;
+    const basePitch = 960 + Math.sin(frac * Math.PI) * 1050;
     osc.frequency.setValueAtTime(basePitch, t);
-    osc.frequency.exponentialRampToValueAtTime(basePitch * 0.55, t + 0.07);
+    osc.frequency.exponentialRampToValueAtTime(basePitch * 0.55, t + 0.065);
     g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(0.065, t + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
+    g.gain.linearRampToValueAtTime(0.06, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
     osc.connect(g);
     g.connect(master);
     osc.start(t);
-    osc.stop(t + 0.1);
+    osc.stop(t + 0.09);
   }
 
-  // 3. Mirror Dimension glass shimmer & convergence chime
-  const shimmerTime = now + durationSec * 0.68;
+  // 3. Mirror Dimension crystalline convergence chimes
+  const shimmerTime = now + durationSec * 0.65;
   [1318.51, 1479.98, 1975.53, 2637.02].forEach((freq, idx) => {
     const t = shimmerTime + idx * 0.07;
     const osc = ctx.createOscillator();
@@ -332,7 +351,7 @@ function scheduleTimeStone(ctx: AudioContext, master: GainNode, durationSec: num
     osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, t);
     g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(0.05, t + 0.03);
+    g.gain.linearRampToValueAtTime(0.045, t + 0.03);
     g.gain.exponentialRampToValueAtTime(0.001, Math.min(endTime, t + 1.2));
     osc.connect(g);
     g.connect(master);
@@ -341,10 +360,6 @@ function scheduleTimeStone(ctx: AudioContext, master: GainNode, durationSec: num
   });
 }
 
-/**
- * Start procedural warp audio for the chosen teleportation machine.
- * Safe in all environments — degrades silently if Web Audio is unavailable or blocked.
- */
 export function startWarpAudio(
   method: TeleportationMethodId,
   durationMs: number,
@@ -363,7 +378,7 @@ export function startWarpAudio(
   try {
     ctx = new AudioCtx();
     master = ctx.createGain();
-    master.gain.setValueAtTime(initiallyMuted ? 0 : 0.72, ctx.currentTime);
+    master.gain.setValueAtTime(initiallyMuted ? 0 : 0.68, ctx.currentTime);
     master.connect(ctx.destination);
 
     if (ctx.state === 'suspended') {
@@ -371,13 +386,9 @@ export function startWarpAudio(
     }
 
     const durationSec = Math.max(2, durationMs / 1000);
-    if (method === 'delorean') {
-      scheduleDelorean(ctx, master, durationSec);
-    } else if (method === 'tardis') {
-      scheduleTardis(ctx, master, durationSec);
-    } else {
-      scheduleTimeStone(ctx, master, durationSec);
-    }
+    if (method === 'delorean') scheduleDelorean(ctx, master, durationSec);
+    else if (method === 'tardis') scheduleTardis(ctx, master, durationSec);
+    else scheduleTimeStone(ctx, master, durationSec);
   } catch {
     return noop;
   }
@@ -386,9 +397,9 @@ export function startWarpAudio(
     setMuted(muted: boolean) {
       if (!ctx || !master || stopped) return;
       try {
-        master.gain.setTargetAtTime(muted ? 0 : 0.72, ctx.currentTime, 0.04);
+        master.gain.setTargetAtTime(muted ? 0 : 0.68, ctx.currentTime, 0.04);
       } catch {
-        // Ignore if context already closed
+        // ignore
       }
     },
     stop() {
@@ -402,6 +413,135 @@ export function startWarpAudio(
         window.setTimeout(() => {
           c.close().catch(() => {});
         }, 180);
+      } catch {
+        c.close().catch(() => {});
+      }
+    },
+  };
+}
+
+/**
+ * Start a subtle, continuous procedural ambient soundscape tailored to the destination era
+ * once the user arrives inside the living 3D world.
+ */
+export function startEraAmbience(
+  kind: EraAmbienceKind,
+  initiallyMuted = getMuteState(),
+): WarpAudioController {
+  const noop: WarpAudioController = { stop: () => {}, setMuted: () => {} };
+  if (typeof window === 'undefined') return noop;
+
+  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return noop;
+
+  let ctx: AudioContext | null = null;
+  let master: GainNode | null = null;
+  let stopped = false;
+
+  try {
+    ctx = new AudioCtx();
+    master = ctx.createGain();
+    master.gain.setValueAtTime(0.0001, ctx.currentTime);
+    master.gain.linearRampToValueAtTime(initiallyMuted ? 0.0001 : 0.32, ctx.currentTime + 1.8);
+    master.connect(ctx.destination);
+
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = createPinkNoiseBuffer(ctx, 4.0);
+    noiseSrc.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+
+    if (kind === 'underwater') {
+      filter.type = 'lowpass';
+      filter.frequency.value = 340;
+      filter.Q.value = 2.6;
+      lfo.frequency.value = 0.18;
+      lfoGain.gain.value = 140;
+    } else if (kind === 'cyber-rain') {
+      filter.type = 'bandpass';
+      filter.frequency.value = 1450;
+      filter.Q.value = 0.7;
+      lfo.frequency.value = 0.25;
+      lfoGain.gain.value = 220;
+    } else if (kind === 'cave-fire') {
+      filter.type = 'lowpass';
+      filter.frequency.value = 620;
+      filter.Q.value = 1.4;
+      lfo.frequency.value = 0.9;
+      lfoGain.gain.value = 240;
+    } else if (kind === 'space-station' || kind === 'desert-hum') {
+      filter.type = 'lowpass';
+      filter.frequency.value = 220;
+      filter.Q.value = 3.0;
+      lfo.frequency.value = 0.12;
+      lfoGain.gain.value = 40;
+    } else {
+      // mars-wind, ocean-deck, palace-breeze, jungle-night, city-night
+      filter.type = 'bandpass';
+      filter.frequency.value = 460;
+      filter.Q.value = 1.6;
+      lfo.frequency.value = 0.16;
+      lfoGain.gain.value = 210;
+    }
+
+    lfo.connect(lfoGain);
+    lfoGain.connect(filter.frequency);
+
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.value = 0.48;
+    noiseSrc.connect(filter);
+    filter.connect(noiseGain);
+    noiseGain.connect(master);
+
+    // Subtle tonal harmonic bed underneath
+    const bedFreq =
+      kind === 'underwater' ? 98.0
+      : kind === 'cyber-rain' ? 110.0
+      : kind === 'space-station' ? 65.41
+      : kind === 'jungle-night' ? 130.81
+      : 82.41;
+
+    const drone = ctx.createOscillator();
+    const droneGain = ctx.createGain();
+    drone.type = 'sine';
+    drone.frequency.value = bedFreq;
+    droneGain.gain.value = 0.08;
+    drone.connect(droneGain);
+    droneGain.connect(master);
+
+    noiseSrc.start();
+    lfo.start();
+    drone.start();
+  } catch {
+    return noop;
+  }
+
+  return {
+    setMuted(muted: boolean) {
+      if (!ctx || !master || stopped) return;
+      try {
+        master.gain.setTargetAtTime(muted ? 0.0001 : 0.32, ctx.currentTime, 0.15);
+      } catch {
+        // ignore
+      }
+    },
+    stop() {
+      if (stopped || !ctx || !master) return;
+      stopped = true;
+      const c = ctx;
+      const m = master;
+      try {
+        m.gain.cancelScheduledValues(c.currentTime);
+        m.gain.setTargetAtTime(0.0001, c.currentTime, 0.12);
+        window.setTimeout(() => {
+          c.close().catch(() => {});
+        }, 320);
       } catch {
         c.close().catch(() => {});
       }
