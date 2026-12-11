@@ -142,9 +142,11 @@ function scheduleTardisSpell(ctx: AudioContext, master: GainNode, durationSec: n
   // 1. Clean studio drop
   playSoftThud(ctx, master, now + durationSec * 0.07, 108, 0.13);
 
-  // 2. Three tactile stylized phase "vworp" pulses
+  // Two beacon pulses and a staggered double latch as the doors open.
+  playMechanicalClick(ctx, master, now + durationSec * 0.53, 880, 0.065);
+  playMechanicalClick(ctx, master, now + durationSec * 0.56, 1050, 0.05);
   const noiseBuf = createNoiseBuffer(ctx, 0.65);
-  [0.24, 0.45, 0.65].forEach((ratio, idx) => {
+  [0.24, 0.39].forEach((ratio, idx) => {
     const t = now + durationSec * ratio;
     const len = 0.52;
     const peak = t + len * 0.42;

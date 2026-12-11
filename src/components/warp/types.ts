@@ -2,6 +2,7 @@ export type TeleportationMethodId = 'delorean' | 'tardis' | 'time-stone';
 
 export interface WarpDesignSpellProps {
   method: TeleportationMethodId;
+  destinationImage?: string;
   listingTitle: string;
   listingDate: string;
   destinationBgColor: string;

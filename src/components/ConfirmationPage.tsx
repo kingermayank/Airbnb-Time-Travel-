@@ -512,6 +512,7 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
           <WarpDesignSpell
             key={`spell-${listing.id}-${selectedTeleportation}`}
             method={selectedTeleportation}
+            destinationImage={listing.main_image}
             listingTitle={listing.title}
             listingDate={eraOrDate}
             destinationBgColor={confirmationBgColor}

@@ -95,8 +95,8 @@ def add_plane_decal(name, size, location, rotation, mat, parent=None):
 
 def build_tardis():
     # True linear RGB PBR materials matching tardis.png's rich royal blue, warm golden glow & brass hardware
-    mat_blue = make_principled_mat("TardisBlue", (0.024, 0.084, 0.265), roughness=0.25, metallic=0.04, coat=0.55)
-    mat_blue_dark = make_principled_mat("TardisBlueDark", (0.014, 0.048, 0.165), roughness=0.34, metallic=0.05, coat=0.38)
+    mat_blue = make_principled_mat("TardisBlue", (0.015, 0.058, 0.185), roughness=0.25, metallic=0.04, coat=0.55)
+    mat_blue_dark = make_principled_mat("TardisBlueDark", (0.006, 0.022, 0.076), roughness=0.34, metallic=0.05, coat=0.38)
     mat_gold = make_principled_mat("TardisGold", (0.68, 0.44, 0.08), roughness=0.22, metallic=0.88, coat=0.28)
     mat_window = make_principled_mat(
         "TardisWindowGlow",
@@ -189,9 +189,9 @@ def build_tardis():
                 parent=face_empty,
             )
             # Crisp 3D mullion grid (1 horizontal + 2 vertical bars = 6 panes!)
-            add_beveled_box(f"{fname}_MullionH_{sx}", (0.31, 0.032, 0.024), (sx * 0.215, -0.495, 1.02), mat_blue, bevel_width=0.006, segments=2, parent=face_empty)
-            for mx in (-0.068, 0.068):
-                add_beveled_box(f"{fname}_MullionV_{sx}_{mx:.2f}", (0.022, 0.032, 0.32), (sx * 0.215 + mx, -0.495, 1.02), mat_blue, bevel_width=0.005, segments=2, parent=face_empty)
+            add_beveled_box(f"{fname}_MullionH_{sx}", (0.31, 0.028, 0.016), (sx * 0.215, -0.495, 1.02), mat_blue, bevel_width=0.006, segments=2, parent=face_empty)
+            for mx in (-0.05, 0.05):
+                add_beveled_box(f"{fname}_MullionV_{sx}_{mx:.2f}", (0.014, 0.028, 0.32), (sx * 0.215 + mx, -0.495, 1.02), mat_blue, bevel_width=0.005, segments=2, parent=face_empty)
 
         # Front door brass plaque, curved handle, and keyhole lock
         if is_front:
@@ -221,6 +221,31 @@ def build_tardis():
             bpy.ops.object.shade_smooth()
             lock.data.materials.append(mat_gold)
             lock.parent = face_empty
+
+            # Split the front joinery into two independently hinged leaves.
+            for piece in list(face_empty.children):
+                if piece.name.startswith(("Front_Rail", "Front_CenterStile")):
+                    bpy.data.objects.remove(piece, do_unlink=True)
+            for side in (-1, 1):
+                hinge = bpy.data.objects.new("DoorWest" if side < 0 else "DoorEast", None)
+                bpy.context.scene.collection.objects.link(hinge)
+                hinge.parent = face_empty
+                hinge.location = (side*0.426, -0.525, 0)
+                for piece in list(face_empty.children):
+                    if piece.type == "MESH" and piece.location.x * side > 0:
+                        piece.parent = hinge
+                        piece.location -= hinge.location
+                add_beveled_box("DoorBacking", (0.424,0.018,1.14), (-side*0.213,0.051,0.70),
+                                mat_blue_dark, 0.005, parent=hinge)
+                add_beveled_box("MeetingStile", (0.036,0.062,1.14), (-side*0.405,0.03,0.70),
+                                mat_blue, 0.006, parent=hinge)
+                for z in (0.16,0.48,0.82,1.225):
+                    add_beveled_box("CrossRail", (0.344,0.058,0.06), (-side*0.218,0.03,z),
+                                    mat_blue, 0.008, parent=hinge)
+            light = make_principled_mat("Threshold", (1,0.81,0.56), emission=(1,0.81,0.56), emission_strength=3)
+            add_plane_decal("Portal", (0.847,1.13), (0,-0.472,0.696), (math.pi/2,0,0), light, parent=face_empty)
+            add_beveled_box("KeySlot", (0.011,0.006,0.03), (-0.226,0.007,0.65),
+                            mat_blue_dark, 0.002, parent=hinge)
 
         # Signboard frieze lettering plate
         add_plane_decal(
@@ -286,6 +311,7 @@ def build_tardis():
     cap_dome.data.materials.append(mat_blue)
     cap_dome.parent = root
 
+    root.scale = (0.86, 0.86, 1)
     return root
 
 
@@ -300,59 +326,12 @@ def export_glb():
     print(f"Exported {OUT_GLB} ({OUT_GLB.stat().st_size // 1024} KB)")
 
 
-def render_studio_preview():
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
-    scene.cycles.samples = 32
-    scene.cycles.use_denoising = False
-    scene.render.resolution_x = 512
-    scene.render.resolution_y = 512
-    scene.render.film_transparent = False
-
-    # Bright warm-white studio background
-    world = bpy.data.worlds.new("StudioWorld")
-    scene.world = world
-    world.use_nodes = True
-    bg = world.node_tree.nodes.get("Background")
-    bg.inputs["Color"].default_value = (0.96, 0.96, 0.96, 1.0)
-    bg.inputs["Strength"].default_value = 1.0
-
-    # Soft studio floor for contact shadow
-    bpy.ops.mesh.primitive_plane_add(size=12, location=(0, 0, 0))
-    floor = bpy.context.active_object
-    floor.data.materials.append(make_principled_mat("StudioFloor", (0.97, 0.97, 0.97), roughness=0.85))
-
-    # 3-point softbox lighting
-    bpy.ops.object.light_add(type="AREA", location=(-2.4, -2.8, 3.2))
-    key = bpy.context.active_object
-    key.data.energy = 260
-    key.data.size = 2.8
-    key.rotation_euler = (math.radians(52), 0, math.radians(-38))
-
-    bpy.ops.object.light_add(type="AREA", location=(2.6, -1.8, 2.2))
-    fill = bpy.context.active_object
-    fill.data.energy = 120
-    fill.data.size = 3.2
-    fill.rotation_euler = (math.radians(62), 0, math.radians(48))
-
-    # Camera matching the 3/4 isometric studio angle of tardis.png
-    bpy.ops.object.camera_add(location=(2.3, -2.5, 2.05))
-    cam = bpy.context.active_object
-    direction = (0, 0, 0.88)
-    vec = (direction[0] - cam.location.x, direction[1] - cam.location.y, direction[2] - cam.location.z)
-    from mathutils import Vector
-    cam.rotation_euler = Vector(vec).to_track_quat("-Z", "Y").to_euler()
-    cam.data.lens = 52
-    scene.camera = cam
-
-    scene.render.filepath = str(OUT_PREVIEW)
-    bpy.ops.render.render(write_still=True)
-    print(f"Rendered studio preview: {OUT_PREVIEW}")
-
-
 if __name__ == "__main__":
+    import sys
+    sys.path.insert(0, str(Path(__file__).parent))
+    from studio import render, finish
     clear_scene()
-    build_tardis()
+    root = build_tardis()
+    finish()
     export_glb()
-    render_studio_preview()
+    render(root, OUT_PREVIEW)

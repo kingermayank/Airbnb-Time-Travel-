@@ -5,7 +5,7 @@ import { Volume2, VolumeX } from 'lucide-react';
 import * as THREE from 'three';
 import { getMuteState, toggleMute } from '../../lib/sound-effects';
 import { startWarpAudio } from '../../lib/warp-audio';
-import { getWarpLoadingMessages } from '../../lib/warp-loading-messages';
+
 import { StudioLighting } from './StudioLighting';
 import { VehicleModel3D, type VehicleAnimationState } from './VehicleModel3D';
 import { WebGLErrorBoundary } from './WebGLErrorBoundary';
@@ -37,9 +37,9 @@ const FLOOR_Y: Record<TeleportationMethodId, number> = {
 };
 
 const CAMERA_CONFIG: Record<TeleportationMethodId, { position: [number, number, number]; fov: number }> = {
-  delorean: { position: [0.0, 0.62, 3.65], fov: 35 },
-  tardis: { position: [0.0, 0.42, 3.65], fov: 34 },
-  'time-stone': { position: [0.0, 0.06, 3.85], fov: 35 },
+  delorean: { position: [0.0, 1.36, 6.9], fov: 26 },
+  tardis: { position: [0.0, 0, 6.8], fov: 27 },
+  'time-stone': { position: [0.0, 0, 6.8], fov: 26 },
 };
 
 /**
@@ -113,6 +113,7 @@ interface SpellSceneCanvasProps {
   method: TeleportationMethodId;
   durationMs: number;
   stateRef: React.MutableRefObject<VehicleAnimationState>;
+  onReady: () => void;
   onProgressTick: (p: number) => void;
   onFinished: () => void;
 }
@@ -121,6 +122,7 @@ const SpellDriver: React.FC<SpellSceneCanvasProps> = ({
   method,
   durationMs,
   stateRef,
+  onReady,
   onProgressTick,
   onFinished,
 }) => {
@@ -128,17 +130,32 @@ const SpellDriver: React.FC<SpellSceneCanvasProps> = ({
   const startTimeRef = useRef<number | null>(null);
   const doneRef = useRef(false);
   const lastReportRef = useRef(0);
+  const warmed = useRef(false);
 
   useFrame((state) => {
+    // Fit the widest pose in portrait without changing the viewing angle.
+    const camera = state.camera as THREE.PerspectiveCamera;
+    const minAspect = method === 'delorean' ? 0.93 : method === 'tardis' ? 0.71 : 0.66;
+    const zoom = Math.min(1, camera.aspect / minAspect);
+    if (camera.zoom !== zoom) {
+      camera.zoom = zoom;
+      camera.updateProjectionMatrix();
+    }
+    // Let the renderer compile the material variants before starting the clock.
+    if (!warmed.current) {
+      warmed.current = true;
+      return;
+    }
     const nowMs = state.clock.elapsedTime * 1000;
     if (startTimeRef.current === null) {
       startTimeRef.current = nowMs;
+      onReady();
     }
     const elapsed = nowMs - startTimeRef.current;
     const p = Math.max(0, Math.min(1, elapsed / durationMs));
     stateRef.current.progress = p;
 
-    if (elapsed - lastReportRef.current > 36 || p >= 1) {
+    if (!doneRef.current && (elapsed - lastReportRef.current > 15 || p >= 1)) {
       lastReportRef.current = elapsed;
       onProgressTick(p);
     }
@@ -147,14 +164,12 @@ const SpellDriver: React.FC<SpellSceneCanvasProps> = ({
       doneRef.current = true;
       onFinished();
     }
-  });
+  }, -1);
 
   return (
     <>
       <StudioLighting intensity={1.04} />
-      <Suspense fallback={null}>
-        <VehicleModel3D method={method} stateRef={stateRef} shadowRef={shadowRef} />
-      </Suspense>
+      <VehicleModel3D method={method} stateRef={stateRef} shadowRef={shadowRef} />
       <DynamicStudioShadow method={method} shadowRef={shadowRef} />
     </>
   );
@@ -162,18 +177,19 @@ const SpellDriver: React.FC<SpellSceneCanvasProps> = ({
 
 export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
   method,
-  listingTitle,
   listingDate,
+  destinationImage,
   destinationBgColor,
   reducedMotion,
   onComplete,
 }) => {
   const durationMs = reducedMotion ? REDUCED_MOTION_DURATION_MS : WARP_SPELL_DURATION_MS[method];
-  const messages = useMemo(() => getWarpLoadingMessages(listingTitle), [listingTitle]);
 
+
+  const [ready, setReady] = useState(false);
   const [progress, setProgress] = useState(0);
   const [muted, setMuted] = useState<boolean>(() => getMuteState());
-  const stateRef = useRef<VehicleAnimationState>({ progress: 0, interactive: false });
+  const stateRef = useRef<VehicleAnimationState>({ progress: 0, interactive: false, destinationImage });
   const completedRef = useRef(false);
   const audioRef = useRef<ReturnType<typeof startWarpAudio> | null>(null);
 
@@ -186,14 +202,14 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
 
   // Start tactile procedural sound design aligned with this 3D spell
   useEffect(() => {
-    if (reducedMotion) return;
+    if (!ready || reducedMotion || completedRef.current) return;
     const controller = startWarpAudio(method, durationMs, getMuteState());
     audioRef.current = controller;
     return () => {
       controller.stop();
       audioRef.current = null;
     };
-  }, [method, durationMs, reducedMotion]);
+  }, [method, durationMs, reducedMotion, ready]);
 
   // Safety timer (also drives reduced-motion calm fade)
   useEffect(() => {
@@ -207,7 +223,7 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
     }
     const safety = window.setTimeout(() => finishOnce(), durationMs + 750);
     return () => window.clearTimeout(safety);
-  }, [durationMs, reducedMotion]);
+  }, [durationMs, reducedMotion, ready]);
 
   const handleToggleMute = () => {
     const next = toggleMute();
@@ -215,21 +231,19 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
     audioRef.current?.setMuted(next);
   };
 
-  // Two calm, well-paced deadpan status lines during the ~3.2s spell
-  const messageIndex = progress < 0.52 ? 0 : Math.min(1, messages.length - 1);
-  const currentMessage = messages[messageIndex] ?? 'Calibrating arrival window…';
-
-  // Smoothly cross-fade studio white -> listing's destination pastel during final 32%
-  const destBgOpacity = Math.max(0, Math.min(1, (progress - 0.64) / 0.30));
-
-  // Signature per-vehicle finishing optical spells (light, bright, tactile — zero dark sci-fi)
-  const deloreanLaunchT = Math.max(0, Math.min(1, (progress - 0.66) / 0.30));
-  const tardisHaloPulse =
-    method === 'tardis' && progress > 0.22
-      ? Math.sin(Math.min(1, (progress - 0.22) / 0.72) * Math.PI) *
-        (0.55 + 0.45 * Math.sin(progress * Math.PI * 6))
-      : 0;
-  const timeStoneRippleT = Math.max(0, Math.min(1, (progress - 0.56) / 0.42));
+  const ramp = (start: number, end: number) => Math.min(1, Math.max(0, (progress - start) / (end - start)));
+  const speed = Math.round(88 * ramp(0.43, 0.745) ** 1.6);
+  const currentMessage = reducedMotion ? 'Preparing your trip' : {
+    delorean: progress < 0.43 ? 'Buckle up' : `${speed} mph`,
+    tardis: progress < 0.53 ? 'Setting the coordinates' : 'Step through the doors',
+    'time-stone': progress < 0.38 ? 'Winding the clock' : 'Opening the Eye',
+  }[method];
+  const reveal = reducedMotion ? progress : ramp(0.82, 0.99);
+  const clipPath = {
+    delorean: `polygon(${110 - 124 * reveal}% 0,100% 0,100% 100%,${100 - 124 * reveal}% 100%)`,
+    tardis: 'none',
+    'time-stone': `circle(${72 * reveal}% at 50% 50%)`,
+  }[method];
 
   const cam = CAMERA_CONFIG[method];
 
@@ -257,18 +271,15 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
       exit={{ opacity: 0 }}
       transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
       style={{ backgroundColor: '#ffffff' }}
-      aria-live="polite"
+      role="group"
       aria-label={`Warping via ${VEHICLE_DISPLAY_NAMES[method]}`}
     >
-      {/* Seamless studio-white -> listing's exact pastel backdrop transition */}
-      <div
-        className="warp-spell-backdrop"
-        style={{
-          backgroundColor: destinationBgColor,
-          opacity: destBgOpacity,
-        }}
-      />
       <div className="warp-spell-studio-vignette" />
+      <div className="warp-spell-backdrop" style={{
+        backgroundColor: destinationBgColor,
+        clipPath: reducedMotion ? undefined : clipPath,
+        opacity: reducedMotion || method === 'tardis' ? reveal ** 2 : 1,
+      }} />
 
       {/* Minimal top-right controls (Mute + Skip) */}
       <div className="warp-spell-controls">
@@ -293,71 +304,41 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
         </button>
       </div>
 
-      {/* TARDIS soft golden-blue studio shimmer halo during phase pulses */}
-      {method === 'tardis' && !reducedMotion && (
-        <div
-          className="warp-spell-tardis-halo"
-          style={{
-            opacity: Math.max(0, tardisHaloPulse * 0.9),
-            transform: `translate(-50%, -50%) scale(${0.86 + tardisHaloPulse * 0.24})`,
-          }}
-        />
-      )}
-
       {/* Main Studio 3D Miniature Stage */}
       <div className="warp-spell-canvas-wrap">
+        {!ready && !reducedMotion && <div style={{ position: 'absolute' }}>{staticFallback}</div>}
         {reducedMotion ? (
           staticFallback
         ) : (
-          <WebGLErrorBoundary fallback={staticFallback}>
+          <WebGLErrorBoundary fallback={ready ? staticFallback : null}>
             <Canvas
-              dpr={[1, 2]}
+              dpr={[1, 1.5]}
               camera={{ position: cam.position, fov: cam.fov, near: 0.1, far: 50 }}
               gl={{
                 antialias: true,
                 alpha: true,
-                preserveDrawingBuffer: true,
                 toneMapping: THREE.ACESFilmicToneMapping,
-                toneMappingExposure: 1.06,
+                toneMappingExposure: 0.91,
               }}
               style={{ background: 'transparent' }}
             >
-              <SpellDriver
-                method={method}
-                durationMs={durationMs}
-                stateRef={stateRef}
-                onProgressTick={setProgress}
-                onFinished={finishOnce}
-              />
+              <Suspense fallback={null}>
+                <SpellDriver
+                  method={method}
+                  durationMs={durationMs}
+                  stateRef={stateRef}
+                  onReady={() => setReady(true)}
+                  onProgressTick={setProgress}
+                  onFinished={finishOnce}
+                />
+              </Suspense>
             </Canvas>
           </WebGLErrorBoundary>
         )}
       </div>
 
-      {/* DeLorean crisp warm amber launch sheen wipe */}
-      {method === 'delorean' && !reducedMotion && deloreanLaunchT > 0 && (
-        <div
-          className="warp-spell-delorean-sheen"
-          style={{
-            opacity: Math.sin(deloreanLaunchT * Math.PI) * 0.85,
-            transform: `translateX(${-45 + deloreanLaunchT * 115}%)`,
-          }}
-        />
-      )}
-
-      {/* Time Stone crisp emerald-gold concentric radial light ripple */}
-      {method === 'time-stone' && !reducedMotion && timeStoneRippleT > 0 && (
-        <div
-          className="warp-spell-timestone-ripple"
-          style={{
-            opacity: Math.sin(timeStoneRippleT * Math.PI) * 0.92,
-            transform: `scale(${0.25 + Math.pow(timeStoneRippleT, 0.78) * 6.4})`,
-          }}
-        />
-      )}
-
       {/* Whisper-quiet deadpan status caption */}
-      <div className="warp-spell-caption-area">
+      <div className="warp-spell-caption-area" style={{ opacity: reducedMotion ? 1 : 1 - (method === 'delorean' ? ramp(0.82, 0.89) : ramp(0.68, 0.8)) }}>
         <div className="warp-spell-era-chip">
           <span
             className="warp-spell-era-dot"
@@ -370,12 +351,12 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
 
         <AnimatePresence mode="wait">
           <motion.p
-            key={currentMessage}
+            key={method === 'delorean' && progress >= 0.43 ? 'speed' : currentMessage}
             className="warp-spell-status-line"
             initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 7, filter: 'blur(4px)' }}
             animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -5, filter: 'blur(3px)' }}
-            transition={{ duration: reducedMotion ? 0.15 : 0.34, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: reducedMotion ? 0.15 : 0.14, ease: [0.22, 1, 0.36, 1] }}
           >
             {currentMessage}
           </motion.p>

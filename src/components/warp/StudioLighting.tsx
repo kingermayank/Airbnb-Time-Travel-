@@ -14,13 +14,13 @@ interface StudioLightingProps {
 export const StudioLighting: React.FC<StudioLightingProps> = ({ intensity = 1 }) => {
   return (
     <>
-      <ambientLight intensity={0.48 * intensity} color="#fffaf5" />
+      <ambientLight intensity={0.29 * intensity} color="#fffaf5" />
       <hemisphereLight args={['#ffffff', '#e6ddd4', 0.55 * intensity]} />
 
       {/* Warm-white key light from upper front-left */}
       <directionalLight
         position={[-3.2, 5.2, 4.4]}
-        intensity={1.55 * intensity}
+        intensity={1.82 * intensity}
         color="#fffbf4"
       />
       {/* Cool crisp fill light from right */}
@@ -37,7 +37,7 @@ export const StudioLighting: React.FC<StudioLightingProps> = ({ intensity = 1 })
       />
 
       {/* Procedural studio softbox environment map for PBR reflections */}
-      <Environment resolution={256} frames={1} environmentIntensity={0.9 * intensity}>
+      <Environment resolution={128} frames={1} environmentIntensity={0.9 * intensity}>
         {/* Main overhead studio softbox */}
         <Lightformer
           form="rect"

@@ -131,7 +131,7 @@ def build_turbine_wheel(name, location, side_sign, mat_tire, mat_rim, mat_hub, p
     wheel.parent = parent
     bpy.context.scene.collection.objects.link(wheel)
 
-    bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=0.215, depth=0.17, location=(0, 0, 0), rotation=(0, math.pi / 2, 0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=0.215, depth=0.17, location=(0, 0, 0), rotation=(0, math.pi / 2, 0))
     tire = bpy.context.active_object
     tire.name = f"{name}_Tire"
     bev = tire.modifiers.new("Bevel", "BEVEL")
@@ -142,23 +142,23 @@ def build_turbine_wheel(name, location, side_sign, mat_tire, mat_rim, mat_hub, p
     tire.data.materials.append(mat_tire)
     tire.parent = wheel
 
-    bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=0.142, depth=0.178, location=(0, 0, 0), rotation=(0, math.pi / 2, 0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=0.142, depth=0.178, location=(0, 0, 0), rotation=(0, math.pi / 2, 0))
     rim = bpy.context.active_object
     rim.name = f"{name}_Rim"
     bpy.ops.object.shade_smooth()
-    rim.data.materials.append(mat_rim)
+    rim.data.materials.append(mat_tire)
     rim.parent = wheel
 
     outer_x = side_sign * 0.089
-    for i in range(12):
-        ang = (i / 12.0) * math.pi * 2
+    for i in range(20):
+        ang = (i / 20.0) * math.pi * 2
         sy = math.cos(ang) * 0.082
         sz = math.sin(ang) * 0.082
         add_box(
             f"{name}_Spoke_{i}",
-            (0.015, 0.085, 0.014),
+            (0.015, 0.098, 0.009),
             (outer_x, sy, sz),
-            mat_hub,
+            mat_rim,
             bevel=0.003,
             segments=2,
             rot=(ang, 0, 0),
@@ -172,6 +172,13 @@ def build_turbine_wheel(name, location, side_sign, mat_tire, mat_rim, mat_hub, p
     cap.data.materials.append(mat_hub)
     cap.parent = wheel
 
+    for radius, thickness, material in [(0.137, 0.009, mat_rim), (0.162, 0.003, mat_tire), (0.045, 0.005, mat_rim)]:
+        bpy.ops.mesh.primitive_torus_add(major_radius=radius, minor_radius=thickness,
+            minor_segments=8, location=(outer_x, 0, 0), rotation=(0, math.pi/2, 0))
+        ring = bpy.context.object
+        ring.parent = wheel
+        ring.data.materials.append(material)
+        bpy.ops.object.shade_smooth()
     return wheel
 
 
@@ -197,10 +204,10 @@ def build_curved_door_shell(name, side_sign, mat_body, parent):
     # Build as extruded Y-length with clean window cutout framing:
     # We build the continuous outer shell first, then place flush window frame & recessed glass on the sloped upper slope.
     y_slices = [
-        (-0.34, 0.88),  # front edge slightly tapered
-        (-0.22, 1.00),
+        (-0.376, 0.98),  # front edge slightly tapered
+        (-0.05, 1.00),
         (0.24, 1.00),
-        (0.35, 0.94),   # rear edge
+        (0.318, 1.0),   # rear edge
     ]
 
     mesh = bpy.data.meshes.new(name)
@@ -211,11 +218,14 @@ def build_curved_door_shell(name, side_sign, mat_body, parent):
     # Closed loop around profile (outer path forward, inner path backward)
     loops = []
     for (y_pos, x_scale) in y_slices:
+        # The leading edge follows the windshield rake down to the beltline.
+        def edge(z):
+            return y_pos + (0.27 * max(0, min(1, (z+0.26)/0.26)) if y_pos < -0.3 else 0)
         loop_verts = []
         for (ox, oz, _ix, _iz) in profile:
-            loop_verts.append(bm.verts.new((ox * x_scale, y_pos, oz)))
+            loop_verts.append(bm.verts.new((ox * x_scale, edge(oz), oz)))
         for (_ox, _oz, ix, iz) in reversed(profile):
-            loop_verts.append(bm.verts.new((ix * x_scale, y_pos, iz)))
+            loop_verts.append(bm.verts.new((ix * x_scale, edge(iz), iz)))
         loops.append(loop_verts)
 
     n = len(loops[0])
@@ -255,7 +265,7 @@ def build_gullwing_door(name, side_sign, mat_body, mat_trim, mat_glass, mat_dark
     Build ONE cohesive, smoothly curved gull-wing door pivoted cleanly at the roof spine hinge
     (X = side_sign * 0.13, Z = 0.835).
     Rotation around Y axis:
-      - open_angle = -side_sign * radians(66) lifts BOTH wings cleanly UPWARD!
+      - open_angle = -side_sign * radians(76) lifts BOTH wings cleanly UPWARD!
       - closed_angle = 0 seals flush with the roof, windshield pillar, hood, and side sill!
     """
     s = side_sign
@@ -267,30 +277,17 @@ def build_gullwing_door(name, side_sign, mat_body, mat_trim, mat_glass, mat_dark
     # 1. Continuous sculpted curved door body shell (roof -> window pillar -> lower skin)
     build_curved_door_shell(f"{name}_Shell", s, mat_body, pivot)
 
-    # 2. Flush dark window trim + glossy tinted glass embedded cleanly along the sloped upper face
-    # Slope vector from (s*0.25, -0.015) to (s*0.35, -0.245): dx = s*0.10, dz = -0.23
-    # Angle from vertical: atan2(0.10, 0.23) = ~23.5 deg, leaning INWARD at top -> rot_y = -s * 23.5 deg!
-    win_tilt = -s * math.atan2(0.10, 0.23)
-    add_box(
-        f"{name}_WindowBezel",
-        (0.056, 0.50, 0.20),
-        (s * 0.292, 0.0, -0.135),
-        mat_trim,
-        bevel=0.010,
-        segments=2,
-        rot=(0, win_tilt, 0),
-        parent=pivot,
-    )
-    add_box(
-        f"{name}_WindowGlass",
-        (0.064, 0.43, 0.155),
-        (s * 0.294, 0.0, -0.135),
-        mat_glass,
-        bevel=0.004,
-        segments=1,
-        rot=(0, win_tilt, 0),
-        parent=pivot,
-    )
+    # Inset glazing follows the shoulder slope and the A-pillar.
+    for inset, offset, material in [(0,0.008,mat_trim),(0.018,0.011,mat_glass)]:
+        pane = bpy.data.meshes.new("Side glass")
+        outline = [(-0.105+inset,-0.038-inset),(0.28-inset,-0.038-inset),
+                   (0.28-inset,-0.225+inset),(-0.293+2*inset,-0.225+inset)]
+        pane.from_pydata([(s*(0.25+offset-(z+0.015)*0.10/0.23),y,z) for y,z in outline],
+                         [], [(0,3,2,1) if s>0 else (0,1,2,3)])
+        glass = bpy.data.objects.new(name+"_Pane", pane)
+        bpy.context.scene.collection.objects.link(glass)
+        pane.materials.append(material)
+        glass.parent = pivot
 
     # 3. Cozy matte dark interior door card on the underside of the gull-wing (visible when open!)
     add_box(
@@ -317,7 +314,7 @@ def build_gullwing_door(name, side_sign, mat_body, mat_trim, mat_glass, mat_dark
     # 5. Sculpted black aero side mirror perched on the front shoulder of the door (matching delorean.png!)
     add_box(
         f"{name}_MirrorStalk",
-        (0.055, 0.042, 0.045),
+        (0.099, 0.042, 0.045),
         (s * 0.395, -0.23, -0.255),
         mat_trim,
         bevel=0.008,
@@ -335,14 +332,14 @@ def build_gullwing_door(name, side_sign, mat_body, mat_trim, mat_glass, mat_dark
     )
 
     # Export in iconic OPEN gull-wing pose matching delorean.png!
-    pivot.rotation_euler = (0, -s * math.radians(66), 0)
+    pivot.rotation_euler = (0, -s * math.radians(76), 0)
     return pivot
 
 
 def build_delorean():
     # True linear RGB PBR materials matching delorean.png's warm satin brushed stainless steel!
-    mat_body = make_mat("DeloreanSteel", (0.34, 0.33, 0.31), roughness=0.30, metallic=0.52, coat=0.25)
-    mat_bumper = make_mat("DeloreanBumper", (0.065, 0.068, 0.072), roughness=0.50, metallic=0.10)
+    mat_body = make_mat("DeloreanSteel", (0.43, 0.405, 0.38), roughness=0.30, metallic=0.74, coat=0.25)
+    mat_bumper = make_mat("DeloreanBumper", (0.029, 0.028, 0.027), roughness=0.50, metallic=0.10)
     mat_dark = make_mat("DeloreanInterior", (0.032, 0.032, 0.036), roughness=0.68, metallic=0.04)
     mat_seat = make_mat("DeloreanLeather", (0.075, 0.074, 0.078), roughness=0.54, metallic=0.06)
     mat_tire = make_mat("DeloreanTire", (0.024, 0.023, 0.022), roughness=0.80, metallic=0.02)
@@ -401,12 +398,12 @@ def build_delorean():
     for sx in (-1, 1):
         add_box(
             f"QuarterGlass_{sx}",
-            (0.03, 0.36, 0.16),
-            (sx * 0.45, 0.60, 0.66),
+            (0.018, 0.305, 0.108),
+            (sx * 0.447, 0.581, 0.646),
             mat_glass,
             bevel=0.008,
             segments=2,
-            rot=(math.radians(-22), side_tilt := -sx * math.radians(16), 0),
+            rot=(math.radians(-22), -sx * math.radians(16), 0),
             parent=root,
         )
 
@@ -424,7 +421,7 @@ def build_delorean():
 
     # 4. Sleek Flush Sloped Windshield & Central Roof Spine
     # Connects hood top (-0.36, 0.57) cleanly up to roof front (-0.06, 0.84) with zero protruding blocks!
-    add_box("RoofSpine", (0.26, 0.68, 0.048), (0, 0.14, 0.842), mat_body, bevel=0.014, segments=3, parent=root)
+    add_box("RoofSpine", (0.26, 0.49, 0.048), (0, 0.156, 0.842), mat_body, bevel=0.014, segments=3, parent=root)
     add_box("WindshieldFrame", (0.86, 0.44, 0.038), (0, -0.24, 0.70), mat_bumper, bevel=0.010, segments=2, rot=(math.radians(38), 0, 0), parent=root)
     add_box("WindshieldGlass", (0.76, 0.37, 0.044), (0, -0.24, 0.704), mat_glass, bevel=0.005, segments=1, rot=(math.radians(38), 0, 0), parent=root)
     for wx in (-0.18, 0.16):
@@ -461,11 +458,33 @@ def build_delorean():
     build_gullwing_door("LeftDoorPivot", -1, mat_body, mat_bumper, mat_glass, mat_dark, root)
     build_gullwing_door("RightDoorPivot", 1, mat_body, mat_bumper, mat_glass, mat_dark, root)
 
+    # Machine the wheel wells through the fenders and floor pan.
+    for y, part in [(-0.68, "FrontHood"), (0.68, "RearFastback")]:
+        for side in (-1, 1):
+            bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=0.243, depth=0.4,
+                location=(0.54*side, y, 0.215), rotation=(0, math.pi/2, 0))
+            tool = bpy.context.object
+            for name in (part, "ChassisFloor"):
+                panel = bpy.data.objects[name]
+                bpy.context.view_layer.objects.active = panel
+                cut = panel.modifiers.new("Wheel well", "BOOLEAN")
+                cut.operation = "DIFFERENCE"
+                cut.object = tool
+                bpy.ops.object.modifier_apply(modifier=cut.name)
+            bpy.data.objects.remove(tool, do_unlink=True)
+            add_box("Beltline", (0.012, 0.36, 0.014), (side*0.506, y, 0.465),
+                    mat_dark, bevel=0.005, parent=root)
+    add_box("Light recess", (0.92, 0.024, 0.113), (0,-1.201,0.39), mat_dark, parent=root)
+    add_box("Intake", (0.76, 0.035, 0.042), (0,-1.184,0.248), mat_dark, parent=root)
+    for x in (-0.32, 0.32):
+        add_box("Bonnet seam", (0.005, 0.72, 0.006), (x,-0.76,0.519),
+                mat_bumper, bevel=0.002, rot=(0.15,0,0), parent=root)
+
     # 7. Four Articulated Multi-Spoke Turbine Wheels
-    build_turbine_wheel("WheelFL", (-0.49, -0.68, 0.215), -1, mat_tire, mat_rim, mat_hub, root)
-    build_turbine_wheel("WheelFR", (0.49, -0.68, 0.215), 1, mat_tire, mat_rim, mat_hub, root)
-    build_turbine_wheel("WheelRL", (-0.49, 0.68, 0.215), -1, mat_tire, mat_rim, mat_hub, root)
-    build_turbine_wheel("WheelRR", (0.49, 0.68, 0.215), 1, mat_tire, mat_rim, mat_hub, root)
+    build_turbine_wheel("WheelFL", (-0.454, -0.68, 0.215), -1, mat_tire, mat_rim, mat_hub, root)
+    build_turbine_wheel("WheelFR", (0.454, -0.68, 0.215), 1, mat_tire, mat_rim, mat_hub, root)
+    build_turbine_wheel("WheelRL", (-0.454, 0.68, 0.215), -1, mat_tire, mat_rim, mat_hub, root)
+    build_turbine_wheel("WheelRR", (0.454, 0.68, 0.215), 1, mat_tire, mat_rim, mat_hub, root)
 
     return root
 
@@ -481,52 +500,12 @@ def export_glb():
     print(f"Exported {OUT_GLB} ({OUT_GLB.stat().st_size // 1024} KB)")
 
 
-def render_studio_preview():
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
-    scene.cycles.samples = 32
-    scene.cycles.use_denoising = False
-    scene.render.resolution_x = 512
-    scene.render.resolution_y = 512
-
-    world = bpy.data.worlds.new("StudioWorld")
-    scene.world = world
-    world.use_nodes = True
-    bg = world.node_tree.nodes.get("Background")
-    bg.inputs["Color"].default_value = (0.96, 0.96, 0.96, 1.0)
-    bg.inputs["Strength"].default_value = 1.0
-
-    bpy.ops.mesh.primitive_plane_add(size=14, location=(0, 0, 0))
-    floor = bpy.context.active_object
-    floor.data.materials.append(make_mat("StudioFloor", (0.97, 0.97, 0.97), roughness=0.85))
-
-    bpy.ops.object.light_add(type="AREA", location=(-2.6, -3.0, 3.2))
-    key = bpy.context.active_object
-    key.data.energy = 280
-    key.data.size = 3.0
-    key.rotation_euler = (math.radians(52), 0, math.radians(-38))
-
-    bpy.ops.object.light_add(type="AREA", location=(2.8, -1.6, 2.4))
-    fill = bpy.context.active_object
-    fill.data.energy = 140
-    fill.data.size = 3.4
-    fill.rotation_euler = (math.radians(60), 0, math.radians(48))
-
-    bpy.ops.object.camera_add(location=(2.2, -2.75, 1.35))
-    cam = bpy.context.active_object
-    target = Vector((0.0, 0.0, 0.55))
-    cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
-    cam.data.lens = 48
-    scene.camera = cam
-
-    scene.render.filepath = str(OUT_PREVIEW)
-    bpy.ops.render.render(write_still=True)
-    print(f"Rendered studio preview: {OUT_PREVIEW}")
-
-
 if __name__ == "__main__":
+    import sys
+    sys.path.insert(0, str(Path(__file__).parent))
+    from studio import render, finish
     clear_scene()
-    build_delorean()
+    root = build_delorean()
+    finish()
     export_glb()
-    render_studio_preview()
+    render(root, OUT_PREVIEW)
