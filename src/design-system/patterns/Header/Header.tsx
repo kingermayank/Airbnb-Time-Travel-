@@ -19,7 +19,10 @@ export interface NavItem {
 
 export interface HeaderProps {
   logoUrl?: string;
-  /** Optional Rive animation URL for the logo mark. Pass null to use logoUrl. */
+  /**
+   * Optional Rive animation URL for the logo mark. Off by default: the Rive canvas
+   * re-initialises on every page change and flickers, so the static logoUrl is used.
+   */
   logoRiveUrl?: string | null;
   /** State machine(s) to run when logoRiveUrl is used. */
   logoRiveStateMachines?: string | string[];
@@ -207,7 +210,7 @@ function HeaderLogoRive({
 
 export function Header({
   logoUrl = '/images/warp_logo.svg',
-  logoRiveUrl = '/warpbnb.riv',
+  logoRiveUrl = null,
   logoRiveStateMachines = 'State Machine 1',
   logoTextUrl,
   brandName = 'WarpBnB',

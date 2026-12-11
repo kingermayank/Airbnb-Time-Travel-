@@ -93,7 +93,7 @@ const listingSnapshot = [
   {
     id: 'a7c3e8f1-5b2d-4a9e-8c6f-3d1e7b4a2c5f',
     title: 'Neo-Showa Capsule Pod, Parallel Tokyo',
-    image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/a7c3e8f1-5b2d-4a9e-8c6f-3d1e7b4a2c5f/home/v3-cover-living-room-38d5e80f67.webp',
+    image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/a7c3e8f1-5b2d-4a9e-8c6f-3d1e7b4a2c5f/home/cover-living-room-eed0b46f831d.webp',
     rating: '4.8',
     date: '2087 CE (Parallel)',
     theme: 'sci-fi',
@@ -120,7 +120,7 @@ const listingSnapshot = [
   {
     id: 'a1b2c3d4-e5f6-7890-abcd-555555555555',
     title: 'Federation Ambassador Suite, Earth',
-    image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/a1b2c3d4-e5f6-7890-abcd-555555555555/home/v3-cover-living-quarters-22eee41cc1.webp',
+    image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/a1b2c3d4-e5f6-7890-abcd-555555555555/home/cover-living-quarters-eeafc0687803.webp',
     rating: '4.48',
     date: '2364 CE',
     theme: 'sci-fi',
@@ -138,7 +138,7 @@ const listingSnapshot = [
   {
     id: '903e8b2c-dc8d-4d37-98f4-b98d1b250ae5',
     title: 'Resistance Safehouse Loft, Berlin',
-    image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/903e8b2c-dc8d-4d37-98f4-b98d1b250ae5/home/v3-cover-c3e0d83409.webp',
+    image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/903e8b2c-dc8d-4d37-98f4-b98d1b250ae5/home/cover-b14169257cc8.webp',
     rating: '4.5',
     date: '1944',
     theme: 'conflict',
