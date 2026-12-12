@@ -316,7 +316,7 @@ def build_timestone():
             for i in range(len(stroke))
         ]
         tube("Engraving", body, stroke, radii, ink, 8)
-    for a in [0, 24, 50, 62, 110, 125, 150, 185, 205, 237, 263, 293, 314, 336]:
+    for a in [0, 24, 50, 62, 110, 125, 150, 176, 205, 237, 263, 293, 314, 336]:
         angle = math.radians(a)
         tube(
             "Case division",
@@ -383,7 +383,7 @@ def build_timestone():
             else 2
         )
     shine = make_mat(
-        "Caustic", (0.38, 1, 0.42), emission=(0.38, 1, 0.42), emission_strength=3
+        "Caustic", (0.38, 1, 0.42), emission=(0.38, 1, 0.42), emission_strength=2.1
     )
     for arc in [
         [(141, 760), (172, 765), (225, 767)],
