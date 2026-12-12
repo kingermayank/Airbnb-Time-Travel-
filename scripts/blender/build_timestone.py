@@ -6,8 +6,9 @@ plus a studio preview render.
 Named articulated sub-objects for Three.js Design Spell micro-interactions:
   - TimeStoneRoot (cord apex at Z=2.05)
   - MedallionGroup (centered on the golden Eye of Agamotto medallion)
-  - IrisRingOuter, IrisRingInner (interlocking golden iris rings that smoothly rotate open!)
-  - TimeStoneCore (luminous faceted emerald core with arcane energy veins)
+  - IrisRingOuter, IrisRingInner (counter-rotating races)
+  - IrisLeaf0 through IrisLeaf3 (hinged gold aperture)
+  - TimeStoneCore (luminous emerald cabochon with internal veining)
 """
 
 import math
@@ -56,12 +57,12 @@ def build_timestone():
     from craft import joint, loft, spline, tube
 
     root = joint("TimeStoneRoot")
-    gold = make_mat("AgamottoGold", (0.523, 0.271, 0.098), 0.39, 0.66, 0.14)
-    rim = make_mat("Burnished edges", (0.635, 0.292, 0.088), 0.29, 0.78)
-    bronze = make_mat("Aged bronze", (0.244, 0.085, 0.024), 0.42, 0.67)
+    gold = make_mat("AgamottoGold", (0.53, 0.257, 0.074), 0.39, 0.66, 0.14)
+    rim = make_mat("Burnished edges", (0.695, 0.322, 0.082), 0.29, 0.78)
+    bronze = make_mat("Aged bronze", (0.212, 0.075, 0.018), 0.42, 0.67)
     ink = make_mat("Chased incisions", (0.076, 0.018, 0.006), 0.5, 0.4)
     cord = make_mat("CordBlack", (0.012, 0.011, 0.014), 0.72)
-    red = make_mat("CordRed", (0.39, 0.018, 0.01), 0.61)
+    red = make_mat("CordRed", (0.382, 0.014, 0.011), 0.61)
 
     # Centre-line measurements relative to the jewel in the 1024 px illustration.
     # The depth coordinates separate the cords where they cross.
@@ -79,7 +80,25 @@ def build_timestone():
     def strand(name, points, mat, striped=None):
         points = path(points)
         if not striped:
-            tube(name, root, points, 0.03, mat, 20)
+            # Hand wrapped silk. A shallow spiral seam follows the length,
+            # with a rounded cross-section so it catches the rim light.
+            from mathutils import Vector
+
+            tube(name, root, points, 0.03, mat, 16)
+            path_points = []
+            length = 0
+            for p, q in pairwise(points):
+                t = (q - p).normalized()
+                u = t.cross(Vector((0, 1, 0))).normalized()
+                w = u.cross(t)
+                steps = max(1, round((p - q).length / 0.0038))
+                for j in range(steps):
+                    a = length * tau / 0.026
+                    path_points.append(
+                        p.lerp(q, j / steps) + 0.0296 * (u * sin(a) + w * cos(a))
+                    )
+                    length += (p - q).length / steps
+            tube("Overwind", root, path_points, 0.0011, mat, 5)
         else:
             # Bias the cross-sections along the tangent for clean diagonal
             # stripes. Each colour boundary follows one complete edge loop.
@@ -229,68 +248,89 @@ def build_timestone():
 
     body = joint("MedallionGroup", root, (0, 0, 0.16))
 
-    # A turned section with an almond outline and circular inner bore.
-    def casing(name, parent, profile, material, almond=False):
-        rings = []
-        for radius, depth in profile:
-            row = []
-            for i in range(96):
-                a = tau * i / 96
-                stretch = max(0, (radius - 0.22) / 0.065) if almond else 0
-                row.append(
-                    (
-                        cos(a) * (radius + 0.069 * stretch),
-                        depth,
-                        sin(a) * radius * (1 - 0.22 * stretch * abs(cos(a)) ** 6),
-                    )
-                )
-            rings.append(row)
-        return loft(name, parent, rings, material, closed=True)
-
-    casing(
-        "Case",
-        body,
-        [
-            (0.215, 0.054),
-            (0.27, 0.045),
-            (0.291, 0.024),
-            (0.291, -0.038),
-            (0.286, -0.055),
-            (0.276, -0.067),
-            (0.241, -0.07),
-            (0.220, -0.062),
-            (0.214, -0.048),
-        ],
-        gold,
-        True,
-    )
-    casing(
-        "Outer rolled edge",
-        body,
-        [(0.283, -0.061), (0.287, -0.056), (0.29, -0.049), (0.284, -0.048)],
-        bronze,
-        True,
-    )
-    casing(
-        "Rehaut",
-        body,
-        [(0.213, -0.064), (0.222, -0.065), (0.23, -0.06), (0.221, -0.044)],
-        rim,
-    )
-    casing(
-        "Shadow well",
-        body,
-        [(0.112, 0.056), (0.217, 0.056), (0.218, -0.052), (0.112, -0.05)],
-        bronze,
-    )
-    for r in (0.146, 0.182, 0.203):
-        casing(
-            "Stepped rim",
-            body,
-            [(r, -0.051), (r + 0.004, -0.066), (r + 0.017, -0.064), (r + 0.014, -0.05)],
-            bronze,
+    # Turned bezel. The cheeks of the case grow out of the circular aperture.
+    def profile(radius, depth, a, taper=0):
+        return (
+            cos(a) * (radius + 0.074 * taper),
+            depth,
+            sin(a) * radius * (1 - 0.22 * taper * abs(cos(a)) ** 4),
         )
 
+    def turned(name, parent, section, mat):
+        loft(
+            name,
+            parent,
+            [
+                [profile(r, d, tau * i / 128, *t) for i in range(128)]
+                for r, d, *t in section
+            ],
+            mat,
+            closed=True,
+        )
+
+    def bead(name, parent, r, d, width, mat, taper=0):
+        tube(
+            name,
+            parent,
+            [profile(r, d, tau * i / 100, taper) for i in range(101)],
+            width,
+            mat,
+            10,
+        )
+
+    turned(
+        "Chased case",
+        body,
+        [
+            (0.211, 0.056),
+            (0.251, 0.064, 0.83),
+            (0.275, 0.041, 1),
+            (0.282, 0.012, 1),
+            (0.28, -0.032, 1),
+            (0.274, -0.047, 0.93),
+            (0.245, -0.065, 0.51),
+            (0.222, -0.068),
+            (0.203, -0.072),
+            (0.211, -0.026),
+        ],
+        gold,
+    )
+    turned(
+        "Shadow well",
+        body,
+        [(0.087, 0.055), (0.216, 0.055), (0.213, -0.039), (0.092, -0.044)],
+        ink,
+    )
+    bead("Case return", body, 0.276, -0.042, 0.004, bronze, 0.99)
+    bead("Edge wire", body, 0.282, -0.031, 0.004, rim, 1)
+    bead("Cheek rim", body, 0.225, -0.068, 0.004, bronze, 0.11)
+    bead("Brow", body, 0.208, -0.077, 0.013, rim)
+    bead("Scribe", body, 0.198, -0.074, 0.003, ink)
+    # The bezel is divided into plates. Inset lines follow the slope on
+    # each side, and end under the rolled edge.
+    for side in (0, math.pi):
+        for angle in (0, 32, 52, 67, -29, -46, -66, -83):
+            a = side + math.radians(angle)
+            tube(
+                "Plate joint",
+                body,
+                [
+                    profile(r, d, a, t)
+                    for r, d, t in [
+                        (0.214, -0.07, 0),
+                        (0.222, -0.069, 0),
+                        (0.245, -0.066, 0.52),
+                        (0.274, -0.048, 0.93),
+                        (0.282, -0.032, 1),
+                        (0.283, 0.016, 1),
+                    ]
+                ],
+                0.0026,
+                bronze,
+                8,
+            )
+
+    # A fine set of recessed paths on the angled cheeks.
     # Small chased marks follow the four individual glyphs on the bezel.
     def local(x, z, d):
         return ((x - 179) * unit, d, (773 - z) * unit)
@@ -309,107 +349,131 @@ def build_timestone():
         [(273, 184), (268, 183), (270, 179), (265, 180), (260, 186)],
         [(263, 177), (268, 172), (270, 163)],
     ]
+    # Project each incision along the crown so it never floats above
+    # the metal or disappears under the bevel.
+    bpy.context.view_layer.update()
+    case = bpy.data.objects["Chased case"]
     for mark in marks:
-        stroke = spline([local(x + 17, z + 623, -0.0695) for x, z in mark], 5)
+        stroke = spline(
+            [local(x + (21 if x < 100 else 19), z + 625, -0.15) for x, z in mark], 5
+        )
+        for p in stroke:
+            hit, point, _, _ = case.ray_cast(p, (0, 1, 0))
+            if hit:
+                p.y = point.y - 0.0004
         radii = [
-            0.0014 + 0.00185 * math.sin(math.pi * i / (len(stroke) - 1)) ** 0.6
+            0.0015 + 0.002 * math.sin(math.pi * i / (len(stroke) - 1)) ** 0.6
             for i in range(len(stroke))
         ]
         tube("Engraving", body, stroke, radii, ink, 8)
-    for a in [0, 24, 50, 62, 110, 125, 150, 176, 205, 237, 263, 293, 314, 336]:
-        angle = math.radians(a)
-        tube(
-            "Case division",
-            body,
+    # Two independently rotating races, each with a shadowed step. The
+    # broader, polished face of each ring is visible at the reference angle.
+    outer = joint("IrisRingOuter", body)
+    inner = joint("IrisRingInner", body)
+    for r, parent in [(0.136, inner), (0.167, outer), (0.191, outer)]:
+        turned(
+            "Recessed race",
+            parent,
             [
-                (cos(angle) * r, d, sin(angle) * h)
-                for r, d, h in [
-                    (0.234, -0.071, 0.225),
-                    (0.307, -0.07, 0.268),
-                    (0.355, -0.062, 0.282),
-                ]
+                (r - 0.009, -0.047),
+                (r - 0.007, -0.068),
+                (r - 0.004, -0.072),
+                (r + 0.008, -0.071),
+                (r + 0.009, -0.045),
             ],
-            0.0034,
             bronze,
         )
-    outer = joint("IrisRingOuter", body, (0, -0.073, 0))
-    inner = joint("IrisRingInner", body, (0, -0.08, 0))
-    for parent, coords in [
-        (outer, [(190, 691), (180, 725), (148, 766), (104, 800)]),
-        (inner, [(127, 707), (142, 748), (178, 789), (219, 831)]),
-        (outer, [(261, 767), (225, 772), (170, 801), (129, 837)]),
-        (inner, [(98, 767), (128, 777), (162, 805), (181, 854)]),
-    ]:
-        line = spline([local(x, z, 0) for x, z in coords], 16)
-        points, widths = [], []
-        for i, p in enumerate(line):
-            t = i / (len(line) - 1)
-            p.y = -(0.117 if parent == inner else 0.096) * (
-                1 - min(1, (p.length / 0.245) ** 2)
-            )
-            points.append(p)
-            widths.append(0.006 + 0.013 * abs(2 * t - 1) ** 2)
-        tube("Pierced bridge", parent, points, widths, rim, 12)
+        bead("Gilt edge", parent, r - 0.006, -0.07, 0.0019, bronze)
+    bead("Crown", body, 0.123, -0.072, 0.008, rim)
 
-    # A soft polished crown with a darker girdle around its edge.
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=0.128)
-    core = bpy.context.object
-    core.name = "TimeStoneCore"
-    core.parent = body
-    core.location.y = -0.061
-    for v in core.data.vertices:
-        v.co.y *= 0.63
-    for i, (color, power) in enumerate(
+    # Each curved bridge has an offset chord through the sockets at its
+    # ends. The coordinates are in the 440 px macro study of the supplied
+    # Eye. Each hinge opens away from the centre, like an iris.
+    from mathutils import Vector
+
+    for k, profile_points in enumerate(
         [
-            ((0.009, 0.31, 0.036), 0.85),
-            ((0.015, 0.44, 0.052), 0.84),
-            ((0.036, 0.46, 0.093), 1.15),
-            ((0.005, 0.145, 0.015), 0.7),
+            [(234, 104), (224, 155), (195, 202), (147, 247), (112, 268)],
+            [(145, 127), (177, 196), (226, 253), (267, 284), (303, 303)],
+            [(151, 315), (192, 274), (238, 244), (291, 223), (333, 217)],
+            [(101, 212), (139, 226), (179, 259), (204, 294), (218, 335)],
         ]
     ):
-        name = "TimeStoneEmerald" if i == 0 else f"Facet{i}"
-        core.data.materials.append(
-            make_mat(name, color, 0.14, 0.13, 0.75, color, power)
+        points = spline(
+            [((x - 218) * 0.00178, (220 - y) * 0.00178, 0) for x, y in profile_points],
+            10,
         )
-    for f in core.data.polygons:
-        f.use_smooth = True
-        f.material_index = (
-            3
-            if f.center.y > -0.044
-            else 0
-            if f.center.y > -0.057
-            else 1
-            if f.center.y > -0.076
-            else 2
-        )
-    shine = make_mat(
-        "Caustic", (0.38, 1, 0.42), emission=(0.38, 1, 0.42), emission_strength=2.1
+        u = (points[-1] - points[0]).normalized()
+        normal = Vector((-u.y, u.x, 0))
+        if normal.dot(points[0]) < 0:
+            points.reverse()
+            u = -u
+        bearing = joint("Socket", body, (points[0].x, -0.086, points[0].y))
+        bearing.rotation_euler.y = -math.atan2(u.y, u.x)
+        leaf = joint("IrisLeaf" + str(k), bearing)
+        rows = []
+        for i, point in enumerate(points):
+            t = abs(i / 20 - 1)
+            local = point - points[0]
+            x = local.dot(u)
+            height = (0.081 if k % 2 == 0 else 0.06) * (1 - t * t)
+            w = 0.0074 + 0.011 * t**3
+            z = local.dot(Vector((-u.y, u.x, 0)))
+            rows.append(
+                [
+                    (x, -height + y, z + t2 * w)
+                    for y, t2 in [
+                        (0.006, -0.92),
+                        (0.006, 0.92),
+                        (0.003, 1),
+                        (-0.002, 0.96),
+                        (-0.004, 0.72),
+                        (-0.004, -0.72),
+                        (-0.002, -0.96),
+                        (0.003, -1),
+                    ]
+                ]
+            )
+        loft("Iris bridge", leaf, rows, rim)
+    # Cut the stone as a low dome. The atlas is sampled in the plane of the
+    # girdle, avoiding a UV pole at the centre in the macro shot.
+    crystal = make_mat("TimeStoneEmerald", (0.02, 0.22, 0.048), 0.16, 0.12, 0.6)
+    nt = crystal.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(str(TEX_DIR / "emerald.png"))
+    tex.image.pack()
+    for socket in ("Base Color", "Emission Color"):
+        nt.links.new(tex.outputs["Color"], bsdf.inputs[socket])
+    bsdf.inputs["Emission Strength"].default_value = 0.79
+    dome = [
+        (0.006, 0.024),
+        (0.093, 0.008),
+        (0.096, -0.057),
+        (0.09, -0.077),
+        (0.08, -0.093),
+        (0.062, -0.104),
+        (0.04, -0.112),
+        (0.018, -0.115),
+        (0.002, -0.116),
+    ]
+    core = loft(
+        "TimeStoneCore",
+        body,
+        [[profile(r * 1.29, d, i * tau / 64) for i in range(64)] for r, d in dome],
+        crystal,
     )
-    for arc in [
-        [(141, 760), (172, 765), (225, 767)],
-        [(207, 733), (189, 751), (179, 792), (155, 811)],
-        [(167, 725), (191, 746)],
-        [(146, 799), (207, 785)],
-    ]:
-        tube(
-            "Luminous vein",
-            body,
-            spline([local(x, z, -0.145) for x, z in arc], 8),
-            0.009,
-            shine,
-        )
+    uv = core.data.uv_layers.new()
+    for loop in core.data.loops:
+        x, y, z = core.data.vertices[loop.vertex_index].co
+        uv.data[loop.index].uv = (0.5 + x / 0.249, 0.5 + z / 0.249)
     return root
 
 
 def export_glb():
-    OUT_GLB.parent.mkdir(parents=True, exist_ok=True)
-    bpy.ops.export_scene.gltf(
-        filepath=str(OUT_GLB),
-        export_format="GLB",
-        export_materials="EXPORT",
-        export_yup=True,
-    )
-    print(f"Exported {OUT_GLB} ({OUT_GLB.stat().st_size // 1024} KB)")
+    from studio import export_model
+
+    export_model(OUT_GLB)
 
 
 if __name__ == "__main__":

@@ -116,14 +116,17 @@ def add_plane_decal(name, size, location, rotation, mat, parent=None):
 def build_tardis():
     # True linear RGB PBR materials matching tardis.png's rich royal blue, warm golden glow & brass hardware
     mat_blue = make_principled_mat(
-        "TardisBlue", (0.042, 0.091, 0.235), roughness=0.35, metallic=0.06, coat=0.29
+        "TardisBlue", (0.044, 0.094, 0.249), roughness=0.39, metallic=0.06, coat=0.25
     )
     mat_blue_dark = make_principled_mat(
         "TardisBlueDark",
-        (0.046, 0.083, 0.212),
+        (0.047, 0.09, 0.234),
         roughness=0.34,
         metallic=0.05,
         coat=0.38,
+    )
+    mat_panel = make_principled_mat(
+        "Recessed enamel", (0.041, 0.081, 0.205), roughness=0.46, coat=0.18
     )
     mat_gold = make_principled_mat(
         "TardisGold", (0.78, 0.49, 0.122), roughness=0.22, metallic=0.88, coat=0.28
@@ -132,14 +135,14 @@ def build_tardis():
         "TardisWindowGlow",
         (1.0, 0.68, 0.14),
         roughness=0.14,
-        emission=(1.0, 0.587, 0.022),
-        emission_strength=2.32,
+        emission=(1.0, 0.596, 0.009),
+        emission_strength=3.18,
     )
     mat_beacon = make_principled_mat(
         "TardisBeaconGlow",
         (1.0, 0.74, 0.20),
         roughness=0.10,
-        emission=(1.0, 0.56, 0.025),
+        emission=(1.0, 0.603, 0.019),
         emission_strength=3.0,
     )
     mat_sign_front = make_textured_mat(
@@ -237,10 +240,11 @@ def build_tardis():
                 4,
                 hinge,
             )
+            cx += -0.013 if sx < 0 else 0.003
             for z, bottom, top, h in [
                 (0.381, 0.124, 0.548, 0.255),
-                (0.701, 0.548, 0.869, 0.256),
-                (1.045, 0.869, 1.269, 0.286),
+                (0.705, 0.548, 0.869, 0.256),
+                (1.047, 0.869, 1.269, 0.28),
             ]:
 
                 def contour(w, low, high, y, radius, cx=cx):
@@ -270,14 +274,33 @@ def build_tardis():
                         r,
                     )
 
+                if z < 1:
+                    # Interior samples let the exported contact shadow fade
+                    # out as it moves away from the routed edge of the panel.
+                    bpy.ops.mesh.primitive_grid_add(
+                        x_subdivisions=20,
+                        y_subdivisions=16,
+                        size=1,
+                        location=(cx, 0.033, z),
+                        rotation=(math.pi / 2, 0, 0),
+                    )
+                    panel = bpy.context.object
+                    panel.name = "Inset"
+                    panel.scale = (0.309, h + 0.004, 1)
+                    bpy.ops.object.transform_apply(
+                        location=False, rotation=False, scale=True
+                    )
+                    panel.data.materials.append(mat_panel)
+                    panel.parent = hinge
+
                 loft(
                     "RoutedFrame",
                     hinge,
                     [
-                        contour(0.421, bottom, top, 0.058, 0.004),
-                        contour(0.421, bottom, top, 0.008, 0.004),
-                        contour(0.418, bottom, top, 0.003, 0.004),
-                        contour(0.409, bottom, top, 0.001, 0.004),
+                        contour(0.421, bottom, top, 0.058, 0.004, -sx * 0.212),
+                        contour(0.421, bottom, top, 0.008, 0.004, -sx * 0.212),
+                        contour(0.418, bottom, top, 0.003, 0.004, -sx * 0.212),
+                        contour(0.409, bottom, top, 0.001, 0.004, -sx * 0.212),
                         lip(0.334, 0.001, 0.029),
                         lip(0.32, 0.003, 0.023),
                         lip(0.309, 0.009, 0.019),
@@ -289,8 +312,8 @@ def build_tardis():
                 )
             add_beveled_box(
                 "TardisWindows",
-                (0.314, 0.012, 0.296),
-                (cx, 0.032, 1.045),
+                (0.314, 0.012, 0.29),
+                (cx, 0.032, 1.047),
                 mat_window,
                 0.005,
                 3,
@@ -300,8 +323,8 @@ def build_tardis():
             for side in (-1, 1):
                 add_beveled_box(
                     "Window reveal",
-                    (0.013, 0.023, 0.281),
-                    (cx + side * 0.146, 0.018, 1.045),
+                    (0.018, 0.023, 0.281),
+                    (cx + side * 0.146, 0.018, 1.047),
                     mat_blue_dark,
                     0.005,
                     4,
@@ -309,18 +332,18 @@ def build_tardis():
                 )
                 add_beveled_box(
                     "Window reveal",
-                    (0.299, 0.023, 0.011),
-                    (cx, 0.018, 1.045 + side * 0.138),
+                    (0.299, 0.023, 0.016),
+                    (cx, 0.018, 1.047 + side * 0.138),
                     mat_blue_dark,
                     0.005,
                     4,
                     hinge,
                 )
-            for w, h in [(0.309, 0.021), (0.024, 0.29)]:
+            for w, h in [(0.309, 0.016), (0.018, 0.29)]:
                 add_beveled_box(
                     "Muntin",
                     (w, 0.021, h),
-                    (cx, 0.011 if w > h else 0.013, 1.045),
+                    (cx, 0.01 if w > h else 0.012, 1.047),
                     mat_blue_dark,
                     0.006,
                     5,
@@ -339,8 +362,8 @@ def build_tardis():
             if is_front and sx < 0:
                 add_beveled_box(
                     "Plaque",
-                    (0.262, 0.03, 0.222),
-                    (cx, 0.034, 0.701),
+                    (0.242, 0.03, 0.224),
+                    (cx, 0.034, 0.705),
                     mat_gold,
                     0.01,
                     4,
@@ -348,8 +371,8 @@ def build_tardis():
                 )
                 add_plane_decal(
                     "Lettering",
-                    (0.246, 0.206),
-                    (cx, 0.018, 0.701),
+                    (0.227, 0.209),
+                    (cx, 0.018, 0.705),
                     (math.pi / 2, 0, 0),
                     mat_plaque,
                     hinge,
@@ -366,8 +389,8 @@ def build_tardis():
                     mat_gold,
                 )
                 for name, x, y, z, r in [
-                    ("Latch", cx - 0.011, 0.039, 0.701, 0.046),
-                    ("Stud", -0.402, 0, 0.559, 0.019),
+                    ("Latch", cx - 0.011, 0.039, 0.705, 0.046),
+                    ("Stud", -0.402, 0, 0.572, 0.019),
                 ]:
                     tube(
                         name,
@@ -382,7 +405,7 @@ def build_tardis():
                     (
                         cx - 0.011 + 0.036 * math.cos(t * math.pi / 24),
                         0.006,
-                        0.701 + 0.036 * math.sin(t * math.pi / 24),
+                        0.705 + 0.036 * math.sin(t * math.pi / 24),
                     )
                     for t in range(49)
                 ]
@@ -402,7 +425,7 @@ def build_tardis():
                     tube(
                         "Monogram",
                         hinge,
-                        [(cx - 0.011 + x, 0.003, 0.701 + z) for x, z in stroke],
+                        [(cx - 0.011 + x, 0.003, 0.705 + z) for x, z in stroke],
                         0.0038,
                         mat_gold,
                     )
@@ -432,7 +455,7 @@ def build_tardis():
                         (
                             x * (width / 2 - r) + r * math.cos(a),
                             -depth,
-                            1.355 + z * (height / 2 - r) + r * math.sin(a),
+                            1.344 + z * (height / 2 - r) + r * math.sin(a),
                         )
                     )
             return vertices
@@ -458,7 +481,7 @@ def build_tardis():
         add_plane_decal(
             f"{fname}_SignPlate",
             (0.976, 0.124),
-            (0, -0.546, 1.355),
+            (0, -0.546, 1.344),
             (math.pi / 2, 0, 0),
             sign_mat,
             parent=face_empty,
@@ -468,7 +491,7 @@ def build_tardis():
     add_beveled_box(
         "SignFrieze",
         (1.054, 1.054, 0.172),
-        (0, 0, 1.355),
+        (0, 0, 1.344),
         mat_blue,
         bevel_width=0.028,
         segments=4,
@@ -479,10 +502,10 @@ def build_tardis():
         for sy in (-1, 1):
             add_beveled_box(
                 "Frieze return",
-                (0.082, 0.082, 0.171),
-                (sx * 0.517, sy * 0.517, 1.355),
+                (0.105, 0.105, 0.172),
+                (sx * 0.516, sy * 0.516, 1.344),
                 mat_blue,
-                0.029,
+                0.04,
                 6,
                 root,
             )
@@ -490,28 +513,28 @@ def build_tardis():
     add_beveled_box(
         "RoofTier1",
         (1.022, 1.022, 0.066),
-        (0, 0, 1.458),
+        (0, 0, 1.445),
         mat_blue,
         bevel_width=0.03,
         segments=4,
         parent=root,
     )
     roof_finish = make_principled_mat(
-        "Satin roof", (0.052, 0.132, 0.354), roughness=0.23, metallic=0.16, coat=0.22
+        "Satin roof", (0.047, 0.129, 0.356), roughness=0.315, metallic=0.16, coat=0.22
     )
     add_beveled_box(
         "RoofTier2",
-        (0.925, 0.925, 0.096),
-        (0, 0, 1.534),
+        (0.925, 0.925, 0.086),
+        (0, 0, 1.519),
         roof_finish,
-        bevel_width=0.037,
+        bevel_width=0.03,
         segments=7,
         parent=root,
     )
 
     # 7. Glowing top beacon lantern
     bpy.ops.mesh.primitive_cylinder_add(
-        vertices=48, radius=0.11, depth=0.065, location=(0, 0, 1.61)
+        vertices=48, radius=0.113, depth=0.063, location=(0, 0, 1.594)
     )
     collar = bpy.context.active_object
     collar.name = "BeaconCollar"
@@ -520,7 +543,7 @@ def build_tardis():
     collar.parent = root
 
     bpy.ops.mesh.primitive_cylinder_add(
-        vertices=24, radius=0.086, depth=0.15, location=(0, 0, 1.688)
+        vertices=24, radius=0.088, depth=0.12, location=(0, 0, 1.684)
     )
     beacon_glass = bpy.context.active_object
     beacon_glass.name = "TardisBeaconGlass"
@@ -534,8 +557,8 @@ def build_tardis():
         bpy.ops.mesh.primitive_cylinder_add(
             vertices=10,
             radius=0.008,
-            depth=0.155,
-            location=(math.cos(ang) * 0.086, math.sin(ang) * 0.086, 1.688),
+            depth=0.135,
+            location=(math.cos(ang) * 0.089, math.sin(ang) * 0.089, 1.686),
         )
         bar = bpy.context.active_object
         bar.name = f"BeaconBar_{i}"
@@ -545,7 +568,7 @@ def build_tardis():
 
     # Rounded blue roof cap dome
     bpy.ops.mesh.primitive_cylinder_add(
-        vertices=24, radius=0.113, depth=0.035, location=(0, 0, 1.778)
+        vertices=24, radius=0.113, depth=0.035, location=(0, 0, 1.755)
     )
     cap_rim = bpy.context.active_object
     cap_rim.name = "BeaconCapRim"
@@ -554,7 +577,7 @@ def build_tardis():
     cap_rim.parent = root
 
     bpy.ops.mesh.primitive_uv_sphere_add(
-        segments=24, ring_count=14, radius=0.095, location=(0, 0, 1.789)
+        segments=24, ring_count=14, radius=0.102, location=(0, 0, 1.766)
     )
     cap_dome = bpy.context.active_object
     cap_dome.name = "BeaconCapDome"
@@ -574,14 +597,9 @@ def build_tardis():
 
 
 def export_glb():
-    OUT_GLB.parent.mkdir(parents=True, exist_ok=True)
-    bpy.ops.export_scene.gltf(
-        filepath=str(OUT_GLB),
-        export_format="GLB",
-        export_materials="EXPORT",
-        export_yup=True,
-    )
-    print(f"Exported {OUT_GLB} ({OUT_GLB.stat().st_size // 1024} KB)")
+    from studio import export_model
+
+    export_model(OUT_GLB)
 
 
 if __name__ == "__main__":

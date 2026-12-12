@@ -20,7 +20,7 @@ import { ChevronLeft, Minus, Plus, X, Link2, Mail, MessageCircle, Linkedin, Twit
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import { useSetHideHeader } from '../contexts/HideHeaderContext';
 
-// Teleportation method options – video only from public/images/vehicles/ (paused on first frame by default; play once at 2x on select)
+// Use the original hover loops and posters for the booking picker.
 const TELEPORTATION_METHODS: Array<{
   id: TeleportationMethodId;
   name: string;
@@ -133,7 +133,7 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
   const vehicleVideoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
   const [insuranceSelected, setInsuranceSelected] = useState(false);
   const [hoveredCardId, setHoveredCardId] = useState<string | null>(null);
-  const [shimmerPulse, setShimmerPulse] = useState<Record<string, number>>({});
+
   const [insuranceCheckboxHovered, setInsuranceCheckboxHovered] = useState(false);
   const [adultsCount, setAdultsCount] = useState(1);
   const [childrenCount, setChildrenCount] = useState(0);
@@ -145,21 +145,6 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const bookingSavePromiseRef = useRef<Promise<void> | null>(null);
 
-  // When playingVideoId is set, start that video at 2x; pause others at first frame
-  useEffect(() => {
-    TELEPORTATION_METHODS.forEach((m) => {
-      const el = vehicleVideoRefs.current[m.id];
-      if (!el) return;
-      if (m.id === playingVideoId) {
-        el.playbackRate = 2;
-        el.currentTime = 0;
-        el.play().catch(() => {});
-      } else {
-        el.pause();
-        el.currentTime = 0;
-      }
-    });
-  }, [playingVideoId]);
   const guestCount = adultsCount + childrenCount;
   const guestCapacity = listing?.guest_capacity || 10;
   const [bookingConfirmed, setBookingConfirmed] = useState(false);
@@ -173,6 +158,18 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
   const { isMobile, isTablet } = useDeviceType();
   const isCompactLayout = isMobile || isTablet;
   const shouldReduceMotion = !!useReducedMotion();
+  useEffect(() => {
+    for (const m of TELEPORTATION_METHODS) {
+      const video = vehicleVideoRefs.current[m.id];
+      if (!video) continue;
+      if (m.id === playingVideoId && !shouldReduceMotion) {
+        video.play().catch(() => {});
+      } else {
+        video.pause();
+        if (video.currentTime) video.currentTime = 0;
+      }
+    }
+  }, [playingVideoId, shouldReduceMotion]);
 
   // Cancellation deadline: 24 hours from now (user's local time)
   const cancellationDeadlineLabel = (() => {
@@ -762,30 +759,39 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
                 {TELEPORTATION_METHODS.map((method) => {
                   const isSelected = selectedTeleportation === method.id;
                   const isHovered = hoveredCardId === method.id;
-                  const shimmerKey = shimmerPulse[method.id] ?? 0;
+                  const preview = () => {
+                    if (!shouldReduceMotion) setPlayingVideoId(method.id);
+                  };
                   const handleClick = () => {
                     setSelectedTeleportation(method.id);
-                    setPlayingVideoId(method.id);
-                  };
-                  const handleHoverStart = () => {
-                    setHoveredCardId(method.id);
-                    if (!shouldReduceMotion) {
-                      setShimmerPulse((prev) => ({
-                        ...prev,
-                        [method.id]: (prev[method.id] ?? 0) + 1,
-                      }));
-                    }
+                    preview();
                   };
                   return (
                     <motion.div
                       key={method.id}
+                      role="button"
+                      aria-pressed={isSelected}
+                      tabIndex={0}
                       variants={stagedItem}
                       onClick={handleClick}
-                      onHoverStart={handleHoverStart}
-                      onHoverEnd={() => setHoveredCardId(null)}
+                      onKeyDown={event => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          handleClick();
+                        }
+                      }}
+                      onHoverStart={() => {
+                        setHoveredCardId(method.id);
+                        preview();
+                      }}
+                      onHoverEnd={() => {
+                        setHoveredCardId(null);
+                        setPlayingVideoId(current => current === method.id ? null : current);
+                      }}
+                      whileTap={shouldReduceMotion ? undefined : { scale: 0.991 }}
                       whileHover={shouldReduceMotion ? undefined : {
-                        scale: 1.02,
-                        boxShadow: '0 8px 30px rgba(0,0,0,0.12)',
+                        scale: 1.005,
+                        boxShadow: '0 4px 18px rgba(0,0,0,0.06)',
                       }}
                       transition={{
                         duration: shouldReduceMotion ? 0.01 : 0.3,
@@ -793,9 +799,10 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
                       }}
                       style={{
                         position: 'relative',
-                        border: isSelected ? '2px solid rgba(34, 34, 34, 1)' : '1px solid rgba(217, 217, 217, 1)',
+                        border: isSelected ? '1px solid #222' : '1px solid #d9d9d9',
+                        borderWidth: isSelected ? '2px' : '1px',
                         borderRadius: '16px',
-                        padding: '16px',
+                        padding: isSelected ? '15px' : '16px',
                         backgroundColor: 'white',
                         cursor: 'pointer',
                         display: 'flex',
@@ -804,29 +811,6 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
                         overflow: 'hidden',
                       }}
                     >
-                      {/* One-pass shimmer on hover enter */}
-                      {!shouldReduceMotion && shimmerKey > 0 && (
-                        <motion.div
-                          key={`${method.id}-${shimmerKey}`}
-                          initial={{ x: '-130%' }}
-                          animate={{ x: '220%' }}
-                          transition={{
-                            duration: 0.75,
-                            ease: 'easeInOut',
-                          }}
-                          style={{
-                            position: 'absolute',
-                            top: 0,
-                            left: 0,
-                            width: '45%',
-                            height: '100%',
-                            background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.34), transparent)',
-                            pointerEvents: 'none',
-                            zIndex: 1,
-                          }}
-                        />
-                      )}
-
                       <div
                         style={{
                           width: '72px',
@@ -849,21 +833,8 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
                           preload="metadata"
                           playsInline
                           muted
-                          onLoadedMetadata={(e) => {
-                            const v = e.currentTarget;
-                            if (playingVideoId !== method.id) {
-                              v.currentTime = 0;
-                              v.pause();
-                            }
-                          }}
-                          onEnded={() => {
-                            const video = vehicleVideoRefs.current[method.id];
-                            if (video) {
-                              video.currentTime = 0;
-                              video.pause();
-                            }
-                            setPlayingVideoId(null);
-                          }}
+                          aria-hidden="true"
+                          onEnded={() => setPlayingVideoId(current => current === method.id ? null : current)}
                           style={{
                             width: '100%',
                             height: '100%',

@@ -26,7 +26,7 @@ const CHARM_CAMERAS: Record<TeleportationMethodId, { position: [number, number, 
 };
 
 const CHARM_ACTIVE_FEEDBACK: Record<TeleportationMethodId, [string, string]> = {
-  delorean: ['Gull-wings open · Click to latch', 'Doors sealed · Headlights ready'],
+  delorean: ['Gull-wings open · Click to latch', 'Rear view · Click to reopen'],
   tardis: ['Click to pulse lantern & phase', 'Lantern warm · Dematerializing…'],
   'time-stone': ['Click to open the golden iris', 'Eye of Agamotto open · Stone active'],
 };

@@ -4,7 +4,7 @@ matching public/images/vehicles/delorean.png and export public/models/delorean.g
 
 Key visual fidelity features:
   - True linear RGB satin brushed stainless steel, dark charcoal bumpers/tires, glossy tinted glass
-  - Sleek tapered wedge nose, flush sloped windshield with slender A-pillars, fastback louvers
+  - Sleek tapered wedge nose, flush sloped windshield with slender A-pillars, 1985 time-machine deck
   - Articulated LeftDoorPivot & RightDoorPivot swinging UPWARD like genuine gull-wings (individual lift stops)
   - Multi-spoke turbine alloy wheels & cozy visible leather bucket seats + steering wheel inside
 """
@@ -476,7 +476,7 @@ def build_delorean():
     # True linear RGB PBR materials matching delorean.png's warm satin brushed stainless steel!
     mat_body = make_mat(
         "DeloreanSteel",
-        (0.304, 0.263, 0.232),
+        (0.326, 0.284, 0.255),
         roughness=0.444,
         metallic=0.29,
         coat=0.16,
@@ -494,7 +494,7 @@ def build_delorean():
         "DeloreanTire", (0.028, 0.019, 0.014), roughness=0.80, metallic=0.02
     )
     mat_rim = make_mat(
-        "DeloreanRim", (0.25, 0.203, 0.176), roughness=0.51, metallic=0.28
+        "DeloreanRim", (0.272, 0.233, 0.201), roughness=0.51, metallic=0.28
     )
     mat_hub = make_mat(
         "DeloreanHub", (0.25, 0.199, 0.165), roughness=0.43, metallic=0.37
@@ -728,73 +728,8 @@ def build_delorean():
             mat_bumper,
             12,
         )
-    # Five floating transverse louvres on a tapered, recessed hatch.
     graphite = make_mat("Graphite", (0.028, 0.023, 0.022), 0.46, 0.19)
     gasket = make_mat("Hatch shadow", (0.008, 0.006, 0.005), 0.7)
-    hatch = [
-        (0.416, 0.866, 0.315),
-        (0.513, 0.86, 0.33),
-        (0.639, 0.831, 0.351),
-        (0.765, 0.784, 0.374),
-        (0.89, 0.729, 0.398),
-        (1.014, 0.647, 0.417),
-        (1.113, 0.568, 0.426),
-    ]
-    for side in (-1, 1):
-        tube(
-            "Hatch reveal",
-            root,
-            [(side * w, y, z - 0.006) for y, z, w in hatch],
-            0.009,
-            gasket,
-        )
-    loft(
-        "Tinted backlight",
-        root,
-        [
-            [(-w, y, z - 0.04), (w, y, z - 0.04), (w, y, z - 0.011), (-w, y, z - 0.011)]
-            for y, z, w in hatch
-        ],
-        gasket,
-        0.004,
-    )
-    for (y, z, w), (v, h, r) in zip(hatch[1:], hatch[2:]):
-        loft(
-            "Louvre",
-            root,
-            [
-                [(-a, b, c), (a, b, c), (a, b, c + 0.018), (-a, b, c + 0.018)]
-                for a, b, c in [
-                    (w - 0.006, y + 0.006, z + 0.001),
-                    (r - 0.005, v - 0.031, h + 0.03),
-                ]
-            ],
-            graphite,
-            0.006,
-        )
-    tube(
-        "Louvre spine",
-        root,
-        [(0, y, z + 0.013) for y, z, w in hatch[1:]],
-        0.007,
-        graphite,
-    )
-    add_box(
-        "Upper seal",
-        (0.639, 0.072, 0.02),
-        (0, 0.458, 0.86),
-        graphite,
-        0.008,
-        parent=root,
-    )
-    add_box(
-        "Hatch sill",
-        (0.862, 0.046, 0.03),
-        (0, 1.114, 0.567),
-        graphite,
-        0.009,
-        parent=root,
-    )
     # Interior bulkhead behind the bucket seats.
     loft(
         "Cabin lining",
@@ -1411,24 +1346,76 @@ def build_delorean():
                 0.001,
                 parent=root,
             )
-    for i in range(3):
+    # Three separate light banks and their Dymo labels in the centre stack.
+    add_box(
+        "Time circuit case",
+        (0.202, 0.144, 0.164),
+        (-0.072, -0.162, 0.542),
+        nickel,
+        0.009,
+        parent=root,
+    )
+    for i, (label, color) in enumerate(
+        [
+            ("DESTINATION TIME", (1, 0.035, 0.01)),
+            ("PRESENT TIME", (0.065, 0.98, 0.23)),
+            ("LAST TIME DEPARTED", (1, 0.42, 0.01)),
+        ]
+    ):
+        z = 0.592 - i * 0.05
+        led = make_mat(
+            "Circuit " + str(i),
+            (0.02, 0.01, 0.005),
+            0.4,
+            emission=color,
+            emission_strength=0.72,
+        )
         add_box(
-            "Radio",
-            (0.153, 0.017, 0.031),
-            (-0.032, -0.106, 0.527 - 0.038 * i),
-            rubber,
-            0.005,
+            "Display",
+            (0.191, 0.011, 0.044),
+            (-0.072, -0.087, z),
+            gasket,
+            0.003,
             parent=root,
         )
-        for x in (-0.096, 0.032):
-            tube(
-                "Dial",
-                root,
-                [(x, -0.099, 0.526 - 0.038 * i), (x, -0.087, 0.526 - 0.038 * i)],
-                0.009,
-                nickel,
-                20,
-            )
+        type_on_back(
+            "Dateline",
+            label,
+            (-0.072, -0.079, z - 0.013),
+            0.087,
+            0.005,
+            porcelain,
+            0.0003,
+        )
+        type_on_back(
+            "Readout",
+            [
+                "NOV   05  1955    06 00",
+                "OCT   26  1985    01 21",
+                "OCT   26  1985    01 20",
+            ][i],
+            (-0.072, -0.079, z + 0.005),
+            0.166,
+            0.015,
+            led,
+            0.0004,
+        )
+    for x in (-0.148, -0.124):
+        tube(
+            "Clock cable",
+            root,
+            spline(
+                [
+                    (x, -0.098, 0.56),
+                    (x - 0.033, -0.10, 0.631),
+                    (x - 0.07, -0.188, 0.606),
+                    (x - 0.107, -0.218, 0.569),
+                ],
+                5,
+            ),
+            0.004,
+            mat_bumper if x < -0.14 else ruby,
+        )
     for sx in (-1, 1):
         add_box(
             f"SeatBase_{sx}",
@@ -1563,6 +1550,10 @@ def build_delorean():
         bevel.use_clamp_overlap = True
         bpy.context.view_layer.objects.active = panel
         bpy.ops.object.modifier_apply(modifier=bevel.name)
+    from time_machine import install
+
+    install(root, make_mat, add_box, graphite, gasket, nickel)
+
     # Slightly more generous tire sidewalls and a rising belt line.
     # Keep each wheel circular in its rolling plane.
     for part in root.children:
@@ -1576,14 +1567,9 @@ def build_delorean():
 
 
 def export_glb():
-    OUT_GLB.parent.mkdir(parents=True, exist_ok=True)
-    bpy.ops.export_scene.gltf(
-        filepath=str(OUT_GLB),
-        export_format="GLB",
-        export_materials="EXPORT",
-        export_yup=True,
-    )
-    print(f"Exported {OUT_GLB} ({OUT_GLB.stat().st_size // 1024} KB)")
+    from studio import export_model
+
+    export_model(OUT_GLB)
 
 
 if __name__ == "__main__":

@@ -25,7 +25,7 @@ export const VEHICLE_DISPLAY_NAMES: Record<TeleportationMethodId, string> = {
 };
 
 export const VEHICLE_SPELL_HINTS: Record<TeleportationMethodId, string> = {
-  delorean: 'Click to toggle gull-wing doors',
+  delorean: 'Click to latch and turn',
   tardis: 'Click to pulse lantern & phase',
   'time-stone': 'Click to open the golden iris',
 };

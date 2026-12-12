@@ -216,7 +216,7 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
           >
             <Canvas
               dpr={[1, 1.5]}
-              camera={{ ...camera, near: 0.1, far: 50 }}
+              camera={{ ...camera, near: box ? 10 : 0.1, far: 50 }}
               gl={{
                 antialias: true,
                 alpha: true,
