@@ -5,7 +5,7 @@ pendant matching public/images/vehicles/timestone.png and export public/models/t
 plus a studio preview render.
 
 Named articulated sub-objects for Three.js Design Spell micro-interactions:
-  - TimeStoneRoot (pivoted cleanly at top cord apex for natural pendulum swing!)
+  - TimeStoneRoot (cord apex at Z=2.05)
   - MedallionGroup (centered on the golden Eye of Agamotto medallion)
   - IrisRingOuter, IrisRingInner (interlocking golden iris rings that smoothly rotate open!)
   - TimeStoneCore (luminous faceted emerald core with arcane energy veins)
@@ -13,7 +13,7 @@ Named articulated sub-objects for Three.js Design Spell micro-interactions:
 import math
 from pathlib import Path
 import bpy
-from mathutils import Vector
+
 
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 TEX_DIR = Path(__file__).resolve().parent / "textures"
@@ -41,242 +41,116 @@ def make_mat(name, color, roughness=0.32, metallic=0.0, coat=0.0, emission=None,
     return mat
 
 
-def make_emerald_mat(name, tex_path):
-    mat = bpy.data.materials.new(name=name)
-    mat.use_nodes = True
-    nt = mat.node_tree
-    bsdf = nt.nodes.get("Principled BSDF")
-    tex_node = nt.nodes.new("ShaderNodeTexImage")
-    img = bpy.data.images.load(str(tex_path))
-    img.pack()
-    tex_node.image = img
-    nt.links.new(tex_node.outputs["Color"], bsdf.inputs["Base Color"])
-    if "Emission Color" in bsdf.inputs:
-        nt.links.new(tex_node.outputs["Color"], bsdf.inputs["Emission Color"])
-        bsdf.inputs["Emission Strength"].default_value = 0.48
-    bsdf.inputs["Roughness"].default_value = 0.08
-    bsdf.inputs["Metallic"].default_value = 0.06
-    if "Coat Weight" in bsdf.inputs:
-        bsdf.inputs["Coat Weight"].default_value = 0.92
-    return mat
-
-
-def make_cord_tube(name, points, radius, mat, parent):
-    curve_data = bpy.data.curves.new(name=f"{name}_Curve", type="CURVE")
-    curve_data.dimensions = "3D"
-    curve_data.bevel_depth = radius
-    curve_data.bevel_resolution = 3
-    curve_data.resolution_u = 2
-
-    spline = curve_data.splines.new("NURBS")
-    spline.points.add(len(points) - 1)
-    for i, (x, y, z) in enumerate(points):
-        spline.points[i].co = (x, y, z, 1.0)
-    spline.use_endpoint_u = True
-
-    obj = bpy.data.objects.new(name, curve_data)
-    bpy.context.scene.collection.objects.link(obj)
-    bpy.context.view_layer.objects.active = obj
-    obj.select_set(True)
-    bpy.ops.object.convert(target="MESH")
-    mesh_obj = bpy.context.active_object
-    bpy.ops.object.shade_smooth()
-    mesh_obj.data.materials.append(mat)
-    mesh_obj.parent = parent
-    mesh_obj.select_set(False)
-    return mesh_obj
-
-
 def build_timestone():
-    # True linear RGB PBR materials matching timestone.png (rich crimson, charcoal, antique gold)
-    mat_gold = make_mat("AgamottoGold", (0.56, 0.258, 0.067), roughness=0.25, metallic=0.88, coat=0.28)
-    mat_gold_dark = make_mat("AgamottoBronze", (0.088, 0.032, 0.008), roughness=0.38, metallic=0.84)
-    mat_cord_black = make_mat("CordBlack", (0.015, 0.015, 0.017), roughness=0.60, metallic=0.03)
-    mat_cord_red = make_mat("CordRed", (0.30, 0.014, 0.010), roughness=0.50, metallic=0.04)
-    mat_emerald = make_emerald_mat("TimeStoneEmerald", TEX_DIR / "timestone_core.png")
+    from craft import joint, loft, tube, spline
+    from math import sin, cos, tau, pi
 
-    root = bpy.data.objects.new("TimeStoneRoot", None)
-    bpy.context.scene.collection.objects.link(root)
+    root = joint("TimeStoneRoot")
+    gold = make_mat("AgamottoGold", (0.59,0.283,0.082), 0.34, 0.73, 0.14)
+    rim = make_mat("Burnished edges", (0.76,0.413,0.15), 0.29, 0.78)
+    bronze = make_mat("Aged bronze", (0.225,0.077,0.021), 0.42, 0.67)
+    ink = make_mat("Chased incisions", (0.076,0.018,0.006), 0.5, 0.4)
+    cord = make_mat("CordBlack", (0.012,0.011,0.014), 0.72)
+    red = make_mat("CordRed", (0.39,0.018,0.01), 0.61)
 
-    # ── 1. Sculpted Twin Braided Red & Black Figure-8 Cord (Z: 0.42 -> 2.05) ──
-    left_black_pts = [
-        (-0.22, 0.00, 0.44),
-        (-0.36, 0.025, 0.80),
-        (-0.22, -0.018, 1.22),
-        (-0.34, 0.02, 1.66),
-        (-0.18, 0.01, 1.98),
-        (0.02, 0.00, 2.04),
-        (0.24, -0.02, 1.94),
-        (0.34, 0.02, 1.58),
-        (0.22, -0.018, 1.20),
-        (0.35, 0.025, 0.78),
-        (0.22, 0.00, 0.44),
-    ]
-    # Wind two strands around a common path, with the spiral normal to the cord.
-    from mathutils import Vector
-    knots = list(map(Vector, left_black_pts))
-    strands = [[], []]
-    for i in range(len(knots)-1):
-        a, b = knots[max(0,i-1)], knots[i]
-        c, d = knots[i+1], knots[min(i+2,len(knots)-1)]
-        for k in range(20):
-            t = k/20
-            center = b + 0.5*t*((c-a)+t*((2*a-5*b+4*c-d)+t*(-a+3*b-3*c+d)))
-            tangent = (c-a).lerp(d-b,t).normalized()
-            angle = (i+t)*math.pi*2
-            offset = 0.021*(Vector((0,math.cos(angle),0)) + tangent.cross(Vector((0,1,0)))*math.sin(angle))
-            for side in (0,1):
-                strands[side].append(center + (1-2*side)*offset)
-    for points, material in zip(strands, (mat_cord_black,mat_cord_red)):
-        make_cord_tube(material.name, points, 0.026, material, root)
+    # The two cords cross at the waist, with a short striped return loop.
+    def strand(name, points, mat):
+        path = spline(points,16)
+        tube(name,root,path,0.029,mat,16)
+        return path
 
-    # Decorative red/gold cord wrap collars hugging both cords cleanly
-    collar_positions = [
-        (-0.22, 0.0, 1.22, 0.05, 0.068, mat_cord_red),
-        (0.22, 0.0, 1.20, -0.05, 0.068, mat_cord_red),
-        (-0.235, 0.0, 0.48, -0.24, 0.058, mat_gold),
-        (0.235, 0.0, 0.48, 0.24, 0.058, mat_gold),
-    ]
-    for i, (cx, cy, cz, tilt, rad, cmat) in enumerate(collar_positions):
-        bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=rad, depth=0.082, location=(cx, cy, cz), rotation=(0, tilt, 0))
-        col = bpy.context.active_object
-        col.name = f"CordCollar_{i}"
-        bev = col.modifiers.new("Bevel", "BEVEL")
-        bev.width = 0.012
-        bev.segments = 2
-        bpy.ops.object.modifier_apply(modifier=bev.name)
-        bpy.ops.object.shade_smooth()
-        col.data.materials.append(cmat)
-        col.parent = root
+    left = strand("Charcoal",[
+        (-0.181,0,0.385),(-0.26,0,0.625),(-0.23,0.01,0.93),
+        (-0.203,0.024,1.27),(-0.309,0.012,1.66),(-0.279,0,1.896),
+        (-0.09,-0.008,2.02),(0.154,-0.006,1.967),(0.356,-0.018,1.755),
+        (0.334,-0.02,1.563),(0.216,-0.032,1.293),(0.24,-0.04,1.03),
+        (0.309,-0.042,0.754),(0.26,-0.045,0.65)],cord)
+    right = strand("Vermilion",[
+        (0.186,0,0.386),(0.341,0,0.641),(0.319,0.025,0.868),
+        (0.247,0.037,1.236),(0.423,0.019,1.665),(0.382,0.01,1.872),
+        (0.175,0.013,2.022),(-0.079,0.034,2.043),(-0.253,0.041,1.89),
+        (-0.258,-0.036,1.67),(-0.153,-0.047,1.274),(-0.193,-0.056,0.983),
+        (-0.164,-0.063,0.727),(-0.138,-0.062,0.666)],red)
+    loop = strand("Return",[right[-1],(-0.065,-0.064,0.599),(0.08,-0.056,0.57),
+                             (0.187,-0.05,0.594),left[-1]],cord)
 
-    # ── 2. Golden Eye of Agamotto Medallion (centered at Z = 0.16, facing -Y) ──
-    medallion = bpy.data.objects.new("MedallionGroup", None)
-    medallion.location = (0, 0, 0.16)
-    medallion.parent = root
-    bpy.context.scene.collection.objects.link(medallion)
+    def wrap(path, start, end, material, radius=0.034):
+        span = path[start:end+1]
+        tube("Binding",root,span,[radius-0.002]+[radius]*(len(span)-2)+[radius-0.002],material)
 
-    # Almond / Eye-shaped outer antique-gold body
-    bpy.ops.mesh.primitive_cylinder_add(vertices=56, radius=0.39, depth=0.14, location=(0, 0, 0), rotation=(math.pi / 2, 0, 0))
-    body = bpy.context.active_object
-    body.name = "EyeOuterBody"
-    body.scale = (1.18, 1.0, 0.88)
-    bpy.ops.object.transform_apply(scale=True)
-    bev = body.modifiers.new("Bevel", "BEVEL")
-    bev.width = 0.038
-    bev.segments = 4
-    bpy.ops.object.modifier_apply(modifier=bev.name)
-    bpy.ops.object.shade_smooth()
-    body.data.materials.append(mat_gold)
-    body.parent = medallion
+    for path,start,end in [(left,1,7),(right,1,7),(right,192,203),(right,129,136)]:
+        wrap(path,start,end,gold,0.037)
+    for k in range(4,61,9):
+        wrap(loop,k,k+5,red,0.03)
+    for k in range(137,161,5):
+        wrap(right,k,k+3,cord,0.03)
+    for seg,k in [(left,48),(left,96),(left,156)]:
+        wrap(seg,k-1,k+2,red,0.039)
 
-    # Front stepped circular bezel framing the emerald chamber
-    bpy.ops.mesh.primitive_torus_add(
-        major_radius=0.265,
-        minor_radius=0.044,
-        major_segments=48,
-        minor_segments=16,
-        location=(0, -0.064, 0),
-        rotation=(math.pi / 2, 0, 0),
-    )
-    bezel = bpy.context.active_object
-    bezel.name = "EyeBezelRing"
-    bpy.ops.object.shade_smooth()
-    bezel.data.materials.append(mat_gold)
-    bezel.parent = medallion
+    body = joint("MedallionGroup",root,(0,0,0.16))
+    # A turned section with an almond outline and circular inner bore.
+    def casing(name, parent, profile, material, almond=False):
+        rings = []
+        for radius,depth in profile:
+            row = []
+            for i in range(96):
+                a = tau*i/96
+                stretch = max(0,(radius-0.22)/0.065) if almond else 0
+                row.append((cos(a)*(radius+0.072*stretch),depth,
+                            sin(a)*radius*(1-0.17*stretch*abs(cos(a))**6)))
+            rings.append(row)
+        return loft(name,parent,rings,material,closed=True)
 
-    # Deep bronze recessed inner chamber backing
-    bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=0.24, depth=0.05, location=(0, -0.052, 0), rotation=(math.pi / 2, 0, 0))
-    chamber = bpy.context.active_object
-    chamber.name = "EyeChamberBack"
-    bpy.ops.object.shade_smooth()
-    chamber.data.materials.append(mat_gold_dark)
-    chamber.parent = medallion
+    casing("Case",body,[(0.215,0.054),(0.27,0.045),(0.285,0.024),(0.285,-0.038),
+                        (0.279,-0.053),(0.264,-0.062),(0.239,-0.068),(0.220,-0.062),
+                        (0.214,-0.048)],gold,True)
+    casing("Rehaut",body,[(0.213,-0.064),(0.222,-0.073),(0.23,-0.06),(0.221,-0.044)],rim)
+    casing("Shadow well",body,[(0.112,0.056),(0.217,0.056),(0.218,-0.052),(0.112,-0.05)],ink)
+    for r in (0.146,0.182,0.203):
+        casing("Stepped rim",body,[(r,-0.051),(r+0.004,-0.066),(r+0.013,-0.063),(r+0.014,-0.05)],bronze)
+    for side in (-1,1):
+        for degrees in (-63,-36,-8,23,51):
+            a = math.radians(degrees)
+            tube("Division",body,[(side*r*cos(a),y,h*sin(a)) for r,y,h in
+                 [(0.234,-0.067,0.232),(0.298,-0.064,0.257),(0.351,-0.05,0.282)]],0.0038,bronze)
+        for z in (-0.078,0.042):
+            stroke = [(side*(0.272+x),-0.067,z+h) for x,h in
+                      [(-0.024,0.01),(-0.01,0.015),(0.005,-0.009),(0.023,-0.004)]]
+            tube("Inscription",body,spline(stroke,4),0.004,ink,8)
+            tube("Inscription",body,[(side*0.266,-0.067,z-0.021),(side*0.283,-0.067,z+0.022)],0.0035,ink,8)
 
-    # Sculpted radial ornamental ridges around the outer antique-gold rim
-    for i in range(48):
-        ang = (i / 48.0) * math.pi * 2
-        rx = math.cos(ang) * 0.382
-        rz = math.sin(ang) * 0.327
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(rx, -0.062, rz), rotation=(0, -ang, 0))
-        notch = bpy.context.active_object
-        notch.name = f"RuneNotch_{i}"
-        notch.scale = (0.054 if i%4 == 0 else 0.024, 0.028, 0.009)
-        bpy.ops.object.transform_apply(scale=True)
-        bpy.ops.object.shade_smooth()
-        notch.data.materials.append(mat_gold_dark)
-        notch.parent = medallion
+    outer = joint("IrisRingOuter",body,(0,-0.073,0))
+    inner = joint("IrisRingInner",body,(0,-0.08,0))
+    # Bow each of the pierced bridges forward over the stone.
+    for parent,angle,offset in [(outer,0.97,0.058),(outer,0.97,-0.061),
+                                (inner,-0.91,0.057),(inner,-0.91,-0.065)]:
+        points = []
+        for k in range(41):
+            u = k/20-1
+            x = 0.212*u
+            z = offset*(1.1-u*u*1.74)
+            y = -(0.112 if parent == inner else 0.095)*(1-u*u)
+            points.append((x*cos(angle)-z*sin(angle),y,x*sin(angle)+z*cos(angle)))
+        tube("Scroll",parent,points,[0.007+0.005*(k/20-1)**2 for k in range(41)],rim,10)
 
-    # ── 3. Clean Concentric Articulated Golden Iris Rings (IrisRingOuter & IrisRingInner) ──
-    iris_outer = bpy.data.objects.new("IrisRingOuter", None)
-    iris_outer.location = (0, -0.092, 0)
-    iris_outer.parent = medallion
-    bpy.context.scene.collection.objects.link(iris_outer)
-
-    # Outer ornate golden frame ring with 4 symmetrical inner filigree ribs
-    bpy.ops.mesh.primitive_torus_add(
-        major_radius=0.225,
-        minor_radius=0.016,
-        major_segments=44,
-        minor_segments=12,
-        location=(0, 0, 0),
-        rotation=(math.pi / 2, 0, 0),
-    )
-    outer_rim = bpy.context.active_object
-    outer_rim.name = "IrisOuterRim"
-    bpy.ops.object.shade_smooth()
-    outer_rim.data.materials.append(mat_gold)
-    outer_rim.parent = iris_outer
-
-    for i in range(6):
-        ang = (i / 6.0) * math.pi * 2
-        bx = math.cos(ang) * 0.175
-        bz = math.sin(ang) * 0.175
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(bx, -0.004, bz), rotation=(0, -ang + 0.42, 0))
-        blade = bpy.context.active_object
-        blade.name = f"IrisBlade_{i}"
-        blade.scale = (0.11, 0.018, 0.022)
-        bpy.ops.object.transform_apply(scale=True)
-        bev = blade.modifiers.new("Bevel", "BEVEL")
-        bev.width = 0.005
-        bev.segments = 2
-        bpy.ops.object.modifier_apply(modifier=bev.name)
-        bpy.ops.object.shade_smooth()
-        blade.data.materials.append(mat_gold)
-        blade.parent = iris_outer
-
-    iris_inner = bpy.data.objects.new("IrisRingInner", None)
-    iris_inner.location = (0, -0.178, 0)
-    iris_inner.parent = medallion
-    bpy.context.scene.collection.objects.link(iris_inner)
-
-    # Twin symmetrical crossing golden eye-arcs hugging the emerald stone
-    for i, rot_y in enumerate([0, math.pi/3, -math.pi/3]):
-        bpy.ops.mesh.primitive_torus_add(
-            major_radius=0.25,
-            minor_radius=0.009,
-            major_segments=36,
-            minor_segments=10,
-            location=(0, 0, 0),
-            rotation=(math.pi / 2, rot_y, 0),
-        )
-        arc = bpy.context.active_object
-        arc.name = f"IrisInnerArc_{i}"
-        arc.scale = (1.0, 0.39, 0.72)
-        bpy.ops.object.transform_apply(scale=True)
-        bpy.ops.object.shade_smooth()
-        arc.data.materials.append(mat_gold)
-        arc.parent = iris_inner
-
-    # ── 4. Luminous Faceted Emerald Time Stone Core ──
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.165, location=(0, -0.072, 0))
-    core = bpy.context.active_object
+    # The gem is flat shaded to keep the tiny triangular crown facets visible.
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2,radius=0.133)
+    core = bpy.context.object
     core.name = "TimeStoneCore"
-    core.scale = (1.0, 0.52, 1.0)
-    bpy.ops.object.transform_apply(scale=True)
-    bpy.ops.object.shade_flat()
-    core.data.materials.append(mat_emerald)
-    core.parent = medallion
-
+    core.parent = body
+    core.location.y = -0.061
+    for v in core.data.vertices:
+        v.co.y *= 0.63
+    for i,(color,power) in enumerate([((0.009,0.41,0.061),1.1),((0.016,0.68,0.074),1.13),
+                                       ((0.11,0.97,0.21),1.75),((0.006,0.21,0.033),0.7)]):
+        name = "TimeStoneEmerald" if i==0 else f"Facet{i}"
+        core.data.materials.append(make_mat(name,color,0.14,0.13,0.75,color,power))
+    for f in core.data.polygons:
+        f.material_index = (f.index*17+f.index//3)%4
+    shine = make_mat("Caustic",(0.38,1,0.42),emission=(0.38,1,0.42),emission_strength=3)
+    for a in (0.14,1.17,2.42):
+        tube("Flare",body,[(x*cos(a)+0.01,-0.148+2*x*x,x*sin(a)) for x in
+             (-0.094,-0.064,-0.032,0,0.032,0.064,0.094)],0.006,shine)
     return root
 
 

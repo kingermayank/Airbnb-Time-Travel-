@@ -9,7 +9,7 @@ TEX_DIR.mkdir(parents=True, exist_ok=True)
 
 def get_font(size: int):
     for path in [
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
         "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
     ]:
@@ -24,7 +24,7 @@ def make_tardis_sign(filename: str, text: str):
     draw = ImageDraw.Draw(img)
     # Subtle inner border highlight
     draw.rectangle([8, 8, w - 9, h - 9], outline=(42, 82, 148), width=4)
-    font = get_font(96)
+    font = get_font(122)
     bbox = draw.textbbox((0, 0), text, font=font)
     tw = bbox[2] - bbox[0]
     th = bbox[3] - bbox[1]
@@ -61,7 +61,7 @@ def make_delorean_grille():
     for ry in range(12, h - 12, 14):
         draw.line([(16, ry), (w - 16, ry)], fill=(48, 50, 53), width=3)
     draw.rectangle([6, 6, w - 7, h - 7], outline=(62, 64, 67), width=4)
-    font = get_font(86)
+    font = get_font(72)
     text = "DMC"
     bbox = draw.textbbox((0, 0), text, font=font)
     tw = bbox[2] - bbox[0]
@@ -94,8 +94,8 @@ def make_emerald_core():
 
 
 def main():
-    make_tardis_sign("tardis_sign_front.png", "POLICE  BOX")
-    make_tardis_sign("tardis_sign_side.png", "POLICE  PUBLIC")
+    make_tardis_sign("tardis_sign_front.png", "POLICE     BOX")
+    make_tardis_sign("tardis_sign_side.png", "POLICE PUBLIC")
     make_tardis_plaque()
     make_delorean_grille()
     make_emerald_core()

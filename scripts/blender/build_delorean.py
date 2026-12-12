@@ -6,14 +6,14 @@ matching public/images/vehicles/delorean.png and export public/models/delorean.g
 Key visual fidelity features:
   - True linear RGB satin brushed stainless steel, dark charcoal bumpers/tires, glossy tinted glass
   - Sleek tapered wedge nose, flush sloped windshield with slender A-pillars, fastback louvers
-  - Articulated LeftDoorPivot & RightDoorPivot swinging UPWARD like genuine gull-wings (~62 deg open!)
+  - Articulated LeftDoorPivot & RightDoorPivot swinging UPWARD like genuine gull-wings (77 deg open!)
   - Multi-spoke turbine alloy wheels & cozy visible leather bucket seats + steering wheel inside
 """
 import math
 from pathlib import Path
 import bpy
 import bmesh
-from mathutils import Vector
+
 
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 TEX_DIR = Path(__file__).resolve().parent / "textures"
@@ -57,53 +57,15 @@ def make_textured_mat(name, tex_path, roughness=0.40, metallic=0.18):
 
 
 def add_lofted_section(name, slices, mat, bevel_width=0.022, segments=3, parent=None):
-    """
-    Loft a smooth 3D car body section from ordered (y, half_width_bottom, half_width_top, z_bottom, z_top) slices.
-    Creates genuine tapered automotive geometry instead of flat extruded blocks!
-    """
-    mesh = bpy.data.meshes.new(name)
-    obj = bpy.data.objects.new(name, mesh)
-    bpy.context.scene.collection.objects.link(obj)
-
-    bm = bmesh.new()
-    rings = []
-    for (y, w_bot, w_top, z_bot, z_top) in slices:
-        v0 = bm.verts.new((-w_bot, y, z_bot))
-        v1 = bm.verts.new((w_bot, y, z_bot))
-        v2 = bm.verts.new((w_top, y, z_top))
-        v3 = bm.verts.new((-w_top, y, z_top))
-        rings.append([v0, v1, v2, v3])
-
-    # Cap front and back
-    bm.faces.new(rings[0])
-    bm.faces.new(list(reversed(rings[-1])))
-
-    # Connect rings
-    for r in range(len(rings) - 1):
-        a = rings[r]
-        b = rings[r + 1]
-        for i in range(4):
-            j = (i + 1) % 4
-            bm.faces.new([a[i], a[j], b[j], b[i]])
-
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(mesh)
-    bm.free()
-
-    bpy.context.view_layer.objects.active = obj
-    obj.select_set(True)
-    if bevel_width > 0:
-        bev = obj.modifiers.new("Bevel", "BEVEL")
-        bev.width = bevel_width
-        bev.segments = segments
-        bev.limit_method = "ANGLE"
-        bpy.ops.object.modifier_apply(modifier=bev.name)
-    bpy.ops.object.shade_smooth()
-    obj.select_set(False)
-    obj.data.materials.append(mat)
-    if parent:
-        obj.parent = parent
-    return obj
+    from craft import loft
+    loops = []
+    for y,w,t,base,top in slices:
+        # Rounded fender shoulders and a continuous crown over the bonnet.
+        half = [(w-0.054,base),(w-0.019,base+0.027),(w-0.006,base+0.062),
+                (w,base+0.122),(t+0.027,top-0.064),(t+0.018,top-0.031),
+                (t,top-0.009),(t-0.038,top),(t-0.095,top+0.003)]
+        loops.append([(x,y,z) for x,z in half]+[(-x,y,z) for x,z in reversed(half)])
+    return loft(name,parent,loops,mat,bevel_width)
 
 
 def add_box(name, size, location, mat, bevel=0.014, segments=3, rot=(0, 0, 0), parent=None):
@@ -131,12 +93,12 @@ def build_turbine_wheel(name, location, side_sign, mat_tire, mat_rim, mat_hub, p
     wheel.parent = parent
     bpy.context.scene.collection.objects.link(wheel)
 
-    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=0.215, depth=0.17, location=(0, 0, 0), rotation=(0, math.pi / 2, 0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=0.225, depth=0.17, location=(0, 0, 0), rotation=(0, math.pi / 2, 0))
     tire = bpy.context.active_object
     tire.name = f"{name}_Tire"
     bev = tire.modifiers.new("Bevel", "BEVEL")
-    bev.width = 0.032
-    bev.segments = 4
+    bev.width = 0.046
+    bev.segments = 6
     bpy.ops.object.modifier_apply(modifier=bev.name)
     bpy.ops.object.shade_smooth()
     tire.data.materials.append(mat_tire)
@@ -150,13 +112,13 @@ def build_turbine_wheel(name, location, side_sign, mat_tire, mat_rim, mat_hub, p
     rim.parent = wheel
 
     outer_x = side_sign * 0.089
-    for i in range(20):
-        ang = (i / 20.0) * math.pi * 2
+    for i in range(28):
+        ang = (i / 28.0) * math.pi * 2
         sy = math.cos(ang) * 0.082
         sz = math.sin(ang) * 0.082
         add_box(
             f"{name}_Spoke_{i}",
-            (0.015, 0.098, 0.009),
+            (0.012, 0.095, 0.009),
             (outer_x, sy, sz),
             mat_rim,
             bevel=0.003,
@@ -165,20 +127,28 @@ def build_turbine_wheel(name, location, side_sign, mat_tire, mat_rim, mat_hub, p
             parent=wheel,
         )
 
-    bpy.ops.mesh.primitive_cylinder_add(vertices=18, radius=0.042, depth=0.024, location=(outer_x + side_sign * 0.004, 0, 0), rotation=(0, math.pi / 2, 0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=18, radius=0.051, depth=0.024, location=(outer_x + side_sign * 0.004, 0, 0), rotation=(0, math.pi / 2, 0))
     cap = bpy.context.active_object
     cap.name = f"{name}_Cap"
     bpy.ops.object.shade_smooth()
     cap.data.materials.append(mat_hub)
     cap.parent = wheel
 
-    for radius, thickness, material in [(0.137, 0.009, mat_rim), (0.162, 0.003, mat_tire), (0.045, 0.005, mat_rim)]:
+    for radius, thickness, material in [(0.137, 0.012, mat_rim), (0.162, 0.003, mat_tire), (0.052, 0.004, mat_rim)]:
         bpy.ops.mesh.primitive_torus_add(major_radius=radius, minor_radius=thickness,
             minor_segments=8, location=(outer_x, 0, 0), rotation=(0, math.pi/2, 0))
         ring = bpy.context.object
         ring.parent = wheel
         ring.data.materials.append(material)
         bpy.ops.object.shade_smooth()
+    # Keep the turbine vanes as a single rotating submesh.
+    bpy.ops.object.select_all(action='DESELECT')
+    for spoke in wheel.children:
+        if spoke.name.startswith(name+"_Spoke"):
+            spoke.select_set(True)
+            bpy.context.view_layer.objects.active = spoke
+    bpy.ops.object.join()
+    bpy.context.object.name = name+"_Turbine"
     return wheel
 
 
@@ -193,15 +163,18 @@ def build_curved_door_shell(name, side_sign, mat_body, parent):
     # Each tuple: (outer_x, outer_z, inner_x, inner_z)
     profile = [
         (0.00, 0.022, 0.00, -0.022),
-        (s * 0.17, 0.018, s * 0.15, -0.026),
-        (s * 0.25, -0.015, s * 0.21, -0.052),
+        (s * 0.155, 0.019, s * 0.14, -0.022),
+        (s * 0.223, -0.004, s * 0.205, -0.038),
+        (s * 0.268, -0.034, s * 0.229, -0.061),
         (s * 0.35, -0.245, s * 0.30, -0.255),
-        (s * 0.40, -0.370, s * 0.335, -0.370),
-        (s * 0.39, -0.505, s * 0.335, -0.500),
+        (s * 0.379, -0.308, s * 0.336, -0.324),
+        (s * 0.397, -0.362, s * 0.349, -0.370),
+        (s * 0.403, -0.413, s * 0.355, -0.413),
+        (s * 0.393, -0.505, s * 0.335, -0.500),
         (s * 0.35, -0.545, s * 0.320, -0.530),
     ]
 
-    # Build as extruded Y-length with clean window cutout framing:
+    # Front and rear door profiles.
     # We build the continuous outer shell first, then place flush window frame & recessed glass on the sloped upper slope.
     y_slices = [
         (-0.376, 0.98),  # front edge slightly tapered
@@ -265,7 +238,7 @@ def build_gullwing_door(name, side_sign, mat_body, mat_trim, mat_glass, mat_dark
     Build ONE cohesive, smoothly curved gull-wing door pivoted cleanly at the roof spine hinge
     (X = side_sign * 0.13, Z = 0.835).
     Rotation around Y axis:
-      - open_angle = -side_sign * radians(76) lifts BOTH wings cleanly UPWARD!
+      - open_angle = -side_sign * radians(77) lifts BOTH wings cleanly UPWARD!
       - closed_angle = 0 seals flush with the roof, windshield pillar, hood, and side sill!
     """
     s = side_sign
@@ -292,19 +265,23 @@ def build_gullwing_door(name, side_sign, mat_body, mat_trim, mat_glass, mat_dark
     # 3. Cozy matte dark interior door card on the underside of the gull-wing (visible when open!)
     add_box(
         f"{name}_InnerCard",
-        (0.036, 0.56, 0.22),
-        (s * 0.322, 0.0, -0.39),
+        (0.067, 0.495, 0.192),
+        (s * 0.334, 0.0, -0.384),
         mat_dark,
-        bevel=0.012,
-        segments=2,
+        bevel=0.037,
+        segments=5,
         parent=pivot,
     )
 
+    add_box(name+"_Liner",(0.19,0.39,0.036),(s*0.119,0.086,-0.022),mat_dark,
+            bevel=0.015,segments=4,parent=pivot)
+    add_box(name+"_Armrest",(0.072,0.342,0.057),(s*0.291,0.02,-0.374),mat_trim,
+            bevel=0.026,segments=5,parent=pivot)
     # 4. Iconic matte black mid-door rub strip
     add_box(
         f"{name}_RubStrip",
-        (0.022, 0.65, 0.028),
-        (s * 0.398, 0.0, -0.415),
+        (0.012, 0.59, 0.019),
+        (s * 0.397, 0.0, -0.467),
         mat_trim,
         bevel=0.006,
         segments=2,
@@ -314,8 +291,8 @@ def build_gullwing_door(name, side_sign, mat_body, mat_trim, mat_glass, mat_dark
     # 5. Sculpted black aero side mirror perched on the front shoulder of the door (matching delorean.png!)
     add_box(
         f"{name}_MirrorStalk",
-        (0.099, 0.042, 0.045),
-        (s * 0.395, -0.23, -0.255),
+        (0.06, 0.06, 0.05),
+        (s * 0.382, -0.23, -0.255),
         mat_trim,
         bevel=0.008,
         segments=2,
@@ -323,31 +300,31 @@ def build_gullwing_door(name, side_sign, mat_body, mat_trim, mat_glass, mat_dark
     )
     add_box(
         f"{name}_MirrorHousing",
-        (0.088, 0.058, 0.052),
-        (s * 0.445, -0.23, -0.245),
+        (0.127, 0.096, 0.075),
+        (s * 0.427, -0.23, -0.245),
         mat_trim,
-        bevel=0.014,
-        segments=3,
+        bevel=0.029,
+        segments=5,
         parent=pivot,
     )
 
     # Export in iconic OPEN gull-wing pose matching delorean.png!
-    pivot.rotation_euler = (0, -s * math.radians(76), 0)
+    pivot.rotation_euler = (0, -s * math.radians(77), 0)
     return pivot
 
 
 def build_delorean():
     # True linear RGB PBR materials matching delorean.png's warm satin brushed stainless steel!
-    mat_body = make_mat("DeloreanSteel", (0.43, 0.405, 0.38), roughness=0.30, metallic=0.74, coat=0.25)
-    mat_bumper = make_mat("DeloreanBumper", (0.029, 0.028, 0.027), roughness=0.50, metallic=0.10)
+    mat_body = make_mat("DeloreanSteel", (0.304, 0.26, 0.234), roughness=0.46, metallic=0.38, coat=0.16)
+    mat_bumper = make_mat("DeloreanBumper", (0.031, 0.025, 0.021), roughness=0.50, metallic=0.10)
     mat_dark = make_mat("DeloreanInterior", (0.032, 0.032, 0.036), roughness=0.68, metallic=0.04)
-    mat_seat = make_mat("DeloreanLeather", (0.075, 0.074, 0.078), roughness=0.54, metallic=0.06)
-    mat_tire = make_mat("DeloreanTire", (0.024, 0.023, 0.022), roughness=0.80, metallic=0.02)
-    mat_rim = make_mat("DeloreanRim", (0.48, 0.49, 0.50), roughness=0.24, metallic=0.78)
-    mat_hub = make_mat("DeloreanHub", (0.28, 0.29, 0.30), roughness=0.30, metallic=0.70)
-    mat_glass = make_mat("DeloreanGlass", (0.016, 0.020, 0.028), roughness=0.06, metallic=0.25, coat=0.90)
-    mat_headlight = make_mat("DeloreanHeadlight", (0.86, 0.85, 0.80), roughness=0.12, emission=(1.0, 0.94, 0.78), emission_strength=0.45)
-    mat_amber = make_mat("DeloreanAmber", (0.85, 0.22, 0.015), roughness=0.22, emission=(1.0, 0.32, 0.02), emission_strength=0.55)
+    mat_seat = make_mat("DeloreanLeather", (0.083, 0.069, 0.067), roughness=0.54, metallic=0.06)
+    mat_tire = make_mat("DeloreanTire", (0.022, 0.016, 0.013), roughness=0.80, metallic=0.02)
+    mat_rim = make_mat("DeloreanRim", (0.306, 0.251, 0.21), roughness=0.45, metallic=0.41)
+    mat_hub = make_mat("DeloreanHub", (0.27, 0.227, 0.199), roughness=0.30, metallic=0.70)
+    mat_glass = make_mat("DeloreanGlass", (0.057, 0.044, 0.04), roughness=0.26, metallic=0.18, coat=0.38)
+    mat_headlight = make_mat("DeloreanHeadlight", (0.61, 0.574, 0.51), roughness=0.12, emission=(1.0, 0.94, 0.78), emission_strength=0.12)
+    mat_amber = make_mat("DeloreanAmber", (0.489, 0.106, 0.022), roughness=0.22, emission=(1.0, 0.32, 0.02), emission_strength=0.06)
     mat_tail = make_mat("DeloreanTaillight", (0.72, 0.035, 0.02), roughness=0.20, emission=(0.95, 0.06, 0.02), emission_strength=1.1)
     mat_grille = make_textured_mat("DeloreanGrille", TEX_DIR / "delorean_grille.png", roughness=0.44, metallic=0.22)
 
@@ -359,53 +336,55 @@ def build_delorean():
 
     # 2. Sleek tapered lofted Front Hood & Fenders (Y: -1.16 -> -0.34)
     hood_slices = [
-        (-1.16, 0.47, 0.45, 0.26, 0.41),
-        (-1.02, 0.52, 0.49, 0.24, 0.48),
-        (-0.62, 0.53, 0.50, 0.24, 0.54),
-        (-0.34, 0.53, 0.48, 0.24, 0.58),
+        (-1.205,0.498,0.455,0.254,0.468),
+        (-1.172,0.524,0.477,0.239,0.478),
+        (-1.07,0.54,0.492,0.232,0.496),
+        (-0.82,0.547,0.497,0.225,0.533),
+        (-0.57,0.548,0.488,0.224,0.566),
+        (-0.34,0.538,0.457,0.221,0.584),
     ]
-    add_lofted_section("FrontHood", hood_slices, mat_body, bevel_width=0.026, segments=4, parent=root)
-
-    # Front matte charcoal bumper + lower air-dam lip
-    add_box("FrontBumper", (1.02, 0.12, 0.145), (0, -1.15, 0.33), mat_bumper, bevel=0.026, segments=3, parent=root)
-    add_box("FrontSplitter", (0.96, 0.14, 0.055), (0, -1.13, 0.205), mat_dark, bevel=0.014, segments=2, parent=root)
+    add_lofted_section("FrontHood",hood_slices,mat_body,bevel_width=0.012,parent=root)
+    add_box("FrontBumper", (1.044,0.129,0.098),(0,-1.16,0.292),mat_bumper,0.027,5,parent=root)
+    add_box("Lip", (1.007,0.12,0.028),(0,-1.157,0.244),mat_body,0.012,4,parent=root)
+    add_box("FrontSplitter", (0.868,0.183,0.061),(0,-1.065,0.212),mat_dark,0.024,4,parent=root)
 
     # Center DMC grille plate + Quad rectangular headlights + Amber signals
-    bpy.ops.mesh.primitive_plane_add(size=1.0, location=(0, -1.215, 0.39), rotation=(math.pi / 2, 0, 0))
+    bpy.ops.mesh.primitive_plane_add(size=1.0, location=(0, -1.218, 0.391), rotation=(math.pi / 2, 0, 0))
     grille = bpy.context.active_object
     grille.name = "DMCGrille"
-    grille.scale = (0.34, 0.095, 1.0)
+    grille.scale = (0.405, 0.086, 1.0)
     bpy.ops.object.transform_apply(scale=True)
     grille.data.materials.append(mat_grille)
     grille.parent = root
 
-    for idx, hx in enumerate([-0.36, -0.245, 0.245, 0.36]):
-        add_box(f"Headlight_{idx}", (0.098, 0.036, 0.082), (hx, -1.20, 0.39), mat_headlight, bevel=0.008, segments=2, parent=root)
+    for idx, hx in enumerate([-0.378, -0.264, 0.264, 0.378]):
+        add_box(f"Headlight_{idx}", (0.101, 0.021, 0.069), (hx, -1.213, 0.391), mat_headlight, bevel=0.008, segments=2, parent=root)
     for sx in (-1, 1):
-        add_box(f"TurnSignal_{sx}", (0.105, 0.035, 0.034), (sx * 0.34, -1.205, 0.295), mat_amber, bevel=0.006, segments=2, parent=root)
-        add_box(f"SideMarkerFront_{sx}", (0.025, 0.095, 0.028), (sx * 0.515, -0.94, 0.35), mat_amber, bevel=0.005, segments=2, parent=root)
+        add_box(f"TurnSignal_{sx}", (0.093, 0.028, 0.036), (sx * 0.324, -1.214, 0.295), mat_amber, bevel=0.006, segments=2, parent=root)
+        add_box(f"SideMarkerFront_{sx}", (0.016, 0.142, 0.03), (sx * 0.537, -1.044, 0.339), mat_amber, bevel=0.005, segments=2, parent=root)
 
     # 3. Sleek tapered Fastback Rear Quarter Body (Y: +0.36 -> +1.14)
     rear_slices = [
-        (0.36, 0.53, 0.38, 0.24, 0.84),
-        (0.56, 0.53, 0.40, 0.24, 0.78),
-        (0.92, 0.52, 0.43, 0.25, 0.62),
-        (1.13, 0.48, 0.45, 0.27, 0.50),
+        (0.36,0.535,0.365,0.224,0.85),
+        (0.50,0.548,0.392,0.224,0.833),
+        (0.66,0.551,0.422,0.227,0.782),
+        (0.89,0.54,0.448,0.235,0.694),
+        (1.054,0.515,0.451,0.245,0.594),
+        (1.13,0.489,0.446,0.26,0.495),
     ]
-    add_lofted_section("RearFastback", rear_slices, mat_body, bevel_width=0.026, segments=4, parent=root)
-
-    # Recessed dark rear quarter windows
-    for sx in (-1, 1):
-        add_box(
-            f"QuarterGlass_{sx}",
-            (0.018, 0.305, 0.108),
-            (sx * 0.447, 0.581, 0.646),
-            mat_glass,
-            bevel=0.008,
-            segments=2,
-            rot=(math.radians(-22), -sx * math.radians(16), 0),
-            parent=root,
-        )
+    add_lofted_section("RearFastback",rear_slices,mat_body,bevel_width=0.012,parent=root)
+    from craft import loft, tube, spline
+    for side in (-1,1):
+        # Tapered rear quarter light and rolled door seals.
+        glass = [(0.426,0.422,0.787),(0.461,0.556,0.758),(0.486,0.85,0.65),
+                 (0.484,0.84,0.611),(0.478,0.525,0.593)]
+        loft("QuarterLight",root,[[(side*(x+d),y,z) for x,y,z in glass]
+                                   for d in (-0.026,0.005)],mat_glass,0.008)
+        jamb = spline([(side*x,y,z) for x,y,z in [(0.11,0.355,0.827),(0.335,0.355,0.806),
+                      (0.391,0.356,0.76),(0.471,0.356,0.587),(0.459,0.347,0.45),
+                      (0.41,0.316,0.31),(0.398,0.22,0.282),(0.398,-0.31,0.282)]],8)
+        tube("Door seal",root,jamb,0.029,mat_dark)
+        add_box("Rear marker",(0.026,0.086,0.029),(side*0.515,1.03,0.361),mat_amber,0.008,parent=root)
 
     # 5 angled matte-black fastback rear louvers
     for i in range(5):
@@ -422,10 +401,26 @@ def build_delorean():
     # 4. Sleek Flush Sloped Windshield & Central Roof Spine
     # Connects hood top (-0.36, 0.57) cleanly up to roof front (-0.06, 0.84) with zero protruding blocks!
     add_box("RoofSpine", (0.26, 0.49, 0.048), (0, 0.156, 0.842), mat_body, bevel=0.014, segments=3, parent=root)
-    add_box("WindshieldFrame", (0.86, 0.44, 0.038), (0, -0.24, 0.70), mat_bumper, bevel=0.010, segments=2, rot=(math.radians(38), 0, 0), parent=root)
-    add_box("WindshieldGlass", (0.76, 0.37, 0.044), (0, -0.24, 0.704), mat_glass, bevel=0.005, segments=1, rot=(math.radians(38), 0, 0), parent=root)
-    for wx in (-0.18, 0.16):
-        add_box(f"Wiper_{wx:.2f}", (0.24, 0.016, 0.012), (wx, -0.39, 0.60), mat_dark, bevel=0.003, segments=1, rot=(0, 0, math.radians(-8)), parent=root)
+    # Open frame with a separate smoke-tinted single pane.
+    def screen(inset, offset):
+        points = []
+        for i,(sx,sz) in enumerate([(1,1),(-1,1),(-1,-1),(1,-1)]):
+            for k in range(7):
+                a = (i+k/6)*math.pi/2
+                z = 0.711 + sz*(0.142-inset-0.047) + 0.047*math.sin(a)
+                x = sx*(0.419-0.434*(z-0.711)-inset-0.048)+0.048*math.cos(a)
+                points.append((x,-0.243+1.32*(z-0.711)+offset,z))
+        return points
+    loft("Windshield surround",root,[screen(0,0.018),screen(0,0),screen(0.009,-0.008),
+         screen(0.026,-0.008),screen(0.032,0),screen(0.032,0.018)],mat_body,closed=True)
+    loft("Gasket",root,[screen(0.03,0.015),screen(0.03,0),screen(0.049,0),screen(0.049,0.015)],mat_dark,closed=True)
+    pane = make_mat("Smoked glass",(0.093,0.091,0.088),roughness=0.23,coat=0.22)
+    pane.node_tree.nodes.get("Principled BSDF").inputs["Alpha"].default_value = 0.195
+    pane.surface_render_method = 'BLENDED'
+    from craft import mesh
+    boundary = screen(0.038,0.009)
+    mesh("Windshield",root,boundary,[tuple(range(len(boundary)))],pane)
+    add_box("Wiper",(0.43,0.018,0.009),(0.104,-0.369,0.615),mat_dark,0.004,parent=root)
 
     # Side sill rocker skirts under doors
     for sx in (-1, 1):
@@ -436,11 +431,11 @@ def build_delorean():
     add_box("CenterConsole", (0.16, 0.70, 0.14), (0, 0.04, 0.32), mat_dark, bevel=0.018, segments=3, parent=root)
 
     bpy.ops.mesh.primitive_torus_add(
-        major_radius=0.082,
+        major_radius=0.094,
         minor_radius=0.014,
         major_segments=22,
         minor_segments=10,
-        location=(-0.22, -0.12, 0.52),
+        location=(0.225, -0.165, 0.569),
         rotation=(math.radians(68), 0, 0),
     )
     sw = bpy.context.active_object
@@ -448,11 +443,20 @@ def build_delorean():
     bpy.ops.object.shade_smooth()
     sw.data.materials.append(mat_dark)
     sw.parent = root
+    add_box("Wheel hub",(0.105,0.038,0.062),(0.22,-0.14,0.556),mat_seat,0.018,parent=root)
+    add_box("Instrument binnacle",(0.313,0.165,0.096),(0.19,-0.244,0.556),mat_dark,0.042,5,parent=root)
 
     for sx in (-1, 1):
         add_box(f"SeatBase_{sx}", (0.28, 0.32, 0.09), (sx * 0.22, 0.04, 0.30), mat_seat, bevel=0.024, segments=3, parent=root)
-        add_box(f"SeatBack_{sx}", (0.27, 0.095, 0.32), (sx * 0.22, 0.18, 0.48), mat_seat, bevel=0.026, segments=3, rot=(math.radians(-14), 0, 0), parent=root)
-        add_box(f"Headrest_{sx}", (0.17, 0.08, 0.12), (sx * 0.22, 0.23, 0.68), mat_seat, bevel=0.024, segments=3, parent=root)
+        add_box(f"SeatBack_{sx}", (0.292, 0.135, 0.341), (sx * 0.22, 0.18, 0.48), mat_seat, bevel=0.058, segments=6, rot=(math.radians(-14), 0, 0), parent=root)
+        add_box(f"Headrest_{sx}", (0.205, 0.126, 0.134), (sx * 0.22, 0.225, 0.697), mat_seat, bevel=0.048, segments=6, parent=root)
+
+        for edge in (-1,1):
+            add_box("Seat bolster",(0.073,0.164,0.308),(sx*0.22+edge*0.112,0.095,0.489),
+                    mat_seat,0.032,5,rot=(-0.24,0,0),parent=root)
+        for z in (0.435,0.49,0.545):
+            add_box("Seat pleat",(0.167,0.02,0.051),(sx*0.22,0.11+(z-0.49)*0.24,z),
+                    mat_seat,0.009,3,rot=(-0.24,0,0),parent=root)
 
     # 6. Articulated Gull-Wing Doors (OPEN UPWARD like delorean.png!)
     build_gullwing_door("LeftDoorPivot", -1, mat_body, mat_bumper, mat_glass, mat_dark, root)
@@ -461,8 +465,8 @@ def build_delorean():
     # Machine the wheel wells through the fenders and floor pan.
     for y, part in [(-0.68, "FrontHood"), (0.68, "RearFastback")]:
         for side in (-1, 1):
-            bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=0.243, depth=0.4,
-                location=(0.54*side, y, 0.215), rotation=(0, math.pi/2, 0))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=0.252, depth=0.4,
+                location=(0.54*side, y, 0.225), rotation=(0, math.pi/2, 0))
             tool = bpy.context.object
             for name in (part, "ChassisFloor"):
                 panel = bpy.data.objects[name]
@@ -472,19 +476,18 @@ def build_delorean():
                 cut.object = tool
                 bpy.ops.object.modifier_apply(modifier=cut.name)
             bpy.data.objects.remove(tool, do_unlink=True)
-            add_box("Beltline", (0.012, 0.36, 0.014), (side*0.506, y, 0.465),
-                    mat_dark, bevel=0.005, parent=root)
-    add_box("Light recess", (0.92, 0.024, 0.113), (0,-1.201,0.39), mat_dark, parent=root)
-    add_box("Intake", (0.76, 0.035, 0.042), (0,-1.184,0.248), mat_dark, parent=root)
-    for x in (-0.32, 0.32):
-        add_box("Bonnet seam", (0.005, 0.72, 0.006), (x,-0.76,0.519),
-                mat_bumper, bevel=0.002, rot=(0.15,0,0), parent=root)
+            for sign in (-1,1):
+                add_box("Moulding",(0.016,0.113,0.023),(side*0.535,y+sign*0.275,0.347),
+                        mat_bumper,0.006,parent=root)
+    add_box("Light recess",(0.905,0.023,0.098),(0,-1.203,0.391),mat_dark,0.01,parent=root)
+    for x in (-0.413,0.413):
+        tube("Bonnet seam",root,[(x,y,z+0.0035) for y,_,_,_,z in hood_slices],0.0017,mat_bumper,8)
 
     # 7. Four Articulated Multi-Spoke Turbine Wheels
-    build_turbine_wheel("WheelFL", (-0.454, -0.68, 0.215), -1, mat_tire, mat_rim, mat_hub, root)
-    build_turbine_wheel("WheelFR", (0.454, -0.68, 0.215), 1, mat_tire, mat_rim, mat_hub, root)
-    build_turbine_wheel("WheelRL", (-0.454, 0.68, 0.215), -1, mat_tire, mat_rim, mat_hub, root)
-    build_turbine_wheel("WheelRR", (0.454, 0.68, 0.215), 1, mat_tire, mat_rim, mat_hub, root)
+    build_turbine_wheel("WheelFL", (-0.454, -0.68, 0.225), -1, mat_tire, mat_rim, mat_hub, root)
+    build_turbine_wheel("WheelFR", (0.454, -0.68, 0.225), 1, mat_tire, mat_rim, mat_hub, root)
+    build_turbine_wheel("WheelRL", (-0.454, 0.68, 0.225), -1, mat_tire, mat_rim, mat_hub, root)
+    build_turbine_wheel("WheelRR", (0.454, 0.68, 0.225), 1, mat_tire, mat_rim, mat_hub, root)
 
     return root
 
