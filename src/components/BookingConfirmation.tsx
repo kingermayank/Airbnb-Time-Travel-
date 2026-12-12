@@ -5,7 +5,12 @@ import { useDeviceType } from '../hooks/use-mobile';
 import { InteractiveVehicleCharm } from './warp/InteractiveVehicleCharm';
 import type { TeleportationMethodId } from './warp/types';
 
+export type BookingStatus = 'pending' | 'saved' | 'offline' | 'error';
+
 interface BookingConfirmationProps {
+  status?: BookingStatus;
+  /** Keep the illustration until the full-screen WebGL renderer has released the GPU. */
+  deferCharm?: boolean;
   className?: string;
   style?: React.CSSProperties;
   title?: string;
@@ -22,7 +27,7 @@ interface BookingConfirmationProps {
   };
   onShareClick?: () => void;
   /** Optional handler to replay the chosen vehicle's 3D warp sequence */
-  onReplayWarp?: () => void;
+  onReplayWarp?: (button: HTMLButtonElement) => void;
   /** Chosen teleportation vehicle ID for the interactive 3D miniature charm */
   vehicleMethod?: TeleportationMethodId;
   /** Optional handler to switch teleportation vehicle directly from confirmation */
@@ -57,7 +62,25 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
   onSwitchVehicle,
   vehicleLabel,
   queuePosition = null,
+  status = 'saved',
+  deferCharm = false,
 }) => {
+  const waiting =
+    queuePosition != null && queuePosition > 0
+      ? `You're number ${queuePosition} on the waiting list.`
+      : "You're on the waiting list.";
+  const statusText = {
+    saved: waiting,
+    pending: "We're saving your spot on the waiting list…",
+    offline: 'Waiting list preview. No booking was saved.',
+    error: "We couldn't confirm your spot on the waiting list.",
+  }[status];
+  const statusDetail = {
+    saved: "We're sending your time coordinates to the host and securing your arrival window. We'll email you when everything lines up.",
+    pending: 'Your request is still in progress. Your place will appear here once it’s confirmed.',
+    offline: 'This is a local preview of your trip. You can replay the warp below.',
+    error: 'Please check your connection and return to the listing to try again.',
+  }[status];
   const [isShareHovered, setIsShareHovered] = useState(false);
   const [cardTilt, setCardTilt] = useState({ x: 0, y: 0 });
   const [cardEntranceComplete, setCardEntranceComplete] = useState(false);
@@ -138,8 +161,7 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
       className={`booking-confirmation ${className}`}
       style={{
         width: '100%',
-        minHeight: '100vh',
-        maxHeight: '100vh',
+        height: '100dvh',
         backgroundColor: 'rgba(243, 239, 236, 1)',
         boxSizing: 'border-box',
         overflowX: 'hidden',
@@ -179,7 +201,7 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
       <main
         style={{
           flex: 1,
-          minHeight: 0,
+          minHeight: 'min-content',
           display: 'flex',
           flexDirection: 'row',
           flexWrap: 'wrap',
@@ -220,7 +242,8 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
             onMouseLeave={handleCardMouseLeave}
             style={{
               width: '100%',
-              height: px(654),
+              minHeight: px(654),
+              gap: px(14),
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
@@ -286,9 +309,9 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
                   style={{
                     margin: 0,
                     color: 'rgba(34, 34, 34, 1)',
-                    fontSize: px(24),
+                    fontSize: `max(15px, ${px(24)})`,
                     fontWeight: 500,
-                    lineHeight: px(28.8),
+                    lineHeight: 1.2,
                   }}
                 >
                   {title}
@@ -296,9 +319,9 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
                 <span
                   style={{
                     color: 'rgba(82, 82, 82, 1)',
-                    fontSize: px(18),
+                    fontSize: `max(12px, ${px(18)})`,
                     fontWeight: 400,
-                    lineHeight: px(21.6),
+                    lineHeight: 1.25,
                   }}
                 >
                   {location}
@@ -317,9 +340,9 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
               <span
                 style={{
                   color: 'rgba(88, 88, 88, 1)',
-                  fontSize: px(18),
+                  fontSize: `max(12px, ${px(18)})`,
                   fontWeight: 400,
-                  lineHeight: px(21.6),
+                  lineHeight: 1.25,
                 }}
               >
                 {guests}
@@ -327,9 +350,9 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
               <span
                 style={{
                   color: 'rgba(88, 88, 88, 1)',
-                  fontSize: px(18),
+                  fontSize: `max(12px, ${px(18)})`,
                   fontWeight: 400,
-                  lineHeight: px(21.6),
+                  lineHeight: 1.25,
                 }}
               >
                 {price}
@@ -338,9 +361,9 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
                 <span
                   style={{
                     color: 'rgba(113, 113, 113, 1)',
-                    fontSize: px(15),
+                    fontSize: 12,
                     fontWeight: 400,
-                    lineHeight: px(19),
+                    lineHeight: 1.25,
                     marginTop: px(2),
                   }}
                 >
@@ -375,6 +398,7 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '17px' }}>
             <motion.h1
+              tabIndex={-1}
               variants={{
                 hidden: { opacity: 0, y: shouldReduceMotion ? 0 : 16 },
                 visible: {
@@ -395,9 +419,10 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
                 letterSpacing: '-0.5px',
               }}
             >
-              Securing arrival window
+              {status === 'error' ? 'Booking unconfirmed' : 'Securing arrival window'}
             </motion.h1>
             <motion.p
+              role="status"
               variants={{
                 hidden: {
                   opacity: 0,
@@ -422,9 +447,7 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
                 lineHeight: 1.2,
               }}
             >
-              {queuePosition != null && queuePosition > 0
-                ? `You're number ${queuePosition} on the waiting list.`
-                : 'You\'re on the waiting list.'}
+              {statusText}
             </motion.p>
             <motion.p
               variants={{
@@ -446,7 +469,7 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
                 lineHeight: 1.2,
               }}
             >
-              We're sending your time coordinates to the host and securing your arrival window. We'll email you when everything lines up.
+              {statusDetail}
             </motion.p>
           </div>
 
@@ -472,12 +495,13 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
               <InteractiveVehicleCharm
                 key={vehicleMethod}
                 method={vehicleMethod}
+                deferred={deferCharm}
                 reducedMotion={shouldReduceMotion}
               />
               {onSwitchVehicle && (
                 <div
                   role="group"
-                  aria-label="Switch teleportation vehicle"
+                  aria-label="Choose a vehicle to replay"
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -491,10 +515,11 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
                       <button
                         key={opt.id}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => onSwitchVehicle(opt.id)}
                         style={{
                           cursor: 'pointer',
-                          padding: '5px 11px',
+                          padding: '7px 11px',
                           borderRadius: '9999px',
                           border: active
                             ? '1px solid rgba(30, 30, 30, 0.85)'
@@ -508,7 +533,6 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
                           fontFamily: '"Figtree", sans-serif',
                           letterSpacing: '-0.01em',
                           transition: 'all 180ms ease',
-                          outline: 'none',
                         }}
                       >
                         {opt.shortLabel}
@@ -557,7 +581,6 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
                 boxShadow: '0px 0.75px 1.5px rgba(31, 41, 55, 0.08)',
                 borderRadius: buttonRadiusPx,
                 transition: 'all 0.2s ease',
-                outline: 'none',
               }}
               aria-label="Share booking"
             >
@@ -576,7 +599,7 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
             {onReplayWarp && (
               <button
                 type="button"
-                onClick={onReplayWarp}
+                onClick={event => onReplayWarp(event.currentTarget)}
                 style={{
                   cursor: 'pointer',
                   flex: '0 0 auto',
@@ -589,7 +612,6 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
                   border: '1px solid rgba(30, 30, 30, 0.16)',
                   borderRadius: buttonRadiusPx,
                   transition: 'all 0.2s ease',
-                  outline: 'none',
                 }}
                 aria-label="Replay warp sequence"
               >
@@ -611,6 +633,11 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
       </main>
 
       <style>{`
+        .booking-confirmation h1:focus { outline: none; }
+        .booking-confirmation button:focus-visible {
+          outline: 2px solid #9e244d;
+          outline-offset: 3px;
+        }
         @media (max-width: 1024px) {
           .booking-confirmation main {
             gap: 48px !important;
@@ -618,10 +645,10 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
           }
           .booking-confirmation main > section:last-child {
             margin-top: 0 !important;
-            max-width: 450px !important;
+            max-width: 380px !important;
           }
         }
-        @media (max-width: 480px) {
+        @media (max-width: 767px) {
           .booking-confirmation main {
             gap: 20px !important;
             padding: 72px 16px 24px 16px !important;
@@ -633,8 +660,16 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
             font-size: 32px !important;
             line-height: 38px !important;
           }
-          .booking-confirmation button {
-            flex: 1 1 100% !important;
+          .booking-confirmation main > section:last-child p {
+            font-size: 16px !important;
+            line-height: 1.32 !important;
+          }
+          .booking-confirmation main > section:last-child > div:first-child {
+            gap: 10px !important;
+          }
+          .booking-confirmation main > section:last-child > div:last-child button {
+            flex: 1 1 auto !important;
+            padding-inline: 16px !important;
           }
         }
       `}</style>

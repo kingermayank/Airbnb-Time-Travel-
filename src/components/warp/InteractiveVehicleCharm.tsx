@@ -1,13 +1,10 @@
-import { hasAcceleration } from './rideAssets';
+import { VehicleCanvas, hasAcceleration } from './rideAssets';
 import React, { Suspense, useRef, useState } from 'react';
-import { Canvas } from '@react-three/fiber';
-import { ContactShadows } from '@react-three/drei';
-import * as THREE from 'three';
 import { playMiniSpellSound } from '../../lib/warp-audio';
-import { StudioLighting } from './StudioLighting';
-import { VehicleModel3D, type VehicleAnimationState } from './VehicleModel3D';
+import type { VehicleAnimationState } from './VehicleModel3D';
 import { WebGLErrorBoundary } from './WebGLErrorBoundary';
 import {
+  VEHICLE_ART,
   VEHICLE_DISPLAY_NAMES,
   VEHICLE_SPELL_HINTS,
   type TeleportationMethodId,
@@ -17,37 +14,25 @@ import './WarpDesignSpell.css';
 interface InteractiveVehicleCharmProps {
   method: TeleportationMethodId;
   reducedMotion?: boolean;
+  deferred?: boolean;
 }
 
-const CHARM_CAMERAS: Record<TeleportationMethodId, { position: [number, number, number]; fov: number; shadowY: number }> = {
-  delorean: { position: [0.0, 0.58, 3.38], fov: 36, shadowY: -0.45 },
-  tardis: { position: [0.0, 0.44, 3.68], fov: 35, shadowY: -0.78 },
-  'time-stone': { position: [0.0, 0.08, 3.48], fov: 36, shadowY: -1.1 },
+const CHARM_ACTIVE_FEEDBACK: Record<TeleportationMethodId, string> = {
+  delorean: 'Reopen the gull-wings',
+  tardis: 'Pulse the lantern again',
+  'time-stone': 'Close the golden iris',
 };
 
-const CHARM_ACTIVE_FEEDBACK: Record<TeleportationMethodId, [string, string]> = {
-  delorean: ['Gull-wings open · Click to latch', 'Rear view · Click to reopen'],
-  tardis: ['Click to pulse lantern & phase', 'Lantern warm · Dematerializing…'],
-  'time-stone': ['Click to open the golden iris', 'Eye of Agamotto open · Stone active'],
-};
-
-const FALLBACK_IMAGES: Record<TeleportationMethodId, string> = {
-  delorean: '/images/vehicles/delorean.png',
-  tardis: '/images/vehicles/tardis.png',
-  'time-stone': '/images/vehicles/timestone.png',
-};
-
-/**
- * Tactile Design Spell 3D miniature perched on BookingConfirmation.
- * Tilts smoothly under cursor with live studio reflections, and triggers a signature
- * playful micro-spell on click (DeLorean doors/headlights, TARDIS lantern/phase, Time Stone iris).
- */
+// With no hardware renderer we can still play the original hover clip on tap.
 export const InteractiveVehicleCharm: React.FC<InteractiveVehicleCharmProps> = ({
   method,
   reducedMotion = false,
+  deferred = false,
 }) => {
-  // Defer a software-rendered charm until interaction so it never competes with the landing.
-  const [activated, setActivated] = useState(false);
+  const art = VEHICLE_ART[method];
+  const [failed, setFailed] = useState(false);
+  const preview = useRef<HTMLVideoElement>(null);
+  const live = !reducedMotion && !failed && hasAcceleration();
   const [spellActive, setSpellActive] = useState(false);
   const stateRef = useRef<VehicleAnimationState>({
     progress: 0,
@@ -59,7 +44,7 @@ export const InteractiveVehicleCharm: React.FC<InteractiveVehicleCharmProps> = (
   });
 
   const handlePointerMove = (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (reducedMotion) return;
+    if (!live) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
@@ -68,12 +53,20 @@ export const InteractiveVehicleCharm: React.FC<InteractiveVehicleCharmProps> = (
   };
 
   const handlePointerLeave = () => {
+    if (!live) return;
     stateRef.current.pointerX = 0;
     stateRef.current.pointerY = 0;
   };
 
   const handleClick = () => {
-    if (!reducedMotion) setActivated(true);
+    if (reducedMotion) return;
+    const clip = preview.current;
+    if (clip) {
+      clip.currentTime = 0;
+      void clip.play().catch(() => {});
+      playMiniSpellSound(method, true);
+      return;
+    }
     const next = !spellActive;
     setSpellActive(next);
     stateRef.current.spellActive = next;
@@ -81,72 +74,57 @@ export const InteractiveVehicleCharm: React.FC<InteractiveVehicleCharmProps> = (
     playMiniSpellSound(method, next);
   };
 
-  const cam = CHARM_CAMERAS[method];
-  const hintLabel = spellActive
-    ? CHARM_ACTIVE_FEEDBACK[method][1]
-    : VEHICLE_SPELL_HINTS[method];
+  const hintLabel = !live
+    ? 'Play preview'
+    : spellActive
+      ? CHARM_ACTIVE_FEEDBACK[method]
+      : VEHICLE_SPELL_HINTS[method];
 
-  const fallbackImg = (
-    <img
-      src={FALLBACK_IMAGES[method]}
-      alt={VEHICLE_DISPLAY_NAMES[method]}
-      style={{
-        width: '82%',
-        height: '82%',
-        margin: '9%',
-        objectFit: 'contain',
-      }}
-    />
-  );
+  const fallbackImg = <img src={art.icon} alt={VEHICLE_DISPLAY_NAMES[method]} />;
 
   return (
     <button
+      disabled={reducedMotion}
       type="button"
       className="vehicle-charm-card"
       onMouseMove={handlePointerMove}
       onMouseLeave={handlePointerLeave}
       onClick={handleClick}
-      aria-label={`${VEHICLE_DISPLAY_NAMES[method]} interactive 3D miniature. ${hintLabel}`}
+      aria-label={
+        reducedMotion
+          ? VEHICLE_DISPLAY_NAMES[method]
+          : `${VEHICLE_DISPLAY_NAMES[method]}. ${hintLabel}`
+      }
     >
-      <div className="vehicle-charm-viewport">
-        {reducedMotion || (!activated && !hasAcceleration()) ? (
+      <span className="vehicle-charm-viewport">
+        {reducedMotion || deferred ? (
           fallbackImg
+        ) : !live ? (
+          <video
+            ref={preview}
+            poster={art.icon}
+            src={art.video}
+            muted
+            playsInline
+            preload="none"
+            aria-hidden
+            onEnded={e => {
+              e.currentTarget.currentTime = 0;
+            }}
+          />
         ) : (
-          <WebGLErrorBoundary fallback={fallbackImg}>
-            <Canvas
-              dpr={[1, 2]}
-              camera={{ position: cam.position, fov: cam.fov, near: 0.1, far: 30 }}
-              gl={{
-                antialias: true,
-                alpha: true,
-                preserveDrawingBuffer: true,
-                toneMapping: THREE.ACESFilmicToneMapping,
-                toneMappingExposure: 1.06,
-              }}
-              style={{ background: 'transparent' }}
-            >
-              <StudioLighting intensity={1.06} />
-              <Suspense fallback={null}>
-                <VehicleModel3D method={method} stateRef={stateRef} />
-              </Suspense>
-              <ContactShadows
-                position={[0, cam.shadowY, 0]}
-                opacity={0.34}
-                scale={4.2}
-                blur={2.2}
-                far={2.6}
-                frames={1}
-                resolution={128}
-              />
-            </Canvas>
+          <WebGLErrorBoundary fallback={fallbackImg} onError={() => setFailed(true)}>
+            <Suspense fallback={fallbackImg}>
+              <VehicleCanvas kind="charm" method={method} stateRef={stateRef} />
+            </Suspense>
           </WebGLErrorBoundary>
         )}
-      </div>
-      <div className="vehicle-charm-meta">
+      </span>
+      <span className="vehicle-charm-meta">
         <span className="vehicle-charm-kicker">Transport Ready</span>
         <span className="vehicle-charm-title">{VEHICLE_DISPLAY_NAMES[method]}</span>
-        <span className="vehicle-charm-hint">{hintLabel}</span>
-      </div>
+        {!reducedMotion && <span className="vehicle-charm-hint">{hintLabel}</span>}
+      </span>
     </button>
   );
 };

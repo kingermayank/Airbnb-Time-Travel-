@@ -1,23 +1,118 @@
 /**
- * Tactile procedural Web Audio sound design for WarpBnB's Design Spells.
- * Soft, refined mechanical and playful cues — crisp, never harsh, zero audio files needed.
+ * The three original stereo cues are made by scripts/warp_foley.py.
+ * Each has a shared first half-second for the selection lifting off the page,
+ * followed by the camera move. Start the two sections independently so a
+ * slow model load cannot move the latch, lamp or jewel sound ahead of the shot.
  */
 import type { TeleportationMethodId } from '../components/warp/types';
+import { LIFT_MS } from '../components/warp/journey';
 import { getMuteState } from './sound-effects';
 
 export interface WarpAudioController {
-  stop: () => void;
+  playRide: (frameTime: number) => void;
+  stop: (letRing?: boolean) => void;
   setMuted: (muted: boolean) => void;
 }
 
-function createNoiseBuffer(ctx: BaseAudioContext, durationSec: number): AudioBuffer {
-  const length = Math.max(1, Math.floor(ctx.sampleRate * durationSec));
-  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < length; i++) {
-    data[i] = Math.random() * 2 - 1;
+const clips = new Map<TeleportationMethodId, Promise<AudioBuffer>>();
+function clip(method: TeleportationMethodId, decoder: BaseAudioContext) {
+  let request = clips.get(method);
+  if (!request) {
+    request = fetch('/sounds/warp/' + method + '.mp3')
+      .then(response => {
+        if (!response.ok) throw new Error('Unavailable warp sound');
+        return response.arrayBuffer();
+      })
+      .then(bytes => decoder.decodeAudioData(bytes))
+      .catch(error => {
+        clips.delete(method);
+        throw error;
+      });
+    clips.set(method, request);
   }
-  return buffer;
+  return request;
+}
+
+export function preloadWarpAudio(method: TeleportationMethodId) {
+  // Decode ahead of the click without starting a playback device.
+  if (clips.has(method) || typeof OfflineAudioContext === 'undefined') return;
+  try {
+    void clip(method, new OfflineAudioContext(2, 1, 48000)).catch(() => {});
+  } catch {
+    // Older browsers decode in the activated context instead.
+  }
+}
+
+let context: AudioContext | undefined;
+let idle: number | undefined;
+
+// Only called by Confirm and Replay, inside the actual user gesture.
+export function primeWarpAudio() {
+  try {
+    window.clearTimeout(idle);
+    context ??= new AudioContext({ latencyHint: 'interactive' });
+    if (context.state === 'suspended') void context.resume().catch(() => {});
+  } catch {
+    // Playback is optional. Checkout still works without an audio device.
+  }
+}
+
+export function startWarpAudio(method: TeleportationMethodId): WarpAudioController | null {
+  const ctx = context;
+  if (!ctx) return null;
+  window.clearTimeout(idle);
+  const master = ctx.createGain();
+  master.gain.value = getMuteState() ? 0 : 1;
+  master.connect(ctx.destination);
+  const sources = new Set<AudioBufferSourceNode>();
+  let stopped = false;
+  const sound = clip(method, ctx);
+  const lift = LIFT_MS / 1000;
+
+  const play = (frameTime: number, ride: boolean) => {
+    void sound
+      .then(buffer => {
+        if (stopped) return;
+        const late = Math.max(0, (performance.now() - frameTime) / 1000);
+        const offset = ride ? lift + late : late > 0.08 ? late : 0;
+        const duration = ride ? buffer.duration - offset : lift - late;
+        if (duration <= 0) return;
+        const node = ctx.createBufferSource();
+        node.buffer = buffer;
+        node.connect(master);
+        node.onended = () => {
+          sources.delete(node);
+          node.disconnect();
+        };
+        sources.add(node);
+        node.start(ctx.currentTime, offset, duration);
+      })
+      .catch(() => {
+        // Missing or undecodable audio never blocks the visual transition.
+      });
+  };
+  play(performance.now(), false);
+  return {
+    playRide: time => play(time, true),
+    setMuted(muted) {
+      if (!stopped) master.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, 0.012);
+    },
+    stop(letRing = false) {
+      if (stopped) return;
+      stopped = true;
+      if (!letRing) {
+        master.gain.setTargetAtTime(0, ctx.currentTime, 0.009);
+        for (const node of sources) node.stop(ctx.currentTime + 0.055);
+      }
+      window.setTimeout(() => master.disconnect(), letRing ? 900 : 90);
+      // Allow an immediate replay to reuse the unlocked device.
+      idle = window.setTimeout(() => {
+        if (context !== ctx) return;
+        context = undefined;
+        void ctx.close().catch(() => {});
+      }, 1500);
+    },
+  };
 }
 
 function playSoftThud(
@@ -86,199 +181,6 @@ function playWarmChime(
   });
 }
 
-// Prepare the audio context inside the gesture. The GLB may need several
-// frames to warm up, by which point mobile browsers can block audio.
-let primed: AudioContext | undefined;
-export function primeWarpAudio() {
-  if (typeof window === 'undefined') return;
-  try {
-    primed ??= new AudioContext();
-    if (primed.state === 'suspended') void primed.resume().catch(() => {});
-  } catch {
-    /* Sound is optional. */
-  }
-}
-
-// Original foley and tuned partials. Use the same score for live playback
-// and deterministic OfflineAudioContext renders.
-export function score(
-  ctx: BaseAudioContext,
-  master: GainNode,
-  method: TeleportationMethodId,
-  duration: number
-) {
-  const start = ctx.currentTime + 0.012;
-  const at = (p: number) => start + p * duration;
-  const noise = createNoiseBuffer(ctx, 2);
-  const echo = ctx.createDelay();
-  echo.delayTime.value = 0.127;
-  const wet = ctx.createGain();
-  wet.gain.value = 0.165;
-  echo.connect(wet).connect(master);
-  wet.connect(echo);
-  function voice(
-    p: number,
-    len: number,
-    from: number,
-    to: number,
-    gain: number,
-    attack: number,
-    pan = 0,
-    type: OscillatorType | 'air' = 'sine',
-    resonance = 1
-  ) {
-    const t = at(p);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.00001, t);
-    g.gain.linearRampToValueAtTime(gain, t + attack);
-    g.gain.exponentialRampToValueAtTime(0.00001, t + len);
-    const position = ctx.createStereoPanner();
-    position.pan.value = pan;
-    g.connect(position).connect(master);
-    position.connect(echo);
-    let source: AudioBufferSourceNode | OscillatorNode;
-    let pitch: AudioParam;
-    if (type === 'air') {
-      source = ctx.createBufferSource();
-      source.buffer = noise;
-      const f = ctx.createBiquadFilter();
-      f.type = 'bandpass';
-      f.Q.value = resonance;
-      pitch = f.frequency;
-      source.connect(f).connect(g);
-    } else {
-      source = ctx.createOscillator();
-      source.type = type;
-      pitch = source.frequency;
-      source.connect(g);
-    }
-    pitch.setValueAtTime(from, t);
-    pitch.exponentialRampToValueAtTime(to, t + len);
-    source.start(t);
-    source.stop(t + len + 0.01);
-  }
-  // Hinge, ignition and a short motor rise. The last chime is shared.
-  if (method === 'delorean') {
-    for (const [t, pan] of [
-      [0.367, 0.48],
-      [0.524, -0.45],
-    ]) {
-      voice(t - 0.112, 0.54, 1700, 460, 0.114, 0.35, pan, 'air', 1.9);
-      playMechanicalClick(ctx, master, at(t), 995, 0.078);
-      playSoftThud(ctx, master, at(t + 0.007), 152, 0.163);
-      voice(t, 0.25, 640, 208, 0.15, 0.021, pan, 'air');
-    }
-    for (const [n, gain] of [
-      [1, 0.087],
-      [2, 0.046],
-      [3, 0.025],
-      [5, 0.014],
-    ]) {
-      voice(0.23, 1.42, 39 * n, 52 * n, gain * 0.68, 0.54, 0.28, 'triangle');
-      voice(0.468, 1.13, 52 * n, 192 * n, gain, 0.733, 0, 'triangle');
-    }
-    voice(0.282, 1.1, 331, 1060, 0.097, 0.55, 0.24, 'air');
-    playWarmChime(ctx, master, at(0.675), [880, 1174.66], 0.34, 0.029);
-  } else if (method === 'tardis') {
-    // A softly bowed pitch follows each pulse of the roof lamp.
-    for (let i = 0; i < 4; i++) {
-      const t = (i + 0.5) / 5.46;
-      const pan = i % 2 ? 0.39 : -0.39;
-      for (const [f, g] of [
-        [1, 0.185],
-        [2.03, 0.091],
-        [3.06, 0.05],
-      ]) {
-        voice(t - 0.083, 0.79, 153 * f, 700 * f, g, 0.3, pan, 'air', 5);
-        voice(t, 0.71, 517 * f, 113 * f, g, 0.071, -pan, 'air', 7);
-      }
-      voice(t - 0.078, 0.74, 70, 132, 0.056, 0.27, pan, 'triangle');
-      voice(t, 0.67, 125, 52, 0.072, 0.096, -pan);
-    }
-    voice(0.451, 1.25, 1080, 135, 0.132, 0.5, -0.26, 'air', 1.63);
-  } else {
-    // The escapement winds forward as each partial plays backwards.
-    for (let i = 0; i < 7; i++) {
-      const t = 0.282 + 0.347 * (1 - (1 - i / 7) ** 1.42);
-      const pan = i % 2 ? 0.31 : -0.31;
-      voice(t - 0.041, 0.225, 580, 2780, 0.065, 0.147, pan, 'air', 3);
-      playMechanicalClick(ctx, master, at(t), i % 2 ? 1940 : 1370, 0.046);
-    }
-    for (const [i, f] of [1174.66, 880, 587.33, 293.66, 146.83].entries()) {
-      const t = 0.255 + i * 0.061;
-      const attack = (0.688 - t) * duration;
-      voice(t, attack + 0.42, f * 1.017, f, 0.031, attack, i % 2 ? 0.38 : -0.38);
-    }
-    voice(0.58, 0.91, 115, 52, 0.088, 0.316);
-  }
-  voice(0.585, 1.04, 271, 1460, 0.123, 0.614, 0, 'air', 1.17);
-  voice(0.763, 0.77, 164, 48, 0.085, 0.063);
-  playWarmChime(ctx, master, at(0.829), [587.33, 880], 0.78, 0.048);
-}
-
-const WARP_GAIN = 1.55;
-
-export function startWarpAudio(
-  method: TeleportationMethodId,
-  durationMs: number,
-  initiallyMuted = getMuteState()
-): WarpAudioController {
-  const noop: WarpAudioController = { stop: () => {}, setMuted: () => {} };
-  if (typeof window === 'undefined') return noop;
-
-  const AudioCtx =
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!AudioCtx) return noop;
-
-  let ctx: AudioContext | null = null;
-  let master: GainNode | null = null;
-  let stopped = false;
-
-  try {
-    ctx = primed ?? new AudioCtx();
-    primed = undefined;
-    master = ctx.createGain();
-    master.gain.setValueAtTime(initiallyMuted ? 0 : WARP_GAIN, ctx.currentTime);
-    master.connect(ctx.destination);
-
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
-
-    const durationSec = Math.max(1.5, durationMs / 1000);
-    score(ctx, master, method, durationSec);
-  } catch {
-    return noop;
-  }
-
-  return {
-    setMuted(muted: boolean) {
-      if (!ctx || !master || stopped) return;
-      try {
-        master.gain.setTargetAtTime(muted ? 0 : WARP_GAIN, ctx.currentTime, 0.04);
-      } catch {
-        // ignore
-      }
-    },
-    stop() {
-      if (stopped || !ctx || !master) return;
-      stopped = true;
-      const c = ctx;
-      const m = master;
-      try {
-        m.gain.cancelScheduledValues(c.currentTime);
-        m.gain.setTargetAtTime(0.0001, c.currentTime, 0.05);
-        window.setTimeout(() => {
-          c.close().catch(() => {});
-        }, 160);
-      } catch {
-        c.close().catch(() => {});
-      }
-    },
-  };
-}
-
 /**
  * Play a tiny, delightful tactile micro-sound when clicking the interactive 3D charm.
  */
@@ -290,8 +192,7 @@ export function playMiniSpellSound(method: TeleportationMethodId, active: boolea
   if (!AudioCtx) return;
 
   try {
-    const ctx = primed ?? new AudioCtx();
-    primed = undefined;
+    const ctx = new AudioCtx();
     const master = ctx.createGain();
     master.gain.setValueAtTime(0.42, ctx.currentTime);
     master.connect(ctx.destination);

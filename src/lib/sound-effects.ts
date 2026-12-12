@@ -1,7 +1,7 @@
 /**
  * Lightweight sound effect system for WarpBnB.
  *
- * Sounds are off by default and only play after user interaction
+ * Sounds only play after user interaction
  * (satisfying browser autoplay policies). Respects a global mute toggle
  * persisted in sessionStorage so it resets each visit — no nagging.
  */
@@ -20,7 +20,11 @@ let isMuted = false;
 
 // Restore mute state from session
 if (typeof window !== 'undefined') {
-  isMuted = sessionStorage.getItem('warpbnb-muted') === 'true';
+  try {
+    isMuted = sessionStorage.getItem('warpbnb-muted') === 'true';
+  } catch {
+    // The session can still be muted when storage is unavailable.
+  }
 }
 
 function getAudio(name: SoundName): HTMLAudioElement {
@@ -55,7 +59,11 @@ export function playSound(name: SoundName, volume?: number) {
 export function toggleMute(): boolean {
   isMuted = !isMuted;
   if (typeof window !== 'undefined') {
-    sessionStorage.setItem('warpbnb-muted', String(isMuted));
+    try {
+      sessionStorage.setItem('warpbnb-muted', String(isMuted));
+    } catch {
+      // Private browsing or an embedded page may disallow storage.
+    }
   }
   return isMuted;
 }

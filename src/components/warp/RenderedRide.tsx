@@ -1,53 +1,55 @@
 import { useLayoutEffect, useRef } from 'react';
-import { fit, RIDE_MS } from './journey';
+import { fit, RIDES } from './journey';
+import type { Film } from './rideAssets';
 import type { TeleportationMethodId } from './types';
 
-// Three 30-frame sheets per ride, transparent renders of the articulated
-// GLB at 30 fps with the same camera and studio as the live canvas.
+// Transparent renders of the articulated GLB at 30 fps. Apply the same
+// responsive camera crop as WebGL, then restore the frame's trimmed margins.
 export function RenderedRide({
-  sheets,
+  film,
   method,
   p,
 }: {
-  sheets: HTMLImageElement[];
+  film: Film;
   method: TeleportationMethodId;
   p: number;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const frame = Math.min(89, Math.round(p * RIDE_MS * 0.03));
+  const { ticks, frames, overscan } = RIDES[method];
+  const frame = Math.min(frames - 1, Math.round(p * ticks));
   useLayoutEffect(() => {
     const canvas = ref.current;
     const ctx = canvas?.getContext('2d');
     if (!ctx || !canvas) return;
-    const { clientWidth: w, clientHeight: h } = canvas;
-    const scale = Math.min(1, 900 / h);
-    const width = Math.round(w * scale),
-      height = Math.round(h * scale);
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-    }
-    const source = sheets[Math.floor(frame / 30)];
-    const columns = method === 'delorean' ? 5 : 6;
-    const sw = source.naturalWidth / columns,
-      sh = source.naturalHeight / (30 / columns);
-    // The pendant sheets include the upper cord outside the landscape crop.
-    const overscan = method === 'time-stone' ? 0.48 : 1;
-    const dh = (height / overscan) * fit(method, w / h, frame / (RIDE_MS * 0.03)),
-      dw = (dh * sw) / sh;
-    ctx.clearRect(0, 0, width, height);
-    // Inset the sampling rectangle to avoid bleeding adjacent cells.
-    ctx.drawImage(
-      source,
-      (frame % columns) * sw + 1,
-      Math.floor((frame % 30) / columns) * sh + 1,
-      sw - 2,
-      sh - 2,
-      (width - dw) / 2,
-      (height - dh) / 2,
-      dw,
-      dh
-    );
-  }, [sheets, method, frame]);
+    let cancelled = false;
+    void film
+      .frame(frame)
+      .then(({ image, x, y }) => {
+        if (cancelled) return;
+        const { clientWidth: w, clientHeight: h } = canvas;
+        const scale = Math.min(1, 900 / h);
+        const width = Math.round(w * scale),
+          height = Math.round(h * scale);
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+        }
+        const zoom = (height * fit(method, w / h, frame / ticks)) / (film.height * overscan);
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(
+          image,
+          width / 2 + (x - film.width / 2) * zoom,
+          height / 2 + (y - film.height / 2) * zoom,
+          image.width * zoom,
+          image.height * zoom
+        );
+      })
+      .catch(() => {
+        /* Keep the previous frame if one image fails to decode. */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [film, method, frame, ticks, overscan]);
   return <canvas className="ride-film" ref={ref} aria-hidden />;
 }

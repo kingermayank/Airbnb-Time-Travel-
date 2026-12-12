@@ -1,4 +1,4 @@
-"""Render transparent posters and WebP sheets for the CPU playback path.
+"""Render transparent posters and indexed WebP sequences for the CPU playback path.
 
 After npm install, install Pillow and Playwright for Python and run
 python -m playwright install chromium. Use python scripts/blender/bake.py
@@ -8,6 +8,8 @@ to rebuild all rides, or append a model name, e.g. tardis.
 import argparse
 import base64
 from io import BytesIO
+import json
+from struct import pack
 import os
 from pathlib import Path
 import subprocess
@@ -18,16 +20,41 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 MODELS = ROOT / "public/models"
-# Render dimensions, downsampled dimensions and sheet layout in RenderedRide.
+# Render dimensions, fallback dimensions and duration in frames at 30 fps.
 SIZES = {
-    "tardis": (1200, 800, 672, 448, 6),
-    "time-stone": (1024, 1536, 540, 810, 6),
-    "delorean": (1600, 800, 812, 406, 5),
+    "tardis": (1200, 800, 900, 600, 90),
+    "time-stone": (1344, 2240, 936, 1560, 90),
+    "delorean": (1600, 1280, 960, 768, 120),
 }
 
 
+def write_sequence(method, output, capture):
+    """One fetch, independent frame decoding. Trim transparent margins and
+    prefix the WebPs with a little-endian index length and a JSON index.
+    Each entry gives the original x/y origin, byte offset and byte length.
+    """
+    _, _, w, h, count = SIZES[method]
+    stream = BytesIO()
+    frames = []
+    for frame in range(count):
+        data = capture(frame)
+        if frame == 0:
+            (output / "posters" / (method + ".webp")).write_bytes(data)
+        with Image.open(BytesIO(data)) as image:
+            small = image.convert("RGBA").resize((w, h), Image.Resampling.LANCZOS)
+        bounds = small.getbbox() or (0, 0, 1, 1)
+        start = stream.tell()
+        small.crop(bounds).save(stream, format="WEBP", quality=90, method=4)
+        frames.append([*bounds[:2], start, stream.tell() - start])
+
+    index = json.dumps({"width": w, "height": h, "frames": frames}).encode()
+    dest = output / "frames" / (method + ".bin")
+    dest.write_bytes(pack("<I", len(index)) + index + stream.getvalue())
+    print(dest, flush=True)
+
+
 def render(browser, script, method, output):
-    width, height, w, h, columns = SIZES[method]
+    width, height = SIZES[method][:2]
     page = browser.new_page(viewport={"width": width, "height": height})
 
     def serve(route):
@@ -51,20 +78,12 @@ def render(browser, script, method, output):
     page.route("**/*", serve)
     page.goto("http://localhost/?" + method)
     page.wait_for_function("typeof window.capture === 'function'", timeout=60000)
-    for index in range(3):
-        sheet = Image.new("RGBA", (columns * w, (30 // columns) * h))
-        for cell in range(30):
-            frame = 30 * index + cell
-            uri = page.evaluate("frame => window.capture(frame)", frame)
-            data = base64.b64decode(uri.split(",")[1])
-            if frame == 0:
-                (output / "posters" / (method + ".webp")).write_bytes(data)
-            with Image.open(BytesIO(data)) as image:
-                small = image.convert("RGBA").resize((w, h), Image.Resampling.LANCZOS)
-            sheet.paste(small, (cell % columns * w, cell // columns * h))
-        dest = output / "frames" / f"{method}-{index}.webp"
-        sheet.save(dest, quality=91, method=4)
-        print(dest, flush=True)
+
+    def capture(frame):
+        uri = page.evaluate("frame => window.capture(frame)", frame)
+        return base64.b64decode(uri.split(",")[1])
+
+    write_sequence(method, output, capture)
     page.close()
 
 

@@ -1,4 +1,8 @@
-import { flight, drive, stoneScale, ease } from './journey';
+import { CarShadow } from './CarShadow';
+import { LanternTrail } from './LanternTrail';
+import { illuminateEmerald } from './emerald';
+import { RearThrusters } from './RearThrusters';
+import { flight, drive, stoneCamera, ease } from './journey';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
@@ -39,10 +43,10 @@ function LensGlow({
       ref.current.opacity = stateRef.current.interactive
         ? 0
         : headlamp
-          ? 0.61 * ease(p, 0.063, 0.12) * (1 - ease(p, 0.19, 0.305))
+          ? 0.56 * ease(p, 0.031, 0.083) * (1 - ease(p, 0.128, 0.219))
           : beacon
             ? 0.47 * flight(p).pulse
-            : 0.112 * ease(p, 0.375, 0.714) * (1 - ease(p, 0.762, 0.83));
+            : 0.126 * ease(p, 0.375, 0.603) * (1 - ease(p, 0.619, 0.708));
   });
   const size = headlamp ? 0.454 : beacon ? 0.46 : 0.43;
   return (
@@ -287,45 +291,56 @@ const DeloreanModel: React.FC<{
     }
 
     const p = state.progress;
-    const { x, y, z, pitch, yaw, fov, speed } = drive(p);
+    const { x, y, z, pitch, yaw, fov, speed, ignition, launch } = drive(p);
     const cam = camera as THREE.PerspectiveCamera;
     cam.position.set(x, y, z);
     cam.rotation.set(pitch, yaw, 0, 'YXZ');
-    cam.near = 0.005;
+    cam.near = p < 0.62 ? 0.005 : 0.055;
     cam.fov = fov;
     cam.updateProjectionMatrix();
-    const latch = ease(p, 0.41, 0.531);
-    rig.raiseDeck(ease(p, 0.154, 0.301));
-    const wake = ease(p, 0.071, 0.146);
+    const latch = ease(p, 0.292, 0.377);
+    rig.raiseDeck(ease(p, 0.102, 0.213));
+    const wake = ease(p, 0.044, 0.1);
     rig.brakes.forEach(
-      m => (m.emissiveIntensity = 0.14 + 1.25 * wake * (1 - ease(p, 0.234, 0.31)))
+      m =>
+        (m.emissiveIntensity =
+          0.14 +
+          1.25 * wake * (1 - ease(p, 0.183, 0.24)) +
+          1.08 * ease(p, 0.59, 0.678) * (1 - ease(p, 0.742, 0.781)))
     );
     rig.rails.forEach(
-      m => (m.emissiveIntensity = 0.03 + 0.94 * wake + 0.34 * Math.sin(53 * p) * wake)
+      m =>
+        (m.emissiveIntensity = 0.03 + 0.52 * wake + 0.17 * Math.sin(53 * p) * wake + 2.4 * ignition)
     );
     rig.circuits.forEach(
-      (m, i) => (m.emissiveIntensity = 0.012 + 1.42 * ease(p, 0.385 + i * 0.043, 0.437 + i * 0.043))
+      (m, i) => (m.emissiveIntensity = 0.012 + 1.42 * ease(p, 0.264 + i * 0.03, 0.298 + i * 0.03))
     );
-    if (rig.leftDoor) rig.leftDoor.rotation.z = rig.leftOpenZ * (1 - ease(p, 0.235, 0.367));
+    if (rig.leftDoor) rig.leftDoor.rotation.z = rig.leftOpenZ * (1 - ease(p, 0.167, 0.262));
     if (rig.rightDoor) rig.rightDoor.rotation.z = rig.rightOpenZ * (1 - latch);
     const rebound = (t: number) => Math.sin(t * 42) * Math.exp(-13 * t);
-    group.position.y = p > 0.525 ? -0.011 * rebound((p - 0.525) * 3.6) : 0;
-    rig.wheels.forEach(w => (w.rotation.x = -speed * 0.93));
+    group.position.y =
+      (p > 0.374 ? -0.011 * rebound((p - 0.374) * 4.5) : 0) -
+      0.024 * ignition +
+      0.038 * ease(p, 0.748, 0.772);
+    // The wheels continue turning after the display reaches 88.
+    const spin = 0.154 * speed + 4.5 * 32 * Math.max(0, p - 0.456) + 29 * launch ** 2;
+    rig.wheels.forEach(w => (w.rotation.x = -spin));
     if (rig.speedHand) rig.speedHand.rotation.z = -2.23 + speed * 0.045;
     if (rig.tachHand)
       rig.tachHand.rotation.z = -1.64 + speed * 0.037 + 0.25 * Math.sin(speed * 0.12);
     rig.segments.forEach(({ material, digit, bit }) => {
       const n = digit ? speed % 10 : Math.floor(speed / 10);
       material.emissive.setRGB(1, 0.237, 0.036);
-      material.emissiveIntensity = p > 0.422 && DIGITS[n] & bit ? 1.62 : 0;
+      material.emissiveIntensity = p > 0.302 && DIGITS[n] & bit ? 1.62 : 0;
     });
-    const on = ease(p, 0.061, 0.121);
+    const on = ease(p, 0.033, 0.08);
     rig.headlightMats.forEach(m => (m.emissiveIntensity = 0.14 + on * 2.52));
     if (headlightGlowRef.current) headlightGlowRef.current.intensity = 0.18 * on;
   });
 
   return (
     <>
+      {!stateRef.current.interactive && <CarShadow stateRef={stateRef} />}
       <group ref={groupRef}>
         <pointLight
           position={[0.08, 0.716, -0.04]}
@@ -336,6 +351,7 @@ const DeloreanModel: React.FC<{
         <primitive object={rig.root} />
         <LensGlow stateRef={stateRef} headlamp={-1} />
         <LensGlow stateRef={stateRef} headlamp={1} />
+        {!stateRef.current.interactive && <RearThrusters stateRef={stateRef} />}
         <pointLight
           ref={headlightGlowRef}
           position={[0, 0.42, 1.48]}
@@ -569,20 +585,23 @@ const TardisModel: React.FC<{
   });
 
   return (
-    <group ref={groupRef}>
-      <primitive object={rig.root} />
-      <BeaconReflection stateRef={stateRef} />
-      <LensGlow stateRef={stateRef} beacon />
-      <directionalLight position={[1.5, 0.33, 4.3]} intensity={1.29} color="#fff7ee" />
-      <pointLight
-        ref={lanternLightRef}
-        position={[0, 1.72, 0]}
-        color="#ffcf6e"
-        intensity={1.2}
-        distance={4.2}
-        decay={2}
-      />
-    </group>
+    <>
+      {!stateRef.current.interactive && <LanternTrail stateRef={stateRef} />}
+      <group ref={groupRef}>
+        <primitive object={rig.root} />
+        <BeaconReflection stateRef={stateRef} />
+        <LensGlow stateRef={stateRef} beacon />
+        <directionalLight position={[1.5, 0.33, 4.3]} intensity={1.29} color="#fff7ee" />
+        <pointLight
+          ref={lanternLightRef}
+          position={[0, 1.72, 0]}
+          color="#ffcf6e"
+          intensity={1.2}
+          distance={4.2}
+          decay={2}
+        />
+      </group>
+    </>
   );
 };
 
@@ -609,9 +628,12 @@ const TimeStoneModel: React.FC<{
 
   const rig = useMemo(() => {
     const { root, allMaterials } = cloneSceneWithMaterials(gltf.scene);
+    const time = { value: 0 };
     const irisOuter = root.getObjectByName('IrisRingOuter') ?? null;
     const irisInner = root.getObjectByName('IrisRingInner') ?? null;
     for (const mat of allMaterials) {
+      if (mat.name === 'TimeStoneEmerald' && !stateRef.current.interactive)
+        illuminateEmerald(mat, time);
       if (mat.name === 'CordBlack') mat.color.setRGB(0.033, 0.027, 0.023);
       if (mat.name === 'CordRed') mat.color.setRGB(0.515, 0.043, 0.015);
       if (mat.name === 'AgamottoGold' || mat.name === 'Burnished edges') {
@@ -646,9 +668,10 @@ const TimeStoneModel: React.FC<{
       root,
       allMaterials,
       open,
+      time,
       emeraldMats: allMaterials.filter(m => m.name === 'TimeStoneEmerald'),
     };
-  }, [gltf.scene]);
+  }, [gltf.scene, stateRef]);
 
   useEffect(() => {
     return () => {
@@ -700,30 +723,31 @@ const TimeStoneModel: React.FC<{
 
     const p = clamp01(state.progress);
 
+    rig.time.value = p;
     // Swing from the cord apex, then rack in on the jewel.
     const enterT = clamp01(p / 0.16);
     const dropY = (1 - easeOutCubic(enterT)) * 0.065;
-    const focus = ease(p, 0.142, 0.453);
+    const focus = ease(p, 0.137, 0.443);
     const dampedSwing = (1 - focus) * Math.sin(p * Math.PI * 5.48) * Math.exp(-p * 4.6) * 0.187;
 
     // Smoothly tilts to face camera squarely as iris opens
     const faceCameraYaw =
       0.27 * Math.sin(p * 11) * (1 - easeInOutCubic(clamp01((p - 0.19) / 0.41)));
 
-    const irisT = ease(p, 0.241, 0.657);
+    const irisT = ease(p, 0.222, 0.593);
     rig.open(irisT);
-    const bloomT = ease(p, 0.396, 0.715);
-    const zoom = stoneScale(p);
+    const bloomT = ease(p, 0.333, 0.573);
+    clockState.camera.position.z = stoneCamera(p);
     rig.emeraldMats.forEach(m => {
       m.emissiveIntensity = 0.34 + 0.62 * bloomT + 0.21 * Math.sin(26 * p) * bloomT;
     });
-    if (emeraldLightRef.current) emeraldLightRef.current.intensity = 0.002 + 0.062 * bloomT;
-    pivot.position.set(0, dropY + zoom * (1.08 + 0.81 * focus), 0);
+    if (emeraldLightRef.current) emeraldLightRef.current.intensity = 0.001 + 0.006 * bloomT;
+    pivot.position.set(0, dropY + 1.08 + 0.81 * focus, 0);
     const twist = -0.154 * Math.sin(Math.PI * ease(p, 0.264, 0.723));
     pivot.rotation.set(0, faceCameraYaw, dampedSwing + twist);
     // Keep the jewel centred while the cord follows the last fraction of its swing.
-    pivot.position.x = -Math.sin(twist) * 1.89 * zoom;
-    pivot.scale.setScalar(zoom);
+    pivot.position.x = -Math.sin(twist) * 1.89;
+    pivot.position.y -= (1 - Math.cos(twist)) * 1.89;
   });
 
   return (

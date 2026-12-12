@@ -4,7 +4,6 @@ import { motion } from 'framer-motion';
 export function ArrivalBackdrop({ still = false }: { still?: boolean }) {
   return (
     <>
-      {' '}
       <div
         style={{
           position: 'absolute',
@@ -38,7 +37,7 @@ export function ArrivalBackdrop({ still = false }: { still?: boolean }) {
           position: 'absolute',
           inset: 0,
           pointerEvents: 'none',
-          opacity: 0.05,
+          opacity: 0.023,
           backgroundImage:
             'repeating-linear-gradient(0deg, rgba(0,0,0,0.5) 0px, rgba(0,0,0,0.5) 1px, transparent 1px, transparent 3px)',
           zIndex: 0,

@@ -5,7 +5,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { ACESFilmicToneMapping } from 'three';
 import { StudioLighting } from '../../src/components/warp/StudioLighting';
 import { VehicleModel3D } from '../../src/components/warp/VehicleModel3D';
-import { RIDE_MS, BOX_FOV, CAMERA_DISTANCE } from '../../src/components/warp/journey';
+import { RIDES, BOX_FOV, CAMERA_DISTANCE } from '../../src/components/warp/journey';
 import type { TeleportationMethodId } from '../../src/components/warp/types';
 
 const method = location.search.slice(1) as TeleportationMethodId;
@@ -20,7 +20,7 @@ declare global {
 let request: { frame: number; resolve: (image: string) => void } | undefined;
 export function Scene() {
   useFrame(() => {
-    if (request) stateRef.current.progress = request.frame / (RIDE_MS * 0.03);
+    if (request) stateRef.current.progress = request.frame / RIDES[method].ticks;
   }, -1);
   useFrame(({ scene, camera, gl }) => {
     if (request) {
@@ -52,7 +52,7 @@ createRoot(document.getElementById('root')!).render(
         : method === 'delorean'
           ? [0, 1.36, 6.9]
           : [0, 0, 6.8],
-      zoom: method === 'time-stone' ? 0.48 : 1,
+      zoom: RIDES[method].overscan,
       fov: box ? BOX_FOV : 26,
       near: box ? 10 : 0.1,
       far: 50,
