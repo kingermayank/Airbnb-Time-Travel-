@@ -18,13 +18,13 @@ import {
   type WarpDesignSpellProps,
 } from './types';
 import './WarpDesignSpell.css';
-import { drawPassage, loadEffects } from './passage';
-import { BOX_FOV, CAMERA_DISTANCE, fit, RIDE_MS, ease, ramp } from './journey';
+import { ArrivalBackdrop } from '../ArrivalBackdrop';
+import { BOX_FOV, CAMERA_DISTANCE, fit, MODEL_EXIT, flight, RIDE_MS, ease, ramp } from './journey';
 
 const FALLBACK_ICONS: Record<TeleportationMethodId, string> = {
-  delorean: '/images/vehicles/delorean.png',
-  tardis: '/images/vehicles/tardis.png',
-  'time-stone': '/images/vehicles/timestone.png',
+  delorean: '/models/posters/delorean.webp',
+  tardis: '/models/posters/tardis.webp',
+  'time-stone': '/models/posters/time-stone.webp',
 };
 
 const METHOD_ACCENT_DOT: Record<TeleportationMethodId, string> = {
@@ -73,12 +73,10 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
   method,
   listingTitle,
   listingDate,
-  destinationImage,
   destinationBgColor,
   reducedMotion,
   onComplete,
   onArrival,
-  photoRef,
 }) => {
   const [mode, setMode] = useState<'loading' | 'live' | 'still' | 'buffering' | 'film'>(() =>
     reducedMotion ? 'still' : hasAcceleration() ? 'loading' : 'buffering'
@@ -89,13 +87,6 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
   const audio = useRef<ReturnType<typeof startWarpAudio> | null>(null);
   const done = useRef(false);
   const stateRef = useRef<VehicleAnimationState>({ progress: 0 });
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const sky = useRef<HTMLCanvasElement>(null);
-  const effects = useRef<ReturnType<typeof loadEffects>>({});
-  useEffect(() => {
-    if (!reducedMotion) effects.current = loadEffects(method);
-  }, [method, reducedMotion]);
-  const image = useRef<HTMLImageElement>(null);
   const callbacks = useRef({ onComplete, onArrival });
   callbacks.current = { onComplete, onArrival };
   const finish = React.useCallback(() => {
@@ -128,12 +119,15 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
       clearTimeout(timeout);
     };
   }, [mode, method]);
+  const fallback = mode === 'still' || reducedMotion;
   const preparing = mode === 'loading' || mode === 'buffering';
   useEffect(() => {
-    if (done.current || (preparing && !reducedMotion)) return;
-    const duration = reducedMotion ? REDUCED_MOTION_DURATION_MS : RIDE_MS;
+    if (done.current || (preparing && !fallback)) return;
+    const duration = fallback ? REDUCED_MOTION_DURATION_MS : RIDE_MS;
     const start = performance.now();
-    if (!reducedMotion) audio.current = startWarpAudio(method, duration);
+    if (!fallback) audio.current = startWarpAudio(method, duration);
+    const tap = { delorean: 0.525, tardis: 0.283, 'time-stone': 0.615 }[method];
+    let tapped = false;
     let id = 0,
       arriving = false;
     function tick(now: number) {
@@ -141,7 +135,11 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
       const t = ramp(now - start, 0, duration);
       stateRef.current.progress = t;
       setProgress(t);
-      if (!arriving && t >= 0.44) {
+      if (!tapped && t >= tap && !fallback) {
+        tapped = true;
+        if (!getMuteState() && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(9);
+      }
+      if (!arriving && t >= (fallback ? 0.38 : 0.703)) {
         arriving = true;
         callbacks.current.onArrival?.();
       }
@@ -155,19 +153,7 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
       clearTimeout(safety);
       audio.current?.stop();
     };
-  }, [preparing, reducedMotion, method, finish]);
-  React.useLayoutEffect(() => {
-    if (sky.current && canvas.current && !reducedMotion)
-      drawPassage(
-        sky.current,
-        canvas.current,
-        image.current,
-        method,
-        p,
-        photoRef?.current ?? null,
-        effects.current
-      );
-  }, [p, reducedMotion, method, photoRef]);
+  }, [preparing, fallback, method, finish]);
   const toggle = () => {
     const next = toggleMute();
     setMuted(next);
@@ -175,21 +161,25 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
   };
   const car = method === 'delorean';
   const box = method === 'tardis';
-  const night =
-    ease(p, 0.147, 0.292) *
-    (1 - ease(p, box ? 0.81 : car ? 0.932 : 0.808, box ? 0.89 : car ? 0.95 : 0.923));
-  const ui = reducedMotion ? 1 - ease(p, 0.48, 1) : 1 - ease(p, 0.124, 0.21);
-  const visibility = reducedMotion ? ui : 1 - ease(p, 0.28, 0.314);
-  const modelOpacity = reducedMotion
-    ? ui
+  const visible = fallback ? 1 - ease(p, 0.44, 1) : 1 - ease(p, 0.786, 0.944);
+  const caption = fallback ? visible : 1 - ease(p, car ? 0.235 : 0.281, car ? 0.321 : 0.392);
+  const shadow = car
+    ? 1 - ease(p, 0.282, 0.39)
+    : box
+      ? 1 - ease(p, 0.161, 0.456)
+      : 1 - ease(p, 0.121, 0.256);
+  const modelOpacity = fallback
+    ? visible
     : car
-      ? 1 - ease(p, 0.535, 0.555)
+      ? 1 - ease(p, 0.766, MODEL_EXIT)
       : box
-        ? (1 - ease(p, 0.55, 0.602)) * (1 - 0.16 * Math.sin(p * 21.52) ** 4 * ease(p, 0.12, 0.26))
-        : 1 - ease(p, 0.532, 0.608);
+        ? (1 - 0.145 * flight(p).pulse) * (1 - ease(p, 0.727, 0.814))
+        : 1 - ease(p, 0.753, MODEL_EXIT);
+  const centerCar = car ? 1 - ease(p, 0.196, 0.34) : 0;
+  const offset = centerCar
+    ? `translate(calc(min(4.6vh, 4.07vw) * ${centerCar}), calc(min(4.1vh, 3.63vw) * ${-centerCar}))`
+    : undefined;
   const camera = CAMERA_CONFIG[method];
-
-  const fallback = mode === 'still' || reducedMotion;
 
   return (
     <motion.div
@@ -206,41 +196,20 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
       }}
     >
       <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          backgroundColor: destinationBgColor,
-          opacity: visibility,
-        }}
-      />
-      <div
-        className="warp-spell-studio-vignette"
-        style={{ opacity: visibility, backgroundColor: destinationBgColor }}
-      />
-      {!reducedMotion && (
-        <canvas ref={sky} className="ride-sky" aria-hidden style={{ opacity: night }} />
-      )}
-      {preparing && !reducedMotion && (
-        <div className="ride-wait" aria-label="Preparing your ride">
-          <img src={FALLBACK_ICONS[method]} alt="" />
-        </div>
-      )}
-      {!reducedMotion && !preparing && (
-        <div className={'ride-shadow ' + method} style={{ opacity: 1 - ease(p, 0.11, 0.27) }} />
-      )}
-      <div className="warp-spell-canvas-wrap" style={{ opacity: modelOpacity }}>
-        {fallback && (
-          <img
-            alt=""
-            className="ride-still"
-            src={FALLBACK_ICONS[method]}
-            style={{ opacity: 1 - ease(p, 0.425, 0.555) }}
-          />
+        className="ride-surface"
+        style={{ backgroundColor: destinationBgColor, opacity: visible }}
+      >
+        <ArrivalBackdrop still />
+      </div>
+      <div className={'ride-shadow ' + method} style={{ opacity: fallback ? visible : shadow }} />
+      <div className="warp-spell-canvas-wrap" style={{ opacity: modelOpacity, transform: offset }}>
+        {(preparing || fallback) && (
+          <img alt="" className={'ride-poster ' + method} src={FALLBACK_ICONS[method]} />
         )}
-        {mode === 'film' && !reducedMotion && p < 0.62 && (
+        {mode === 'film' && !reducedMotion && p < MODEL_EXIT && (
           <RenderedRide method={method} p={p} sheets={sheets.current} />
         )}
-        {(mode === 'loading' || mode === 'live') && !reducedMotion && p < 0.62 && (
+        {(mode === 'loading' || mode === 'live') && !reducedMotion && p < MODEL_EXIT && (
           <WebGLErrorBoundary
             fallback={null}
             onError={() => setMode(current => (current === 'loading' ? 'buffering' : 'still'))}
@@ -263,14 +232,8 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
           </WebGLErrorBoundary>
         )}
       </div>
-      <div className="warp-spell-caption-area" style={{ opacity: ui }}>
-        <strong>
-          {preparing
-            ? 'Preparing your ride'
-            : reducedMotion
-              ? listingTitle
-              : VEHICLE_DISPLAY_NAMES[method]}
-        </strong>
+      <div className="warp-spell-caption-area" style={{ opacity: caption }}>
+        <strong>{VEHICLE_DISPLAY_NAMES[method]}</strong>
         <span>
           {listingTitle} <span style={{ color: METHOD_ACCENT_DOT[method] }}>•</span> {listingDate}
         </span>
@@ -278,23 +241,14 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
       <img
         src="/images/warp_black_logo.svg"
         className="ride-logo"
-        style={{ opacity: ui }}
+        style={{ opacity: visible }}
         alt="WarpBnB"
       />
-      {destinationImage && <img hidden alt="" ref={image} src={destinationImage} />}
-      {!reducedMotion && (
-        <canvas
-          ref={canvas}
-          className="ride-passage"
-          aria-hidden
-          style={{ mixBlendMode: 'screen' }}
-        />
-      )}
       <div
         className="warp-spell-controls"
-        style={{ opacity: 1 - ease(p, 0.58, 0.665), visibility: p > 0.665 ? 'hidden' : 'visible' }}
+        style={{ opacity: 1 - ease(p, 0.708, 0.792), visibility: p > 0.792 ? 'hidden' : 'visible' }}
       >
-        {!reducedMotion && (
+        {!fallback && (
           <button
             type="button"
             className="warp-spell-pill-btn icon-only"

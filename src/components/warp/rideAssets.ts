@@ -1,15 +1,17 @@
 import { useGLTF } from '@react-three/drei';
 import { VEHICLE_MODEL_PATHS, type TeleportationMethodId } from './types';
-import { loadEffects } from './passage';
 
 export function preloadRide(method: TeleportationMethodId) {
-  loadEffects(method);
   if (hasAcceleration()) useGLTF.preload(VEHICLE_MODEL_PATHS[method]);
+  else {
+    // Warm compressed files without keeping decoded sheets for unselected rides.
+    for (let index = 0; index < 3; index++) requestSheet(method, index);
+  }
 }
 let accelerated: boolean | undefined;
 
 // Avoid running a real-time scene on a CPU rasterizer. Probe once, release
-// immediately, and keep the same clock and photo passage in either mode.
+// immediately, and keep the same camera path and clock in either mode.
 export function hasAcceleration() {
   if (accelerated !== undefined) return accelerated;
   try {
@@ -27,11 +29,16 @@ export function hasAcceleration() {
   }
 }
 
+function requestSheet(method: TeleportationMethodId, index: number) {
+  const image = new Image();
+  image.src = '/models/frames/' + method + '-' + index + '.webp';
+  return image;
+}
+
 export async function loadFrames(method: TeleportationMethodId) {
   return Promise.all(
     [0, 1, 2].map(async index => {
-      const image = new Image();
-      image.src = '/models/frames/' + method + '-' + index + '.webp';
+      const image = requestSheet(method, index);
       await image.decode();
       return image;
     })

@@ -518,10 +518,10 @@ def build_delorean():
     )
     mat_tail = make_mat(
         "DeloreanTaillight",
-        (0.72, 0.035, 0.02),
+        (0.49, 0.01, 0.008),
         roughness=0.20,
         emission=(0.95, 0.06, 0.02),
-        emission_strength=1.1,
+        emission_strength=0.08,
     )
     mat_grille = make_textured_mat(
         "DeloreanGrille", TEX_DIR / "delorean_grille.png", roughness=0.63, metallic=0.08
@@ -728,39 +728,73 @@ def build_delorean():
             mat_bumper,
             12,
         )
-    # Each blade stands proud of the curved hatch. The trailing edges pick up
-    # the overhead softbox in sequence as the camera rounds the rear quarter.
-    graphite = make_mat("Graphite", (0.021, 0.024, 0.032), 0.34, 0.36)
-    for i, (y, z) in enumerate(
+    # Five floating transverse louvres on a tapered, recessed hatch.
+    graphite = make_mat("Graphite", (0.028, 0.023, 0.022), 0.46, 0.19)
+    gasket = make_mat("Hatch shadow", (0.008, 0.006, 0.005), 0.7)
+    hatch = [
+        (0.416, 0.866, 0.315),
+        (0.513, 0.86, 0.33),
+        (0.639, 0.831, 0.351),
+        (0.765, 0.784, 0.374),
+        (0.89, 0.729, 0.398),
+        (1.014, 0.647, 0.417),
+        (1.113, 0.568, 0.426),
+    ]
+    for side in (-1, 1):
+        tube(
+            "Hatch reveal",
+            root,
+            [(side * w, y, z - 0.006) for y, z, w in hatch],
+            0.009,
+            gasket,
+        )
+    loft(
+        "Tinted backlight",
+        root,
         [
-            (0.481, 0.87),
-            (0.58, 0.86),
-            (0.68, 0.835),
-            (0.78, 0.796),
-            (0.88, 0.75),
-            (0.98, 0.69),
-            (1.066, 0.626),
-        ]
-    ):
-        add_box(
-            "Hatch blade",
-            (0.647 + i * 0.023, 0.139, 0.033),
-            (0, y, z),
+            [(-w, y, z - 0.04), (w, y, z - 0.04), (w, y, z - 0.011), (-w, y, z - 0.011)]
+            for y, z, w in hatch
+        ],
+        gasket,
+        0.004,
+    )
+    for (y, z, w), (v, h, r) in zip(hatch[1:], hatch[2:]):
+        loft(
+            "Louvre",
+            root,
+            [
+                [(-a, b, c), (a, b, c), (a, b, c + 0.018), (-a, b, c + 0.018)]
+                for a, b, c in [
+                    (w - 0.006, y + 0.006, z + 0.001),
+                    (r - 0.005, v - 0.031, h + 0.03),
+                ]
+            ],
             graphite,
-            bevel=0.011,
-            rot=(-i * 0.057, 0, 0),
-            parent=root,
+            0.006,
         )
-        add_box(
-            "Hatch underlay",
-            (0.629 + i * 0.023, 0.12, 0.069),
-            (0, y, z - 0.04),
-            mat_dark,
-            bevel=0.012,
-            rot=(-i * 0.075, 0, 0),
-            parent=root,
-        )
-    add_box("Lip", (0.9, 0.074, 0.045), (0, 1.123, 0.57), graphite, parent=root)
+    tube(
+        "Louvre spine",
+        root,
+        [(0, y, z + 0.013) for y, z, w in hatch[1:]],
+        0.007,
+        graphite,
+    )
+    add_box(
+        "Upper seal",
+        (0.639, 0.072, 0.02),
+        (0, 0.458, 0.86),
+        graphite,
+        0.008,
+        parent=root,
+    )
+    add_box(
+        "Hatch sill",
+        (0.862, 0.046, 0.03),
+        (0, 1.114, 0.567),
+        graphite,
+        0.009,
+        parent=root,
+    )
     # Interior bulkhead behind the bucket seats.
     loft(
         "Cabin lining",
@@ -783,59 +817,251 @@ def build_delorean():
         0.019,
     )
 
-    add_box(
-        "RearBumper",
-        (0.978, 0.122, 0.121),
-        (0, 1.112, 0.283),
+    # A single radiused stainless return wraps the recessed trapezoidal lamps.
+    def trim(name, sections, mat, bevel):
+        loft(
+            name,
+            root,
+            [
+                [
+                    (x, y, z)
+                    for x, y in [
+                        (w, 1.026),
+                        (w, 1.105),
+                        (w - 0.009, 1.137),
+                        (w - 0.03, 1.16),
+                        (w - 0.048, 1.167),
+                        (0.35, 1.178),
+                        (0, 1.182),
+                        (-0.35, 1.178),
+                        (-w + 0.048, 1.167),
+                        (-w + 0.03, 1.16),
+                        (-w + 0.009, 1.137),
+                        (-w, 1.105),
+                        (-w, 1.026),
+                    ]
+                ]
+                for z, w in sections
+            ],
+            mat,
+            bevel,
+        )
+
+    trim(
+        "Rear fascia",
+        [(0.309, 0.519), (0.36, 0.523), (0.403, 0.517), (0.513, 0.473), (0.554, 0.448)],
+        mat_body,
+        0.01,
+    )
+    trim(
+        "Rubber bumper",
+        [
+            (0.185, 0.496),
+            (0.195, 0.512),
+            (0.222, 0.518),
+            (0.307, 0.524),
+            (0.323, 0.523),
+        ],
         mat_bumper,
-        bevel=0.035,
-        segments=5,
-        parent=root,
+        0.011,
+    )
+    trim(
+        "Lower valance",
+        [(0.156, 0.455), (0.179, 0.494), (0.191, 0.499)],
+        graphite,
+        0.004,
     )
     add_box(
-        "RearFascia",
-        (0.962, 0.085, 0.199),
-        (0, 1.125, 0.444),
+        "Bumper seam",
+        (0.99, 0.017, 0.008),
+        (0, 1.176, 0.324),
         graphite,
-        bevel=0.024,
-        segments=4,
+        0.004,
         parent=root,
     )
-    add_box("Plate surround", (0.239, 0.018, 0.123), (0, 1.171, 0.443), mat_bumper, parent=root)
-    enamel = make_mat("Enamel", (0.85, 0.8, 0.68), 0.3)
-    add_box("Plate", (0.215, 0.015, 0.097), (0, 1.181, 0.443), enamel, parent=root)
-    bpy.ops.object.text_add(location=(0, 1.19, 0.443), rotation=(math.pi / 2, 0, math.pi))
-    text = bpy.context.object
-    text.data.body = "OUTATIME"
-    text.data.align_x = text.data.align_y = "CENTER"
-    text.data.extrude = 0.001
-    text.scale = (0.036, 0.056, 0.05)
-    bpy.ops.object.convert(target="MESH")
-    bpy.ops.object.transform_apply(scale=True)
-    text.data.materials.append(graphite)
-    text.parent = root
+
+    def panel(name, outline, y, depth, mat, bevel=0.003):
+        loft(
+            name,
+            root,
+            [[(a, b, c) for a, c in outline] for b in (y - depth, y)],
+            mat,
+            bevel,
+        )
+
+    panel(
+        "Tail panel",
+        [
+            (-0.473, 0.36),
+            (0.473, 0.36),
+            (0.48, 0.366),
+            (0.48, 0.39),
+            (0.435, 0.5),
+            (0.419, 0.517),
+            (-0.419, 0.517),
+            (-0.435, 0.5),
+            (-0.48, 0.39),
+            (-0.48, 0.366),
+        ],
+        1.196,
+        0.068,
+        gasket,
+        0.009,
+    )
+    porcelain = make_mat("Ivory enamel", (0.9, 0.841, 0.726), 0.36)
+    nickel = make_mat("Brushed nickel", (0.39, 0.365, 0.319), 0.31, 0.74)
+    alloy = make_mat("Satin lettering", (0.49, 0.452, 0.385), 0.43, 0.37)
+    ink = make_mat("Plate blue", (0.014, 0.042, 0.11), 0.57)
+    amber = make_mat("Signal amber", (0.78, 0.175, 0.009), 0.26, 0.13, coat=0.52)
+    ruby = make_mat("Reflector", (0.33, 0.005, 0.006), 0.25, 0.06, coat=0.55)
+    clear = make_mat("Reverse", (0.62, 0.59, 0.515), 0.23, 0.18, coat=0.45)
     for side in (-1, 1):
-        for i in range(5):
-            for j in range(2):
-                lens = mat_tail if j or i in (1, 2, 3) else mat_amber if i else enamel
-                add_box(
-                    "Lens",
-                    (0.055, 0.018, 0.051),
-                    (side * (0.166 + i * 0.064), 1.17, 0.414 + j * 0.063),
-                    lens,
-                    bevel=0.006,
-                    parent=root,
-                )
+        for row in range(3):
+            z = 0.373 + row * 0.046
+            for i, (a, b, lens) in enumerate(
+                [
+                    (0.18, 0.213, clear),
+                    (0.219, 0.272, mat_tail if row == 1 else ruby),
+                    (0.278, 0.334, mat_tail),
+                    (0.34, 0.385, ruby),
+                    (0.391, 0.469, amber),
+                ]
+            ):
+                d = row * 0.018 if i == 4 else 0
+                edge = b - d
+                tip = edge - 0.016 if i == 4 else edge
+                outline = [
+                    (side * a, z),
+                    (side * edge, z),
+                    (side * tip, z + 0.04),
+                    (side * a, z + 0.04),
+                ]
+                panel("Faceted lens", outline, 1.209, 0.016, lens, 0.004)
+                # Pressed ribs give the Fresnel lenses a broken specular line.
+                for n in range(1, 5):
+                    x = side * (a + (tip - a) * n / 5)
+                    add_box(
+                        "Prism",
+                        (0.0017, 0.0024, 0.032),
+                        (x, 1.209, z + 0.02),
+                        lens,
+                        0,
+                        parent=root,
+                    )
+            add_box(
+                "Infill rib",
+                (0.046, 0.006, 0.039),
+                (side * 0.146, 1.198, z + 0.02),
+                graphite,
+                0.003,
+                parent=root,
+            )
         add_box(
-            "Tailpipe rim",
-            (0.123, 0.115, 0.059),
-            (side * 0.353, 1.104, 0.211),
-            mat_body,
+            "Side repeater",
+            (0.016, 0.069, 0.028),
+            (side * 0.52, 1.085, 0.376),
+            ruby,
+            0.007,
             parent=root,
         )
-        add_box(
-            "Exhaust", (0.102, 0.012, 0.039), (side * 0.353, 1.161, 0.211), mat_dark, parent=root
+        # Rolled cylindrical polished tips around a dark bore.
+        cx = side * 0.327
+        tube(
+            "Exhaust bore",
+            root,
+            [(cx, 1.042, 0.141), (cx, 1.208, 0.141)],
+            0.024,
+            gasket,
+            24,
         )
+        loft(
+            "Rolled tailpipe",
+            root,
+            [
+                [
+                    (
+                        cx + r * math.cos(j * math.tau / 32),
+                        y,
+                        0.141 + r * math.sin(j * math.tau / 32),
+                    )
+                    for j in range(32)
+                ]
+                for y, r in [
+                    (1.045, 0.026),
+                    (1.21, 0.026),
+                    (1.217, 0.025),
+                    (1.217, 0.022),
+                    (1.19, 0.022),
+                ]
+            ],
+            nickel,
+            closed=True,
+        )
+    for k in range(-4, 5):
+        add_box(
+            "Apron slot",
+            (0.054, 0.008, 0.011),
+            (k * 0.065, 1.183, 0.171),
+            gasket,
+            0.003,
+            parent=root,
+        )
+
+    def type_on_back(name, label, pos, width, height, mat, extrude=0.001):
+        bpy.ops.object.text_add(location=pos, rotation=(math.pi / 2, 0, math.pi))
+        tag = bpy.context.object
+        tag.name = name
+        tag.data.body = label
+        tag.data.align_x = tag.data.align_y = "CENTER"
+        tag.data.extrude = extrude
+        if name == "Bumper inlay":
+            tag.data.offset = 0.014
+        bpy.ops.object.convert(target="MESH")
+        tag.dimensions = (width, height, extrude * 2)
+        bpy.ops.object.transform_apply(scale=True)
+        tag.data.materials.append(mat)
+        tag.parent = root
+
+    add_box(
+        "Plate rolled border",
+        (0.202, 0.017, 0.114),
+        (0, 1.2, 0.437),
+        nickel,
+        0.007,
+        parent=root,
+    )
+    add_box(
+        "California",
+        (0.194, 0.009, 0.105),
+        (0, 1.208, 0.437),
+        porcelain,
+        0.004,
+        parent=root,
+    )
+    for k, color in enumerate((mat_tail, amber)):
+        for side in (-1, 1):
+            add_box(
+                "Sunset",
+                (0.043, 0.002, 0.0037),
+                (side * 0.071, 1.213, 0.478 - 0.004 * k),
+                color,
+                0,
+                parent=root,
+            )
+    type_on_back("State", "CALIFORNIA", (0, 1.214, 0.475), 0.09, 0.013, ruby)
+    type_on_back("Registration", "OUTATIME", (0, 1.214, 0.428), 0.173, 0.056, ink)
+    for a in [-0.06, 0.06]:
+        for z in [0.393, 0.485]:
+            tube("Plate pin", root, [(a, 1.21, z), (a, 1.215, z)], 0.003, nickel)
+    add_box(
+        "Plate lamp",
+        (0.232, 0.039, 0.019),
+        (0, 1.21, 0.503),
+        graphite,
+        0.005,
+        parent=root,
+    )
+    type_on_back("Bumper inlay", "DeLorean", (0.302, 1.184, 0.253), 0.304, 0.034, alloy)
     # 4. Sleek Flush Sloped Windshield & Central Roof Spine
     # Connects hood top (-0.36, 0.57) cleanly up to roof front (-0.06, 0.84) with zero protruding blocks!
     add_box(
@@ -915,8 +1141,8 @@ def build_delorean():
     # 5. Cozy Detailed Interior Cabin
     add_box(
         "Dashboard",
-        (0.84, 0.28, 0.162),
-        (0, -0.24, 0.49),
+        (0.84, 0.28, 0.116),
+        (0, -0.24, 0.443),
         mat_dark,
         bevel=0.022,
         segments=3,
@@ -932,37 +1158,277 @@ def build_delorean():
         parent=root,
     )
 
-    bpy.ops.mesh.primitive_torus_add(
-        major_radius=0.094,
-        minor_radius=0.014,
-        major_segments=22,
-        minor_segments=10,
-        location=(0.207, -0.165, 0.566),
-        rotation=(math.radians(68), 0, 0),
-    )
-    sw = bpy.context.active_object
-    sw.name = "SteeringWheel"
-    bpy.ops.object.shade_smooth()
-    sw.data.materials.append(mat_dark)
-    sw.parent = root
+    # Driver's eye details. Leave space between the wheel rim and the binnacle.
+    rubber = make_mat("Instrument rubber", (0.041, 0.033, 0.028), 0.62)
+    hide = make_mat("Wheel hide", (0.064, 0.049, 0.042), 0.51)
     add_box(
-        "Wheel hub",
-        (0.105, 0.038, 0.062),
-        (0.202, -0.14, 0.574),
-        mat_seat,
-        0.018,
+        "Dash top",
+        (0.893, 0.26, 0.076),
+        (0, -0.267, 0.546),
+        rubber,
+        0.027,
+        5,
+        parent=root,
+    )
+    add_box(
+        "Dash pinstripe",
+        (0.823, 0.008, 0.009),
+        (0, -0.102, 0.478),
+        nickel,
+        0.003,
         parent=root,
     )
     add_box(
         "Instrument binnacle",
-        (0.313, 0.165, 0.096),
-        (0.19, -0.244, 0.556),
+        (0.34, 0.19, 0.136),
+        (0.207, -0.218, 0.556),
+        rubber,
+        0.031,
+        6,
+        parent=root,
+    )
+    add_box(
+        "Dial frame",
+        (0.321, 0.022, 0.105),
+        (0.207, -0.129, 0.559),
         mat_dark,
-        0.042,
+        0.012,
         5,
         parent=root,
     )
+    add_box(
+        "Dial recess",
+        (0.304, 0.014, 0.09),
+        (0.207, -0.119, 0.56),
+        gasket,
+        0.007,
+        parent=root,
+    )
+    for side in (-1, 1):
+        add_box(
+            "A-pillar pad",
+            (0.119, 0.243, 0.127),
+            (side * 0.424, -0.243, 0.557),
+            rubber,
+            0.03,
+            5,
+            parent=root,
+        )
+        tube(
+            "Glass seal return",
+            root,
+            [
+                (side * 0.461, -0.377, 0.558),
+                (side * 0.417, -0.31, 0.656),
+                (side * 0.36, -0.124, 0.799),
+            ],
+            0.035,
+            rubber,
+            16,
+        )
+    add_box(
+        "Visor lip",
+        (0.326, 0.035, 0.019),
+        (0.207, -0.125, 0.608),
+        hide,
+        0.009,
+        4,
+        parent=root,
+    )
+    for i in range(21):
+        add_box(
+            "Defroster slot",
+            (0.009, 0.027, 0.003),
+            (0.21 + 0.014 * i - 0.139, -0.366, 0.584),
+            gasket,
+            0.001,
+            parent=root,
+        )
+    # The top pad returns into the door seals. A row of short stitches at the
+    # edge of the binnacle stays legible in the driver's view.
+    piping = make_mat("Piping", (0.142, 0.114, 0.087), 0.65)
+    for side in (-1, 1):
+        tube(
+            "Pillar lining",
+            root,
+            [
+                (side * 0.493, -0.22, 0.496),
+                (side * 0.476, -0.245, 0.593),
+                (side * 0.438, -0.226, 0.687),
+                (side * 0.383, -0.126, 0.783),
+            ],
+            0.041,
+            rubber,
+            18,
+        )
+    for j in range(36):
+        add_box(
+            "Top stitch",
+            (0.005, 0.0016, 0.001),
+            (0.067 + j * 0.008, -0.131, 0.618),
+            piping,
+            0,
+            parent=root,
+        )
+    # Amber segmented display with separately addressable filaments.
+    for slot in range(2):
+        center = 0.207 + (0.022 if slot == 0 else -0.022)
+        for j, (ix, iz) in enumerate(
+            [(0, 1), (1, 0.5), (1, -0.5), (0, -1), (-1, -0.5), (-1, 0.5), (0, 0)]
+        ):
+            size = (0.006, 0.003, 0.017) if ix else (0.024, 0.003, 0.006)
+            mat = make_mat(
+                f"Speed_{slot}_{j}",
+                (0.031, 0.012, 0.005),
+                0.31,
+                emission=(1, 0.311, 0.053),
+                emission_strength=0.0001,
+            )
+            add_box(
+                f"LED_{slot}_{j}",
+                size,
+                (center - 0.016 * ix, -0.109, 0.574 + 0.022 * iz),
+                mat,
+                0.0014,
+                2,
+                parent=root,
+            )
+    type_on_back("Speed unit", "MPH", (0.207, -0.109, 0.537), 0.028, 0.007, porcelain)
+    for sign in (-1, 1):
+        x = 0.207 + sign * 0.101
+        tube(
+            "Gauge bezel",
+            root,
+            [(x, -0.12, 0.56), (x, -0.106, 0.56)],
+            0.0395,
+            nickel,
+            48,
+        )
+        tube(
+            "Gauge face",
+            root,
+            [(x, -0.106, 0.56), (x, -0.105, 0.56)],
+            0.0368,
+            gasket,
+            48,
+        )
+        for j in range(17):
+            a = math.radians(-130 + 260 * j / 16)
+            add_box(
+                "Graduation",
+                (0.0016, 0.001, 0.007 if j % 4 == 0 else 0.0038),
+                (x + 0.03 * math.sin(a), -0.104, 0.56 + 0.03 * math.cos(a)),
+                (amber if j <= 2 else porcelain),
+                0,
+                rot=(0, a, 0),
+                parent=root,
+            )
+        for j in range(1, 6):
+            a = math.radians(120 - 40 * j)
+            type_on_back(
+                "Dial numeral",
+                str(j * 20 if sign > 0 else j * 2),
+                (x + 0.021 * math.sin(a), -0.104, 0.56 + 0.021 * math.cos(a)),
+                0.006 if sign > 0 else 0.003,
+                0.004,
+                porcelain,
+                0.0003,
+            )
+        from craft import joint
 
+        hand = joint("TachHand" if sign < 0 else "SpeedHand", root, (x, -0.102, 0.56))
+        hand.rotation_euler.y = sign * 1.28
+        add_box(
+            "Pointer", (0.002, 0.002, 0.032), (0, 0, 0.012), amber, 0.0008, parent=hand
+        )
+        type_on_back(
+            "Units",
+            "RPM" if sign < 0 else "MPH",
+            (x, -0.103, 0.543),
+            0.019,
+            0.005,
+            porcelain,
+        )
+        tube(
+            "Dial spindle", root, [(x, -0.104, 0.56), (x, -0.099, 0.56)], 0.004, nickel
+        )
+    tube(
+        "Column",
+        root,
+        [(0.207, -0.149, 0.462), (0.207, -0.035, 0.528)],
+        0.028,
+        mat_dark,
+        24,
+    )
+    bpy.ops.mesh.primitive_torus_add(
+        major_radius=0.094,
+        minor_radius=0.013,
+        major_segments=60,
+        minor_segments=14,
+        location=(0.207, -0.03, 0.504),
+        rotation=(math.radians(76), 0, 0),
+    )
+    sw = bpy.context.active_object
+    sw.name = "SteeringWheel"
+    bpy.ops.object.shade_smooth()
+    sw.data.materials.append(hide)
+    sw.parent = root
+    add_box(
+        "Wheel hub",
+        (0.1, 0.034, 0.055),
+        (0.207, -0.027, 0.5),
+        rubber,
+        0.016,
+        5,
+        parent=root,
+    )
+    for angle in (0, math.pi, -math.pi / 2):
+        add_box(
+            "Wheel spoke",
+            (0.077, 0.015, 0.021),
+            (0.207 + 0.06 * math.cos(angle), -0.03, 0.499 + 0.06 * math.sin(angle)),
+            rubber,
+            0.006,
+            rot=(0, -angle, 0),
+            parent=root,
+        )
+    type_on_back("Horn", "DMC", (0.207, -0.008, 0.5), 0.05, 0.014, nickel)
+    for sign in (-1, 1):
+        add_box(
+            "Air vent",
+            (0.113, 0.018, 0.067),
+            (-0.29 * sign, -0.102, 0.48),
+            gasket,
+            0.006,
+            parent=root,
+        )
+        for k in range(4):
+            add_box(
+                "Vent fin",
+                (0.101, 0.009, 0.005),
+                (-0.29 * sign, -0.092, 0.457 + 0.015 * k),
+                rubber,
+                0.001,
+                parent=root,
+            )
+    for i in range(3):
+        add_box(
+            "Radio",
+            (0.153, 0.017, 0.031),
+            (-0.032, -0.106, 0.527 - 0.038 * i),
+            rubber,
+            0.005,
+            parent=root,
+        )
+        for x in (-0.096, 0.032):
+            tube(
+                "Dial",
+                root,
+                [(x, -0.099, 0.526 - 0.038 * i), (x, -0.087, 0.526 - 0.038 * i)],
+                0.009,
+                nickel,
+                20,
+            )
     for sx in (-1, 1):
         add_box(
             f"SeatBase_{sx}",

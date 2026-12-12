@@ -157,92 +157,63 @@ export function score(
     source.start(t);
     source.stop(t + len + 0.01);
   }
-  // A low fifth grounds the three departures in the same key.
-  voice(0.114, 1.94, 73.42, 73.42, 0.081, 0.63);
-  voice(0.197, 1.47, 110, 110, 0.037, 0.37, 0.19);
+  // Hinge, ignition and a short motor rise. The last chime is shared.
   if (method === 'delorean') {
-    for (const side of [-1, 1]) {
-      const t = side === -1 ? 0.209 : 0.226;
-      voice(t - 0.1, 0.57, 1980, 370, 0.16, 0.4, side * 0.56, 'air', 1.6);
-      playMechanicalClick(ctx, master, at(t), side < 0 ? 945 : 1260, 0.07);
-      playSoftThud(ctx, master, at(t + 0.002), 147, 0.184);
-      voice(t, 0.21, 860, 225, 0.23, 0.014, side * 0.44, 'air');
-    }
-    // Bring the motor around the listener, then downshift before the launch.
-    for (const [n, gain] of [
-      [1, 0.106],
-      [2, 0.052],
-      [3, 0.035],
-      [4, 0.016],
-      [6, 0.018],
+    for (const [t, pan] of [
+      [0.367, 0.48],
+      [0.524, -0.45],
     ]) {
-      voice(0.03, 1.52, 37 * n, 51 * n, gain * 0.66, 0.34, -0.2, 'triangle');
-      voice(0.218, 1.17, 48 * n, 118 * n, gain * 0.85, 0.723, 0.36, 'triangle');
-      voice(0.388, 1.05, 73 * n, 215 * n, gain, 0.617, 0, 'triangle');
+      voice(t - 0.112, 0.54, 1700, 460, 0.114, 0.35, pan, 'air', 1.9);
+      playMechanicalClick(ctx, master, at(t), 995, 0.078);
+      playSoftThud(ctx, master, at(t + 0.007), 152, 0.163);
+      voice(t, 0.25, 640, 208, 0.15, 0.021, pan, 'air');
     }
-    voice(0.244, 1.35, 190, 1600, 0.22, 0.67, 0.51, 'air', 1.4);
-    voice(0.403, 0.91, 625, 3600, 0.18, 0.65, -0.22, 'air', 1.58);
-    for (let j = 0; j < 10; j++) {
-      voice(0.462 + 0.009 * j, 0.135, 3100, 530, 0.057, 0.009, Math.sin(j * 12.1) * 0.56, 'air');
+    for (const [n, gain] of [
+      [1, 0.087],
+      [2, 0.046],
+      [3, 0.025],
+      [5, 0.014],
+    ]) {
+      voice(0.23, 1.42, 39 * n, 52 * n, gain * 0.68, 0.54, 0.28, 'triangle');
+      voice(0.468, 1.13, 52 * n, 192 * n, gain, 0.733, 0, 'triangle');
     }
-    playSoftThud(ctx, master, at(0.551), 112, 0.213);
-    voice(0.55, 1.36, 870, 65, 0.31, 0.053, 0, 'air', 0.77);
-    voice(0.551, 0.85, 132, 33, 0.136, 0.028);
+    voice(0.282, 1.1, 331, 1060, 0.097, 0.55, 0.24, 'air');
+    playWarmChime(ctx, master, at(0.675), [880, 1174.66], 0.34, 0.029);
   } else if (method === 'tardis') {
-    // Bowed friction in paired rising and falling formants. The beacon
-    // crests at .073, .219, .365 and .511 on the normalized clock.
-    for (const [i, t] of [0.007, 0.153, 0.299, 0.445].entries()) {
-      const side = i % 2 ? 0.49 : -0.49;
-      for (const [n, gain] of [
-        [1, 0.215],
-        [2.04, 0.111],
-        [3.09, 0.058],
+    // A softly bowed pitch follows each pulse of the roof lamp.
+    for (let i = 0; i < 4; i++) {
+      const t = (i + 0.5) / 5.46;
+      const pan = i % 2 ? 0.39 : -0.39;
+      for (const [f, g] of [
+        [1, 0.185],
+        [2.03, 0.091],
+        [3.06, 0.05],
       ]) {
-        voice(t, 0.84, 167 * n, 760 * n, gain, 0.303, side, 'air', 6);
-        voice(t + 0.063, 0.71, 512 * n, 98 * n, gain, 0.113, -side, 'air', 7);
+        voice(t - 0.083, 0.79, 153 * f, 700 * f, g, 0.3, pan, 'air', 5);
+        voice(t, 0.71, 517 * f, 113 * f, g, 0.071, -pan, 'air', 7);
       }
-      voice(t, 0.72, 66, 144, 0.058, 0.27, side, 'triangle');
-      voice(t + 0.064, 0.73, 111, 44, 0.079, 0.095, -side);
+      voice(t - 0.078, 0.74, 70, 132, 0.056, 0.27, pan, 'triangle');
+      voice(t, 0.67, 125, 52, 0.072, 0.096, -pan);
     }
-    for (let i = 0; i < 9; i++) {
-      const side = Math.sin(i * 1.33) * 0.76;
-      voice(0.301 + i * 0.031, 0.79, 293.66 * 2 ** (i / 7), 294 * 2 ** (i / 7), 0.021, 0.185, side);
-      voice(0.298 + i * 0.031, 0.72, 418, 109, 0.099, 0.233, side, 'air');
-    }
-    voice(0.553, 1.36, 1250, 86, 0.27, 0.371, 0, 'air', 1.67);
-    voice(0.639, 1.03, 166, 46, 0.16, 0.043);
+    voice(0.451, 1.25, 1080, 135, 0.132, 0.5, -0.26, 'air', 1.63);
   } else {
-    // Reversed crystal tails meet the clicks of the two moving rings.
-    for (let i = 0; i < 11; i++) {
-      const t = 0.194 + 0.344 * (1 - (1 - i / 11) ** 1.57);
-      const side = i % 2 ? 0.48 : -0.48;
-      voice(t - 0.046, 0.286, 580, 2780, 0.088, 0.206, side, 'air', 3);
-      playMechanicalClick(ctx, master, at(t), i % 2 ? 1940 : 1370, 0.054);
+    // The escapement winds forward as each partial plays backwards.
+    for (let i = 0; i < 7; i++) {
+      const t = 0.282 + 0.347 * (1 - (1 - i / 7) ** 1.42);
+      const pan = i % 2 ? 0.31 : -0.31;
+      voice(t - 0.041, 0.225, 580, 2780, 0.065, 0.147, pan, 'air', 3);
+      playMechanicalClick(ctx, master, at(t), i % 2 ? 1940 : 1370, 0.046);
     }
     for (const [i, f] of [1174.66, 880, 587.33, 293.66, 146.83].entries()) {
-      voice(
-        0.193 + i * 0.045,
-        1.94 - i * 0.216,
-        f * 1.014,
-        f,
-        0.038,
-        1.59 - i * 0.216,
-        i % 2 ? 0.55 : -0.55
-      );
+      const t = 0.255 + i * 0.061;
+      const attack = (0.688 - t) * duration;
+      voice(t, attack + 0.42, f * 1.017, f, 0.031, attack, i % 2 ? 0.38 : -0.38);
     }
-    voice(0.486, 1.51, 142, 33, 0.149, 0.261);
-    voice(0.522, 1.42, 3100, 210, 0.155, 0.124, 0.2, 'air', 2.1);
-    for (let i = 0; i < 6; i++) {
-      const p = 0.708 + i * 0.017;
-      const side = i % 2 ? 0.51 : -0.51;
-      voice(p - 0.169, 0.93, 1300, 405, 0.099, 0.789, side, 'air', 2.9);
-      voice(p, 0.49, 1174.66 / (1 + (i % 3)), 1174.66 / (1 + (i % 3)), 0.026, 0.011, side);
-    }
+    voice(0.58, 0.91, 115, 52, 0.088, 0.316);
   }
-  const arrival = method === 'tardis' ? 0.728 : method === 'delorean' ? 0.854 : 0.82;
-  voice(arrival - 0.14, 1.03, 321, 1940, 0.095, 0.568, 0, 'air', 1.15);
-  playWarmChime(ctx, master, at(arrival), [587.33, 880], 0.95, 0.057);
-  playSoftThud(ctx, master, at(arrival + 0.035), 127, 0.074);
+  voice(0.585, 1.04, 271, 1460, 0.123, 0.614, 0, 'air', 1.17);
+  voice(0.763, 0.77, 164, 48, 0.085, 0.063);
+  playWarmChime(ctx, master, at(0.829), [587.33, 880], 0.78, 0.048);
 }
 
 const WARP_GAIN = 1.55;

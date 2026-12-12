@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { fit, RIDE_MS } from './journey';
 import type { TeleportationMethodId } from './types';
 
-// Three 6 × 5 sheets per ride, transparent renders of the articulated
+// Three 30-frame sheets per ride, transparent renders of the articulated
 // GLB at 30 fps with the same camera and studio as the live canvas.
 export function RenderedRide({
   sheets,
@@ -28,8 +28,9 @@ export function RenderedRide({
       canvas.height = height;
     }
     const source = sheets[Math.floor(frame / 30)];
-    const sw = source.naturalWidth / 6,
-      sh = source.naturalHeight / 5;
+    const columns = method === 'delorean' ? 5 : 6;
+    const sw = source.naturalWidth / columns,
+      sh = source.naturalHeight / (30 / columns);
     // The pendant sheets include the upper cord outside the landscape crop.
     const overscan = method === 'time-stone' ? 0.48 : 1;
     const dh = (height / overscan) * fit(method, w / h, frame / (RIDE_MS * 0.03)),
@@ -38,8 +39,8 @@ export function RenderedRide({
     // Inset the sampling rectangle to avoid bleeding adjacent cells.
     ctx.drawImage(
       source,
-      (frame % 6) * sw + 1,
-      Math.floor((frame % 30) / 6) * sh + 1,
+      (frame % columns) * sw + 1,
+      Math.floor((frame % 30) / columns) * sh + 1,
       sw - 2,
       sh - 2,
       (width - dw) / 2,

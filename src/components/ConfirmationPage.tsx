@@ -165,7 +165,6 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
   const [bookingConfirmed, setBookingConfirmed] = useState(false);
   const [isBookingSubmitting, setIsBookingSubmitting] = useState(false);
   const [showWarpLoader, setShowWarpLoader] = useState(false);
-  const photoRef = useRef<HTMLDivElement>(null);
   const [arriving, setArriving] = useState(false);
   const [bookingSaveFailed, setBookingSaveFailed] = useState(false);
   const particleTweak = DEFAULT_PARTICLE_TWEAK;
@@ -521,8 +520,6 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
           <WarpDesignSpell
             key={`spell-${listing.id}-${selectedTeleportation}`}
             method={selectedTeleportation}
-            destinationImage={listing.main_image}
-            photoRef={photoRef}
             onArrival={() => setArriving(true)}
             listingTitle={listing.title}
             listingDate={eraOrDate}
@@ -548,7 +545,6 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
               guests={`${guestCount} ${guestCount === 1 ? 'guest' : 'guests'}`}
               price={confirmationTotal}
               imageUrl={listing.main_image}
-              photoRef={photoRef}
               style={{ backgroundColor: confirmationBgColor }}
               onLogoClick={() => navigate('/')}
               onShareClick={() => setShowShareModal(true)}

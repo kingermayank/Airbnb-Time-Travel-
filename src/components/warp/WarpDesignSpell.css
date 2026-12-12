@@ -16,16 +16,10 @@
   -webkit-font-smoothing: antialiased;
 }
 
-.warp-spell-studio-vignette {
+.ride-surface {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(
-    circle at 50% 44%,
-    rgba(255, 255, 255, 0.85) 0%,
-    rgba(255, 255, 255, 0.73) 52%,
-    rgba(255, 255, 255, 0.38) 100%
-  );
 }
 
 .warp-spell-canvas-wrap {
@@ -94,25 +88,22 @@
   padding: 0;
 }
 
-.ride-wait {
+/* The poster is the first frame of the same camera move. It remains still
+   for reduced motion and covers WebGL startup without a change of scale. */
+.ride-poster {
   position: absolute;
-  display: grid;
-  place-items: center;
-  inset: 0;
-  animation: ride-warm 0.22s 0.14s both;
+  height: auto;
+  max-width: none;
+  pointer-events: none;
 }
-.ride-wait img {
-  height: min(34vh, 55vw);
-  width: min(34vh, 55vw);
-  object-fit: contain;
+.ride-poster.delorean {
+  width: min(200vh, 176.99vw);
 }
-@keyframes ride-warm {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+.ride-poster.tardis {
+  width: min(150vh, 179.43vw);
+}
+.ride-poster.time-stone {
+  width: min(138.89vh, 174.7vw);
 }
 .warp-spell-pill-btn:focus-visible {
   outline: 2px solid #bc4769;
@@ -120,24 +111,11 @@
 }
 .ride-logo {
   position: absolute;
-  width: 48px;
-  top: 22px;
-  left: 22px;
-}
-.ride-passage {
-  position: absolute;
-  inset: 0;
-  z-index: 6;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.ride-still {
-  position: absolute;
-  width: min(42vh, 68vw);
-  max-height: 52vh;
-  object-fit: contain;
-  filter: drop-shadow(0 14px 13px #32271414);
+  width: 44px;
+  height: 44px;
+  top: 28px;
+  left: 28px;
+  z-index: 3;
 }
 .warp-spell-caption-area {
   position: absolute;
@@ -257,32 +235,24 @@
     height: 82px;
   }
 }
-.ride-sky {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 1;
-}
 .ride-shadow {
   position: absolute;
-  top: calc(50% + min(16vh, 12vw));
-  width: min(96vh, 74vw);
-  height: min(24vh, 20vw);
   transform: translateY(-50%);
-  background: radial-gradient(ellipse, #160e1985, #291b231e 51%, transparent 70%);
+  background: radial-gradient(ellipse, #34272059, #40281c17 51%, transparent 71%);
+}
+.ride-shadow.delorean {
+  top: calc(50% + min(21.7vh, 19.2vw));
+  width: min(88vh, 78vw);
+  height: min(21vh, 18.6vw);
 }
 .ride-shadow.tardis {
-  top: calc(50% + min(27vh, 31vw));
-  width: min(67vh, 80vw);
-  height: 14vh;
+  top: calc(50% + min(26.7vh, 31.94vw));
+  width: min(61vh, 73vw);
+  height: min(14vh, 17vw);
 }
 .ride-shadow.time-stone {
-  display: none;
-}
-.ride-logo {
-  z-index: 3;
-}
-.warp-spell-stage {
-  isolation: isolate;
+  top: calc(50% + min(31vh, 39vw));
+  width: min(30vh, 38vw);
+  height: min(6vh, 7vw);
+  background: radial-gradient(ellipse, #3926181c, transparent 70%);
 }

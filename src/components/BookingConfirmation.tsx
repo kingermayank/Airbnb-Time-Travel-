@@ -1,3 +1,4 @@
+import { ArrivalBackdrop } from './ArrivalBackdrop';
 import React, { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useDeviceType } from '../hooks/use-mobile';
@@ -13,7 +14,6 @@ interface BookingConfirmationProps {
   guests?: string;
   price?: string;
   imageUrl?: string;
-  photoRef?: React.RefObject<HTMLDivElement | null>;
   onLogoClick?: () => void;
   /** Optional banner message (e.g. save-failed warning) shown above main content */
   topBanner?: React.ReactNode;
@@ -48,7 +48,6 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
   guests = '1 guest',
   price = '₿2,345 total',
   imageUrl = '',
-  photoRef,
   onLogoClick,
   topBanner,
   sharedLayoutIds,
@@ -172,45 +171,7 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
         <img src="/images/warp_black_logo.svg" alt="WarpBnB logo" style={{ width: 44, height: 44 }} />
       </button>
 
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          pointerEvents: 'none',
-          background:
-            'radial-gradient(circle at 12% 22%, rgba(255,255,255,0.7), transparent 44%), radial-gradient(circle at 88% 78%, rgba(236,225,212,0.7), transparent 42%)',
-          zIndex: 0,
-        }}
-      />
-      <motion.div
-        aria-hidden
-        animate={disableTilt ? undefined : { x: [0, 14, 0], y: [0, -10, 0] }}
-        transition={disableTilt ? undefined : { duration: 9, repeat: Infinity, ease: 'easeInOut' }}
-        style={{
-          position: 'absolute',
-          top: '14%',
-          right: '-5%',
-          width: 320,
-          height: 320,
-          borderRadius: '50%',
-          background:
-            'radial-gradient(circle, rgba(215,4,102,0.16) 0%, rgba(215,4,102,0.02) 65%, transparent 100%)',
-          filter: 'blur(6px)',
-          pointerEvents: 'none',
-          zIndex: 0,
-        }}
-      />
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          pointerEvents: 'none',
-          opacity: 0.05,
-          backgroundImage:
-            'repeating-linear-gradient(0deg, rgba(0,0,0,0.5) 0px, rgba(0,0,0,0.5) 1px, transparent 1px, transparent 3px)',
-          zIndex: 0,
-        }}
-      />
+      <ArrivalBackdrop still={disableTilt} />
 
       {topBanner}
 
@@ -289,7 +250,6 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
               }}
             >
               <motion.div
-                ref={photoRef}
                 layoutId={sharedLayoutIds?.image}
                 onMouseEnter={updateConfirmationImageGlare}
                 onMouseMove={updateConfirmationImageGlare}
