@@ -1,6 +1,7 @@
+import { RenderedRide, hasAcceleration, loadFrames } from './RenderedRide';
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Volume2, VolumeX } from 'lucide-react';
 import * as THREE from 'three';
 import { getMuteState, toggleMute } from '../../lib/sound-effects';
@@ -12,11 +13,12 @@ import { WebGLErrorBoundary } from './WebGLErrorBoundary';
 import {
   REDUCED_MOTION_DURATION_MS,
   VEHICLE_DISPLAY_NAMES,
-  WARP_SPELL_DURATION_MS,
   type TeleportationMethodId,
   type WarpDesignSpellProps,
 } from './types';
 import './WarpDesignSpell.css';
+import { drawPassage } from './passage';
+import { BOX_FOV, CAMERA_DISTANCE, fit, RIDE_MS, ease, ramp, SPEED_LIMIT } from './journey';
 
 const FALLBACK_ICONS: Record<TeleportationMethodId, string> = {
   delorean: '/images/vehicles/delorean.png',
@@ -38,7 +40,7 @@ const FLOOR_Y: Record<TeleportationMethodId, number> = {
 
 const CAMERA_CONFIG: Record<TeleportationMethodId, { position: [number, number, number]; fov: number }> = {
   delorean: { position: [0.0, 1.36, 6.9], fov: 26 },
-  tardis: { position: [0.0, 0, 6.8], fov: 27 },
+  tardis: { position: [0.0, 0, CAMERA_DISTANCE], fov: BOX_FOV },
   'time-stone': { position: [0.0, 0, 6.8], fov: 26 },
 };
 
@@ -92,80 +94,43 @@ const DynamicStudioShadow: React.FC<{
   });
 
   return (
-    <mesh
-      ref={meshRef}
-      position={[0, FLOOR_Y[method], 0]}
-      rotation={[-Math.PI / 2, 0, 0]}
-    >
+    <mesh ref={meshRef} position={[0, FLOOR_Y[method], 0]} rotation={[-Math.PI / 2, 0, 0]}>
       <planeGeometry args={[1, 1]} />
-      <meshBasicMaterial
-        ref={matRef}
-        map={texture}
-        transparent
-        opacity={0.38}
-        depthWrite={false}
-      />
+      <meshBasicMaterial ref={matRef} map={texture} transparent opacity={0.38} depthWrite={false} />
     </mesh>
   );
 };
 
-interface SpellSceneCanvasProps {
-  method: TeleportationMethodId;
-  durationMs: number;
-  stateRef: React.MutableRefObject<VehicleAnimationState>;
-  onReady: () => void;
-  onProgressTick: (p: number) => void;
-  onFinished: () => void;
+// Leave ranges and non-year labels untouched.
+function windingDate(label: string, p: number) {
+  const match = label.match(/^(.*?)(\d{3,4})\s*(BCE|BC|CE|AD)?$/i);
+  if (!match || /\d/.test(match[1]) || p >= 0.476) return label;
+  const year = Number(match[2]) * (/^BC/i.test(match[3] ?? '') ? -1 : 1);
+  const now = new Date().getFullYear();
+  const tick = Math.round(now + (year - now) * ease(p, 0.1, 0.476));
+  return match[1] + (tick < 0 ? -tick + ' BCE' : String(tick || 1));
 }
 
-const SpellDriver: React.FC<SpellSceneCanvasProps> = ({
+function Ride({
   method,
-  durationMs,
   stateRef,
   onReady,
-  onProgressTick,
-  onFinished,
-}) => {
-  const shadowRef = useRef({ opacity: 0.38, scale: 4.5, blur: 2.0 });
-  const startTimeRef = useRef<number | null>(null);
-  const doneRef = useRef(false);
-  const lastReportRef = useRef(0);
-  const warmed = useRef(false);
-
-  useFrame((state) => {
-    // Fit the widest pose in portrait without changing the viewing angle.
-    const camera = state.camera as THREE.PerspectiveCamera;
-    const minAspect = method === 'delorean' ? 0.93 : method === 'tardis' ? 0.71 : 0.66;
-    const zoom = Math.min(1, camera.aspect / minAspect);
-    if (camera.zoom !== zoom) {
-      camera.zoom = zoom;
-      camera.updateProjectionMatrix();
+}: {
+  method: TeleportationMethodId;
+  stateRef: React.MutableRefObject<VehicleAnimationState>;
+  onReady: () => void;
+}) {
+  const shadowRef = useRef({ opacity: 0.4, scale: 1, blur: 2 });
+  const frames = useRef(0);
+  useFrame(({ camera }) => {
+    const cam = camera as THREE.PerspectiveCamera;
+    const zoom = fit(method, cam.aspect, stateRef.current.progress);
+    if (cam.zoom !== zoom) {
+      cam.zoom = zoom;
+      cam.updateProjectionMatrix();
     }
-    // Let the renderer compile the material variants before starting the clock.
-    if (!warmed.current) {
-      warmed.current = true;
-      return;
-    }
-    const nowMs = state.clock.elapsedTime * 1000;
-    if (startTimeRef.current === null) {
-      startTimeRef.current = nowMs;
-      onReady();
-    }
-    const elapsed = nowMs - startTimeRef.current;
-    const p = Math.max(0, Math.min(1, elapsed / durationMs));
-    stateRef.current.progress = p;
-
-    if (!doneRef.current && (elapsed - lastReportRef.current > 15 || p >= 1)) {
-      lastReportRef.current = elapsed;
-      onProgressTick(p);
-    }
-
-    if (p >= 1 && !doneRef.current) {
-      doneRef.current = true;
-      onFinished();
-    }
+    if (++frames.current === 2) onReady();
   }, -1);
-
   return (
     <>
       <StudioLighting intensity={1.04} />
@@ -173,194 +138,227 @@ const SpellDriver: React.FC<SpellSceneCanvasProps> = ({
       <DynamicStudioShadow method={method} shadowRef={shadowRef} />
     </>
   );
-};
+}
 
 export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
   method,
+  listingTitle,
   listingDate,
   destinationImage,
   destinationBgColor,
   reducedMotion,
   onComplete,
+  onArrival,
+  photoRef,
 }) => {
-  const durationMs = reducedMotion ? REDUCED_MOTION_DURATION_MS : WARP_SPELL_DURATION_MS[method];
-
-
-  const [ready, setReady] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [muted, setMuted] = useState<boolean>(() => getMuteState());
-  const stateRef = useRef<VehicleAnimationState>({ progress: 0, interactive: false, destinationImage });
-  const completedRef = useRef(false);
-  const audioRef = useRef<ReturnType<typeof startWarpAudio> | null>(null);
-
-  const finishOnce = () => {
-    if (completedRef.current) return;
-    completedRef.current = true;
-    audioRef.current?.stop();
-    onComplete();
-  };
-
-  // Start tactile procedural sound design aligned with this 3D spell
+  const [mode, setMode] = useState<'loading' | 'live' | 'still' | 'buffering' | 'film'>(() =>
+    reducedMotion ? 'still' : hasAcceleration() ? 'loading' : 'buffering'
+  );
+  const sheets = useRef<HTMLImageElement[]>([]);
+  const [muted, setMuted] = useState(getMuteState);
+  const [p, setProgress] = useState(0);
+  const audio = useRef<ReturnType<typeof startWarpAudio> | null>(null);
+  const done = useRef(false);
+  const stateRef = useRef<VehicleAnimationState>({ progress: 0 });
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const image = useRef<HTMLImageElement>(null);
+  const callbacks = useRef({ onComplete, onArrival });
+  callbacks.current = { onComplete, onArrival };
+  const finish = React.useCallback(() => {
+    if (done.current) return;
+    done.current = true;
+    audio.current?.stop();
+    callbacks.current.onComplete();
+  }, []);
   useEffect(() => {
-    if (!ready || reducedMotion || completedRef.current) return;
-    const controller = startWarpAudio(method, durationMs, getMuteState());
-    audioRef.current = controller;
-    return () => {
-      controller.stop();
-      audioRef.current = null;
-    };
-  }, [method, durationMs, reducedMotion, ready]);
-
-  // Safety timer (also drives reduced-motion calm fade)
-  useEffect(() => {
-    if (reducedMotion) {
-      const mid = window.setTimeout(() => setProgress(0.65), Math.round(durationMs * 0.45));
-      const end = window.setTimeout(() => finishOnce(), durationMs);
-      return () => {
-        window.clearTimeout(mid);
-        window.clearTimeout(end);
-      };
+    if (mode !== 'loading' && mode !== 'buffering') return;
+    let active = true;
+    if (mode === 'buffering') {
+      loadFrames(method)
+        .then(images => {
+          if (active) {
+            sheets.current = images;
+            setMode('film');
+          }
+        })
+        .catch(() => {
+          if (active) setMode('still');
+        });
     }
-    const safety = window.setTimeout(() => finishOnce(), durationMs + 750);
-    return () => window.clearTimeout(safety);
-  }, [durationMs, reducedMotion, ready]);
-
-  const handleToggleMute = () => {
+    const timeout = setTimeout(() => setMode(current => (current === mode ? 'still' : current)), 2400);
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+    };
+  }, [mode, method]);
+  const preparing = mode === 'loading' || mode === 'buffering';
+  useEffect(() => {
+    if (done.current || (preparing && !reducedMotion)) return;
+    const duration = reducedMotion ? REDUCED_MOTION_DURATION_MS : RIDE_MS;
+    const start = performance.now();
+    if (!reducedMotion) audio.current = startWarpAudio(method, duration);
+    let id = 0,
+      arriving = false;
+    function tick(now: number) {
+      if (done.current) return;
+      const t = ramp(now - start, 0, duration);
+      stateRef.current.progress = t;
+      setProgress(t);
+      if (!arriving && t >= 0.605) {
+        arriving = true;
+        callbacks.current.onArrival?.();
+      }
+      if (t >= 1) finish();
+      else id = requestAnimationFrame(tick);
+    }
+    id = requestAnimationFrame(tick);
+    const safety = setTimeout(finish, duration + 500);
+    return () => {
+      cancelAnimationFrame(id);
+      clearTimeout(safety);
+      audio.current?.stop();
+    };
+  }, [preparing, reducedMotion, method, finish]);
+  React.useLayoutEffect(() => {
+    if (canvas.current && !reducedMotion)
+      drawPassage(canvas.current, image.current, method, p, photoRef?.current ?? null, destinationBgColor);
+  }, [p, reducedMotion, method, destinationBgColor, photoRef]);
+  const toggle = () => {
     const next = toggleMute();
     setMuted(next);
-    audioRef.current?.setMuted(next);
+    audio.current?.setMuted(next);
   };
+  const car = method === 'delorean';
+  const speed = Math.round(88 * ramp(p, 0.303, SPEED_LIMIT) ** 1.7);
+  const caption = preparing
+    ? 'Preparing your ride'
+    : car
+      ? p < 0.303
+        ? 'Buckle up'
+        : speed + ' mph'
+      : method === 'tardis'
+        ? p < 0.35
+          ? 'Setting coordinates'
+          : 'Step inside'
+        : p < 0.27
+          ? 'Turning the dial'
+          : 'Opening the Eye';
+  const stageOpacity = reducedMotion ? 1 - ease(p, 0.48, 1) : 1 - ease(p, 0.74, 0.793);
+  const ui = reducedMotion ? stageOpacity : 1 - ease(p, 0.525, 0.609);
+  const camera = CAMERA_CONFIG[method];
 
-  const ramp = (start: number, end: number) => Math.min(1, Math.max(0, (progress - start) / (end - start)));
-  const speed = Math.round(88 * ramp(0.43, 0.745) ** 1.6);
-  const currentMessage = reducedMotion ? 'Preparing your trip' : {
-    delorean: progress < 0.43 ? 'Buckle up' : `${speed} mph`,
-    tardis: progress < 0.53 ? 'Setting the coordinates' : 'Step through the doors',
-    'time-stone': progress < 0.38 ? 'Winding the clock' : 'Opening the Eye',
-  }[method];
-  const reveal = reducedMotion ? progress : ramp(0.82, 0.99);
-  const clipPath = {
-    delorean: `polygon(${110 - 124 * reveal}% 0,100% 0,100% 100%,${100 - 124 * reveal}% 100%)`,
-    tardis: 'none',
-    'time-stone': `circle(${72 * reveal}% at 50% 50%)`,
-  }[method];
-
-  const cam = CAMERA_CONFIG[method];
-
-  const staticFallback = (
-    <motion.img
-      src={FALLBACK_ICONS[method]}
-      alt={VEHICLE_DISPLAY_NAMES[method]}
-      initial={{ opacity: 0, scale: 0.92, y: 12 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      style={{
-        width: 240,
-        height: 240,
-        objectFit: 'contain',
-        filter: 'drop-shadow(0 22px 26px rgba(24, 20, 16, 0.16))',
-      }}
-    />
-  );
-
+  const fallback = mode === 'still' || reducedMotion;
+  const date = method === 'time-stone' && !reducedMotion ? windingDate(listingDate, p) : listingDate;
   return (
     <motion.div
       className="warp-spell-stage"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Travelling to ${listingTitle} via ${VEHICLE_DISPLAY_NAMES[method]}`}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-      style={{ backgroundColor: '#ffffff' }}
-      role="group"
-      aria-label={`Warping via ${VEHICLE_DISPLAY_NAMES[method]}`}
+      transition={{ duration: 0.16 }}
+      onKeyDown={e => {
+        if (e.key === 'Escape') finish();
+      }}
     >
-      <div className="warp-spell-studio-vignette" />
-      <div className="warp-spell-backdrop" style={{
-        backgroundColor: destinationBgColor,
-        clipPath: reducedMotion ? undefined : clipPath,
-        opacity: reducedMotion || method === 'tardis' ? reveal ** 2 : 1,
-      }} />
-
-      {/* Minimal top-right controls (Mute + Skip) */}
-      <div className="warp-spell-controls">
-        {!reducedMotion && (
-          <button
-            type="button"
-            className="warp-spell-pill-btn icon-only"
-            onClick={handleToggleMute}
-            aria-label={muted ? 'Unmute warp audio' : 'Mute warp audio'}
-            title={muted ? 'Unmute' : 'Mute'}
-          >
-            {muted ? <VolumeX size={15} strokeWidth={2} /> : <Volume2 size={15} strokeWidth={2} />}
-          </button>
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          backgroundColor: destinationBgColor,
+          opacity: reducedMotion ? stageOpacity : 1 - ease(p, 0.905, 0.986),
+        }}
+      />
+      <div
+        className="warp-spell-studio-vignette"
+        style={{ opacity: stageOpacity, backgroundColor: destinationBgColor }}
+      />
+      {preparing && !reducedMotion && (
+        <div className="ride-wait" aria-label="Preparing your ride">
+          <img src={FALLBACK_ICONS[method]} alt="" />
+        </div>
+      )}
+      <div className="warp-spell-canvas-wrap" style={{ opacity: stageOpacity }}>
+        {fallback && (
+          <img
+            alt=""
+            className="ride-still"
+            src={FALLBACK_ICONS[method]}
+            style={{ opacity: 1 - ease(p, 0.425, 0.555) }}
+          />
         )}
-        <button
-          type="button"
-          className="warp-spell-pill-btn"
-          onClick={finishOnce}
-          aria-label="Skip warp transition"
-        >
-          Skip
-        </button>
-      </div>
-
-      {/* Main Studio 3D Miniature Stage */}
-      <div className="warp-spell-canvas-wrap">
-        {!ready && !reducedMotion && <div style={{ position: 'absolute' }}>{staticFallback}</div>}
-        {reducedMotion ? (
-          staticFallback
-        ) : (
-          <WebGLErrorBoundary fallback={ready ? staticFallback : null}>
+        {mode === 'film' && !reducedMotion && p < 0.74 && (
+          <RenderedRide method={method} p={p} sheets={sheets.current} />
+        )}
+        {(mode === 'loading' || mode === 'live') && !reducedMotion && p < 0.744 && (
+          <WebGLErrorBoundary
+            fallback={null}
+            onError={() => setMode(current => (current === 'loading' ? 'buffering' : 'still'))}
+          >
             <Canvas
               dpr={[1, 1.5]}
-              camera={{ position: cam.position, fov: cam.fov, near: 0.1, far: 50 }}
+              camera={{ ...camera, near: 0.1, far: 50 }}
               gl={{
                 antialias: true,
                 alpha: true,
                 toneMapping: THREE.ACESFilmicToneMapping,
-                toneMappingExposure: 0.91,
+                toneMappingExposure: 0.98,
               }}
-              style={{ background: 'transparent' }}
+              style={{ opacity: mode === 'live' ? 1 : 0 }}
             >
               <Suspense fallback={null}>
-                <SpellDriver
-                  method={method}
-                  durationMs={durationMs}
-                  stateRef={stateRef}
-                  onReady={() => setReady(true)}
-                  onProgressTick={setProgress}
-                  onFinished={finishOnce}
-                />
+                <Ride method={method} stateRef={stateRef} onReady={() => setMode('live')} />
               </Suspense>
             </Canvas>
           </WebGLErrorBoundary>
         )}
       </div>
-
-      {/* Whisper-quiet deadpan status caption */}
-      <div className="warp-spell-caption-area" style={{ opacity: reducedMotion ? 1 : 1 - (method === 'delorean' ? ramp(0.82, 0.89) : ramp(0.68, 0.8)) }}>
-        <div className="warp-spell-era-chip">
-          <span
-            className="warp-spell-era-dot"
-            style={{ backgroundColor: METHOD_ACCENT_DOT[method] }}
-          />
-          <span>
-            {VEHICLE_DISPLAY_NAMES[method]} · {listingDate}
-          </span>
-        </div>
-
-        <AnimatePresence mode="wait">
-          <motion.p
-            key={method === 'delorean' && progress >= 0.43 ? 'speed' : currentMessage}
-            className="warp-spell-status-line"
-            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 7, filter: 'blur(4px)' }}
-            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -5, filter: 'blur(3px)' }}
-            transition={{ duration: reducedMotion ? 0.15 : 0.14, ease: [0.22, 1, 0.36, 1] }}
+      <div className="warp-spell-caption-area" style={{ opacity: ui }}>
+        <strong>{reducedMotion ? listingTitle : caption}</strong>
+        <span>
+          {VEHICLE_DISPLAY_NAMES[method]} <span style={{ color: METHOD_ACCENT_DOT[method] }}>•</span> {date}
+        </span>
+      </div>
+      <img
+        src="/images/warp_black_logo.svg"
+        className="ride-logo"
+        style={{ opacity: method === 'time-stone' && !reducedMotion ? 1 - ease(p, 0.155, 0.235) : ui }}
+        alt="WarpBnB"
+      />
+      {destinationImage && <img hidden alt="" ref={image} src={destinationImage} />}
+      {!reducedMotion && (
+        <canvas
+          ref={canvas}
+          className="ride-passage"
+          aria-hidden
+          style={{ zIndex: car && p < 0.59 ? 1 : 6, opacity: 1 - ease(p, 0.973, 1) }}
+        />
+      )}
+      <div
+        className="warp-spell-controls"
+        style={{ opacity: 1 - ease(p, 0.71, 0.77), visibility: p > 0.77 ? 'hidden' : 'visible' }}
+      >
+        {!reducedMotion && (
+          <button
+            type="button"
+            className="warp-spell-pill-btn icon-only"
+            onClick={toggle}
+            aria-label={muted ? 'Unmute warp audio' : 'Mute warp audio'}
           >
-            {currentMessage}
-          </motion.p>
-        </AnimatePresence>
+            {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+          </button>
+        )}
+        <button
+          type="button"
+          autoFocus
+          className="warp-spell-pill-btn"
+          onClick={finish}
+          aria-label="Skip warp transition"
+        >
+          Skip
+        </button>
       </div>
     </motion.div>
   );

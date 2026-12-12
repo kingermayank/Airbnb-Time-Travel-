@@ -7,17 +7,12 @@ export interface WarpDesignSpellProps {
   listingDate: string;
   destinationBgColor: string;
   reducedMotion: boolean;
+  onArrival?: () => void;
+  photoRef?: React.RefObject<HTMLDivElement | null>;
   onComplete: () => void;
 }
 
-/** Tight, tactile Design Spell pacing in ms for each 3D vehicle */
-export const WARP_SPELL_DURATION_MS: Record<TeleportationMethodId, number> = {
-  delorean: 3250,
-  tardis: 3300,
-  'time-stone': 3250,
-};
-
-export const REDUCED_MOTION_DURATION_MS = 1400;
+export const REDUCED_MOTION_DURATION_MS = 480;
 
 export const VEHICLE_MODEL_PATHS: Record<TeleportationMethodId, string> = {
   delorean: '/models/delorean.glb',

@@ -1,18 +1,17 @@
+import { boxScale, doorAngle, surge, stoneScale, ease, ramp } from './journey';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { VEHICLE_MODEL_PATHS, type TeleportationMethodId } from './types';
 
-// Preload all three Blender-sculpted studio GLBs eagerly
-useGLTF.preload(VEHICLE_MODEL_PATHS.delorean);
-useGLTF.preload(VEHICLE_MODEL_PATHS.tardis);
-useGLTF.preload(VEHICLE_MODEL_PATHS['time-stone']);
+export function preloadRide(method: TeleportationMethodId) {
+  useGLTF.preload(VEHICLE_MODEL_PATHS[method]);
+}
 
 export interface VehicleAnimationState {
   /** Normalized progress 0..1 when driving a choreographed Design Spell warp */
   progress: number;
-  destinationImage?: string;
   /** Interactive mode (used on BookingConfirmation 3D miniature charm) */
   interactive?: boolean;
   /** Pointer normalized hover coordinates (-1..1) for live studio tilt */
@@ -52,11 +51,6 @@ function easeOutBack(t: number, overshoot = 1.45) {
   return 1 + c3 * Math.pow(x - 1, 3) + overshoot * Math.pow(x - 1, 2);
 }
 
-function easeInQuart(t: number) {
-  const x = clamp01(t);
-  return x * x * x * x;
-}
-
 /**
  * Safely clone a loaded GLTF scene and all MeshStandardMaterials so multiple instances
  * (e.g., warp stage + confirmation miniature) never mutate shared cached materials.
@@ -65,7 +59,7 @@ function cloneSceneWithMaterials(source: THREE.Object3D, preEnableTransparency =
   const root = source.clone(true);
   const allMaterials: THREE.MeshStandardMaterial[] = [];
 
-  root.traverse((obj) => {
+  root.traverse(obj => {
     if ((obj as THREE.Mesh).isMesh) {
       const mesh = obj as THREE.Mesh;
       mesh.castShadow = true;
@@ -100,9 +94,6 @@ const DeloreanModel: React.FC<{
 }> = ({ stateRef, shadowRef }) => {
   const gltf = useGLTF(VEHICLE_MODEL_PATHS.delorean);
   const groupRef = useRef<THREE.Group>(null);
-  const trailsGroupRef = useRef<THREE.Group>(null);
-  const leftTrailMatRef = useRef<THREE.MeshBasicMaterial>(null);
-  const rightTrailMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const headlightGlowRef = useRef<THREE.PointLight>(null);
 
   // Smooth interactive spring values
@@ -124,12 +115,12 @@ const DeloreanModel: React.FC<{
     const rightOpenZ = rightDoor ? rightDoor.rotation.z : 1.15;
 
     const wheels = ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR']
-      .map((n) => root.getObjectByName(n))
+      .map(n => root.getObjectByName(n))
       .filter((o): o is THREE.Object3D => Boolean(o));
 
     const headlightMats: THREE.MeshStandardMaterial[] = [];
     const taillightMats: THREE.MeshStandardMaterial[] = [];
-    root.traverse((obj) => {
+    root.traverse(obj => {
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
         const mat = mesh.material as THREE.MeshStandardMaterial;
@@ -157,7 +148,7 @@ const DeloreanModel: React.FC<{
 
   useEffect(() => {
     return () => {
-      rig.allMaterials.forEach((m) => m.dispose());
+      rig.allMaterials.forEach(m => m.dispose());
     };
   }, [rig]);
 
@@ -195,100 +186,44 @@ const DeloreanModel: React.FC<{
 
       if (sp.headlightBoost > 0.01) {
         sp.wheelSpin += dt * 14 * sp.headlightBoost;
-        rig.wheels.forEach((w) => {
+        rig.wheels.forEach(w => {
           w.rotation.x = sp.wheelSpin;
         });
       }
 
       const hlIntensity = 0.45 + (1 - sp.doorOpen) * 1.4 + sp.headlightBoost * 2.4;
-      rig.headlightMats.forEach((m) => {
+      rig.headlightMats.forEach(m => {
         m.emissiveIntensity = hlIntensity;
       });
       if (headlightGlowRef.current) {
         headlightGlowRef.current.intensity = (1 - sp.doorOpen) * 0.8 + sp.headlightBoost * 2.2;
       }
-      if (trailsGroupRef.current) trailsGroupRef.current.visible = false;
       return;
     }
 
-    // ── Choreographed Design Spell Warp Sequence (0..1 over ~3.25s) ──
-    const p = clamp01(state.progress);
-
-    // Phase 1 (0.00 -> 0.22): Crisp drop onto bright studio floor with gull-wings wide open (matching delorean.png!)
-    const dropT = clamp01(p / 0.22);
-    const dropY = (1 - easeOutBack(dropT, 1.15)) * 1.35;
-
-    // Phase 2 (0.24 -> 0.46): Gull-wing doors swing cleanly shut with cushioned hydraulic settle
-    const doorCloseT = clamp01((p - 0.24) / 0.22);
-    const doorOpenAmount = 1 - easeInOutCubic(doorCloseT);
-    // Tiny suspension compression dip right as doors latch (p ~ 0.45)
-    const latchDip = Math.exp(-Math.pow((p - 0.45) / 0.045, 2)) * 0.045;
-
-    // Phase 3 (0.45 -> 0.68): Quad headlights ignite, car squats slightly & rotates to heroic launch angle while turbine wheels rev
-    const revT = clamp01((p - 0.44) / 0.24);
-    const revSquat = Math.sin(revT * Math.PI) * 0.032;
-    const revPitch = -Math.sin(revT * Math.PI) * 0.045; // nose lifts slightly under torque!
-
-    // Phase 4 (0.66 -> 1.00): Elastic brisk launch forward off-frame leaving twin warm amber light trails
-    const launchT = clamp01((p - 0.60) / 0.40);
-    const launchEase = easeInQuart(launchT);
-    const forwardDist = launchEase * 9;
-
-    // Heroic studio 3/4 angle matching delorean.png (-0.58 rad) smoothly turning slightly toward launch vector
-    const baseYaw = -0.58 + easeInOutCubic(clamp01((p - 0.45) / 0.32)) * -0.58;
-    const launchX = Math.sin(baseYaw) * forwardDist;
-    const launchZ = Math.cos(baseYaw) * forwardDist;
-
-    // Scale pop-in on entry
-    const entryScale = 0.88 + easeOutCubic(clamp01(p / 0.16)) * 0.12;
-    const stretchZ = 1 + launchEase * 0.16;
-
-    group.position.set(launchX, -0.42 + dropY - latchDip - revSquat, launchZ);
-    group.rotation.set(revPitch + launchEase * -0.04, baseYaw, 0);
-    group.scale.set(entryScale * 0.96, entryScale * 0.96, entryScale * 0.96 * stretchZ);
-
-    if (rig.leftDoor) rig.leftDoor.rotation.z = rig.leftOpenZ * doorOpenAmount;
-    if (rig.rightDoor) rig.rightDoor.rotation.z = rig.rightOpenZ * doorOpenAmount;
-
-    // Spin turbine wheels progressively faster during rev & launch
-    const wheelRate = revT * 12 + launchEase * 52;
-    springRef.current.wheelSpin += dt * wheelRate;
-    rig.wheels.forEach((w) => {
-      w.rotation.x = springRef.current.wheelSpin;
-    });
-
-    // Headlight & taillight ignition
-    const hlBloom = 0.45 + easeOutCubic(clamp01((p - 0.42) / 0.16)) * 3.4;
-    rig.headlightMats.forEach((m) => {
-      m.emissiveIntensity = hlBloom;
-    });
-    rig.taillightMats.forEach((m) => {
-      m.emissiveIntensity = 1.0 + revT * 2.2;
-    });
-    if (headlightGlowRef.current) {
-      headlightGlowRef.current.intensity = easeOutCubic(clamp01((p - 0.42) / 0.16)) * 0.25 * (1 - launchT * 0.6);
-    }
-
-    // Twin warm glowing tire trails left cleanly on the bright studio floor during launch!
-    if (trailsGroupRef.current && leftTrailMatRef.current && rightTrailMatRef.current) {
-      const trailReveal = clamp01((p - 0.68) / 0.18);
-      const trailFade = 1 - clamp01((p - 0.88) / 0.12);
-      const trailOpacity = trailReveal * trailFade * 0.85;
-      trailsGroupRef.current.visible = trailOpacity > 0.01;
-      trailsGroupRef.current.rotation.y = baseYaw;
-      const trailLength = forwardDist + 0.02;
-      trailsGroupRef.current.position.set(-0.65 * Math.sin(baseYaw), -0.415, -0.65 * Math.cos(baseYaw));
-      trailsGroupRef.current.scale.set(1, 1, trailLength);
-      leftTrailMatRef.current.opacity = trailOpacity;
-      rightTrailMatRef.current.opacity = trailOpacity;
-    }
-
+    const p = state.progress;
+    const lift = 0.31 * (1 - easeOutBack(p / 0.16, 1.6));
+    const latch = ease(p, 0.17, 0.31);
+    const charge = ease(p, 0.285, 0.423);
+    const travel = surge(p);
+    const yaw = -0.58 + 0.155 * ease(p, 0.17, 0.39);
+    // Two latch stops and a short suspension rebound before the pass.
+    if (rig.leftDoor) rig.leftDoor.rotation.z = rig.leftOpenZ * (1 - latch);
+    if (rig.rightDoor) rig.rightDoor.rotation.z = rig.rightOpenZ * (1 - ease(p, 0.184, 0.324));
+    const load = 0.037 * Math.exp(-(((p - 0.322) / 0.026) ** 2));
+    group.position.set(
+      Math.sin(yaw) * travel * 8,
+      -0.44 + lift - load + 0.12 * travel,
+      Math.cos(yaw) * travel * 8
+    );
+    group.rotation.set(-0.055 * charge, yaw, 0);
+    group.scale.setScalar(0.92 + 0.05 * latch);
+    rig.wheels.forEach(w => (w.rotation.x = (travel * 8) / 0.24));
+    rig.headlightMats.forEach(m => (m.emissiveIntensity = 0.25 + charge * 3.5));
+    if (headlightGlowRef.current) headlightGlowRef.current.intensity = charge * 0.35;
     if (shadowRef) {
-      const airborneFactor = clamp01(1 - Math.abs(dropY) * 0.45);
-      const departureFade = 1 - clamp01((p - 0.72) / 0.18);
-      shadowRef.current.opacity = 0.8 * airborneFactor * departureFade;
-      shadowRef.current.blur = 2.1 + Math.abs(dropY) * 1.2;
-      shadowRef.current.scale = 5.4;
+      shadowRef.current.opacity = 0.83 * (1 - ease(p, 0.38, 0.495)) * (1 - lift);
+      shadowRef.current.blur = 1.8 + lift * 2;
     }
   });
 
@@ -304,30 +239,6 @@ const DeloreanModel: React.FC<{
           distance={3.4}
           decay={2}
         />
-      </group>
-
-      {/* Subtle warm golden-amber tire glow trails on the bright studio floor during launch */}
-      <group ref={trailsGroupRef} position={[0, -0.415, 0]} visible={false}>
-        <mesh position={[-0.49, 0.004, 0.5]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[0.13, 1.0]} />
-          <meshBasicMaterial
-            ref={leftTrailMatRef}
-            color="#ff8c2b"
-            transparent
-            opacity={0}
-            depthWrite={false}
-          />
-        </mesh>
-        <mesh position={[0.49, 0.004, 0.5]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[0.13, 1.0]} />
-          <meshBasicMaterial
-            ref={rightTrailMatRef}
-            color="#ff8c2b"
-            transparent
-            opacity={0}
-            depthWrite={false}
-          />
-        </mesh>
       </group>
     </>
   );
@@ -353,51 +264,28 @@ const TardisModel: React.FC<{
   });
 
   const rig = useMemo(() => {
-    const { root, allMaterials } = cloneSceneWithMaterials(gltf.scene, true);
+    const { root, allMaterials } = cloneSceneWithMaterials(gltf.scene, !!stateRef.current.interactive);
     const beaconMats: THREE.MeshStandardMaterial[] = [];
     const windowMats: THREE.MeshStandardMaterial[] = [];
 
-    allMaterials.forEach((mat) => {
+    allMaterials.forEach(mat => {
       if (mat.name === 'TardisBeaconGlow') beaconMats.push(mat);
       if (mat.name === 'TardisWindowGlow') windowMats.push(mat);
     });
 
-    return { root, allMaterials, beaconMats, windowMats,
+    return {
+      root,
+      allMaterials,
+      beaconMats,
+      windowMats,
       west: root.getObjectByName('DoorWest'),
       east: root.getObjectByName('DoorEast'),
     };
   }, [gltf.scene]);
 
-  const destination = stateRef.current.destinationImage;
-  useEffect(() => {
-    const portal = rig.root.getObjectByName('Portal') as THREE.Mesh | undefined;
-    if (!portal || !destination) return;
-    // Keep the luminous threshold if the host declines cross-origin textures.
-    const original = portal.material;
-    const view = new THREE.MeshBasicMaterial({ toneMapped: false });
-    let active = true;
-    const photo = new THREE.TextureLoader().load(destination, (texture) => {
-      if (!active) return;
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.flipY = false;
-      const aspect = texture.image.width / texture.image.height;
-      const aperture = 0.847 * 0.86 / 1.13;
-      texture.repeat.set(Math.min(1, aperture / aspect), Math.min(1, aspect / aperture));
-      texture.offset.set((1 - texture.repeat.x) / 2, (1 - texture.repeat.y) / 2);
-      view.map = texture;
-      portal.material = view;
-    });
-    return () => {
-      active = false;
-      portal.material = original;
-      view.dispose();
-      photo.dispose();
-    };
-  }, [destination, rig]);
-
   useEffect(() => {
     return () => {
-      rig.allMaterials.forEach((m) => m.dispose());
+      rig.allMaterials.forEach(m => m.dispose());
     };
   }, [rig]);
 
@@ -421,21 +309,27 @@ const TardisModel: React.FC<{
       sp.rotX += (targetRotX - sp.rotX) * Math.min(1, dt * 6);
 
       const pulseWave = sp.phaseTimer > 0 ? Math.sin(sp.phaseTimer * Math.PI * 3) : 0;
-      const levitateY = Math.sin(sp.phaseTimer * Math.PI) * 0.18 + Math.sin(clockState.clock.elapsedTime * 1.8) * 0.015;
-      const opacity = sp.phaseTimer > 0 ? 0.58 + 0.42 * Math.abs(Math.cos(sp.phaseTimer * Math.PI * 2.5)) : 1.0;
+      const levitateY =
+        Math.sin(sp.phaseTimer * Math.PI) * 0.18 + Math.sin(clockState.clock.elapsedTime * 1.8) * 0.015;
+      const opacity =
+        sp.phaseTimer > 0 ? 0.58 + 0.42 * Math.abs(Math.cos(sp.phaseTimer * Math.PI * 2.5)) : 1.0;
 
       group.position.set(0, -0.78 + levitateY, 0);
-      group.rotation.set(sp.rotX, sp.rotY + (1 - sp.phaseTimer) * (sp.phaseTimer > 0 ? 0.25 : 0), pulseWave * 0.04);
+      group.rotation.set(
+        sp.rotX,
+        sp.rotY + (1 - sp.phaseTimer) * (sp.phaseTimer > 0 ? 0.25 : 0),
+        pulseWave * 0.04
+      );
       group.scale.setScalar(0.96);
 
-      rig.allMaterials.forEach((m) => {
+      rig.allMaterials.forEach(m => {
         m.opacity = opacity;
       });
       const glow = 1.0 + Math.sin(sp.phaseTimer * Math.PI) * 2.6;
-      rig.beaconMats.forEach((m) => {
+      rig.beaconMats.forEach(m => {
         m.emissiveIntensity = 2.4 * glow;
       });
-      rig.windowMats.forEach((m) => {
+      rig.windowMats.forEach(m => {
         m.emissiveIntensity = 1.6 * (0.9 + glow * 0.5);
       });
       if (lanternLightRef.current) {
@@ -444,30 +338,22 @@ const TardisModel: React.FC<{
       return;
     }
 
-    // ── Choreographed Design Spell Warp Sequence (0..1 over ~3.30s) ──
-    const p = clamp01(state.progress);
-
-    // Phase 1 (0.00 -> 0.20): Clean drop onto studio floor with subtle spring cushion
-    const dropT = clamp01(p / 0.20);
-    const dropY = (1 - easeOutBack(dropT, 1.05)) * 1.15;
-
-    // Turn the entrance square to the camera before the latch releases.
-    const turn = easeInOutCubic((p - 0.22) / 0.33);
-    const open = easeOutCubic((p - 0.53) / 0.25);
-    const approach = easeInQuart((p - 0.58) / 0.40);
-    const lanternPulse = Math.sin(Math.PI * clamp01((p - 0.23) / 0.34)) ** 2;
-    if (rig.west) rig.west.rotation.y = -open * 1.66;
-    if (rig.east) rig.east.rotation.y = easeOutCubic((p - 0.56) / 0.25) * 1.66;
-    const scale = 0.9 + 5.6 * approach;
-    group.position.set(0, dropY - scale * (0.86 - 0.164 * turn), 0);
-    group.rotation.set(0.15 * (1 - turn), 0.68 * (1 - turn), 0);
+    const p = state.progress;
+    const turn = ease(p, 0.125, 0.35);
+    const dropY = 0.32 * (1 - easeOutBack(p / 0.145, 1.45));
+    const approach = ease(p, 0.44, 0.69);
+    const lanternPulse = Math.sin(Math.PI * ramp(p, 0.08, 0.38)) ** 2;
+    if (rig.west) rig.west.rotation.y = -doorAngle(p);
+    if (rig.east) rig.east.rotation.y = doorAngle(p);
+    const scale = boxScale(p);
+    group.position.set(0, dropY - scale * (0.876 - 0.18 * turn), 0);
+    group.rotation.set(0.18 * (1 - turn), 0.71 * (1 - turn), 0.042 * Math.sin(turn * Math.PI));
     group.scale.setScalar(scale);
-
     const lanternBoost = 1.8 + lanternPulse * 3.8;
-    rig.beaconMats.forEach((m) => {
+    rig.beaconMats.forEach(m => {
       m.emissiveIntensity = lanternBoost;
     });
-    rig.windowMats.forEach((m) => {
+    rig.windowMats.forEach(m => {
       m.emissiveIntensity = 1.4 + lanternPulse * 2.2;
     });
     if (lanternLightRef.current) {
@@ -529,7 +415,7 @@ const TimeStoneModel: React.FC<{
     if (coreObj && (coreObj as THREE.Mesh).isMesh) {
       emeraldMats.push((coreObj as THREE.Mesh).material as THREE.MeshStandardMaterial);
     }
-    allMaterials.forEach((m) => {
+    allMaterials.forEach(m => {
       if (m.name === 'TimeStoneEmerald' && !emeraldMats.includes(m)) {
         emeraldMats.push(m);
       }
@@ -540,7 +426,7 @@ const TimeStoneModel: React.FC<{
 
   useEffect(() => {
     return () => {
-      rig.allMaterials.forEach((m) => m.dispose());
+      rig.allMaterials.forEach(m => m.dispose());
     };
   }, [rig]);
 
@@ -587,7 +473,7 @@ const TimeStoneModel: React.FC<{
       if (rig.coreObj) {
         rig.coreObj.scale.setScalar(1 + sp.irisOpen * 0.14);
       }
-      rig.emeraldMats.forEach((m) => {
+      rig.emeraldMats.forEach(m => {
         m.emissiveIntensity = 1.35 + sp.irisOpen * 2.5;
       });
       if (emeraldLightRef.current) {
@@ -596,36 +482,33 @@ const TimeStoneModel: React.FC<{
       return;
     }
 
-    // ── Choreographed Design Spell Warp Sequence (0..1 over ~3.25s) ──
     const p = clamp01(state.progress);
 
     // Phase 1 (0.00 -> 0.42): Swings naturally into frame from top cord apex with real damped pendulum decay
-    const enterT = clamp01(p / 0.22);
-    const dropY = (1 - easeOutCubic(enterT)) * 0.72;
-    const focus = easeInOutCubic((p - 0.23) / 0.36);
+    const enterT = clamp01(p / 0.156);
+    const dropY = (1 - easeOutCubic(enterT)) * 0.4;
+    const focus = ease(p, 0.16, 0.444);
     const dampedSwing = (1 - focus) * Math.sin(p * Math.PI * 3.4) * Math.exp(-p * 3.6) * 0.32;
 
     // Smoothly tilts to face camera squarely as iris opens
-    const faceCameraYaw = 0.34 * (1 - easeInOutCubic(clamp01((p - 0.10) / 0.32)));
+    const faceCameraYaw = 0.34 * (1 - easeInOutCubic(clamp01((p - 0.1) / 0.32)));
 
-    // Phase 2 (0.22 -> 0.68): Golden iris rings counter-rotate open like a Swiss mechanical timepiece
-    const irisT = easeInOutCubic(clamp01((p - 0.22) / 0.44));
+    const irisT = ease(p, 0.2, 0.514);
     if (rig.irisOuter) {
-      rig.irisOuter.rotation.z = irisT * 1.35;
+      rig.irisOuter.rotation.z = -irisT * 2.45;
       rig.irisOuter.scale.setScalar(1 + irisT * 0.14);
     }
     if (rig.irisInner) {
-      rig.irisInner.rotation.z = -irisT * 1.95;
+      rig.irisInner.rotation.z = irisT * 2.8;
       rig.irisInner.scale.setScalar(1 + irisT * 0.18);
     }
 
-    // Phase 3 (0.58 -> 1.00): Emerald core blooms + medallion glides slightly forward into the radial ripple
-    const bloomT = easeOutCubic(clamp01((p - 0.56) / 0.30));
+    const bloomT = easeOutCubic(clamp01((p - 0.31) / 0.18));
     // Keep the jewel on the optical axis as the camera pushes through the cage.
-    const zoom = 0.78 + 1.12 * focus + 6 * easeInQuart((p - 0.66) / 0.32);
+    const zoom = stoneScale(p);
     const exitOpacity = 1 - focus;
     if (rig.coreObj) rig.coreObj.scale.setScalar(1 + bloomT * 0.09);
-    rig.emeraldMats.forEach((m) => {
+    rig.emeraldMats.forEach(m => {
       m.emissiveIntensity = 0.36 + irisT * 0.34 + bloomT ** 4 * 1.4;
     });
     if (emeraldLightRef.current) emeraldLightRef.current.intensity = 0.016 + bloomT * 0.11;
@@ -658,11 +541,7 @@ const TimeStoneModel: React.FC<{
   );
 };
 
-export const VehicleModel3D: React.FC<VehicleModel3DProps> = ({
-  method,
-  stateRef,
-  shadowRef,
-}) => {
+export const VehicleModel3D: React.FC<VehicleModel3DProps> = ({ method, stateRef, shadowRef }) => {
   if (method === 'delorean') {
     return <DeloreanModel stateRef={stateRef} shadowRef={shadowRef} />;
   }

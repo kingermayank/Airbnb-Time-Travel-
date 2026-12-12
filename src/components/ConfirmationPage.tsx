@@ -7,12 +7,14 @@ import { computeBookingPricing } from '../lib/booking-pricing';
 import type { ListingDetails } from '../types/database';
 import { Button, IconButton, Text, Divider, Footer } from '../design-system';
 import { BookingConfirmation } from './BookingConfirmation';
+import { hasAcceleration } from './warp/RenderedRide';
+import { preloadRide } from './warp/VehicleModel3D';
 import { WarpDesignSpell } from './warp/WarpDesignSpell';
 import type { TeleportationMethodId } from './warp/types';
 import ParticleEffectButton from 'react-particle-effect-button';
 import { DEFAULT_PARTICLE_TWEAK } from './ConfirmWarpParticleButton';
 import { getConfirmationBackgroundColor } from '../lib/warp-loading-messages';
-import { playSound } from '../lib/sound-effects';
+import { primeWarpAudio } from '../lib/warp-audio';
 import { useDeviceType } from '../hooks/use-mobile';
 import { Modal } from './Modal';
 import { ChevronLeft, Minus, Plus, X, Link2, Mail, MessageCircle, Linkedin, Twitter, Code2 } from 'lucide-react';
@@ -164,6 +166,8 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
   const [bookingConfirmed, setBookingConfirmed] = useState(false);
   const [isBookingSubmitting, setIsBookingSubmitting] = useState(false);
   const [showWarpLoader, setShowWarpLoader] = useState(false);
+  const photoRef = useRef<HTMLDivElement>(null);
+  const [arriving, setArriving] = useState(false);
   const [bookingSaveFailed, setBookingSaveFailed] = useState(false);
   const particleTweak = DEFAULT_PARTICLE_TWEAK;
   const [warpButtonHidden, setWarpButtonHidden] = useState(false);
@@ -311,6 +315,10 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
     return () => setHideHeader(false);
   }, [showWarpLoader, bookingConfirmed, setHideHeader]);
 
+  useEffect(() => {
+    if (!shouldReduceMotion && hasAcceleration()) preloadRide(selectedTeleportation);
+  }, [selectedTeleportation, shouldReduceMotion]);
+
   // Pre-warm listing hero image for instant BookingConfirmation card render
   useEffect(() => {
     if (!listing?.main_image) return;
@@ -411,11 +419,13 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
       bookingSavePromiseRef.current = null;
     }
     setShowWarpLoader(false);
+    setArriving(false);
     setBookingConfirmed(true);
     setIsBookingSubmitting(false);
   };
 
   const handleReplayWarp = () => {
+    if (!shouldReduceMotion) primeWarpAudio();
     setShowWarpLoader(true);
   };
 
@@ -507,12 +517,14 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
 
   return (
       <LayoutGroup id={`confirmation-flow-${listing.id}`}>
-        <AnimatePresence mode="wait" initial={false}>
+        <AnimatePresence mode="sync" initial={false}>
         {viewState === 'warp' && (
           <WarpDesignSpell
             key={`spell-${listing.id}-${selectedTeleportation}`}
             method={selectedTeleportation}
             destinationImage={listing.main_image}
+            photoRef={photoRef}
+            onArrival={() => setArriving(true)}
             listingTitle={listing.title}
             listingDate={eraOrDate}
             destinationBgColor={confirmationBgColor}
@@ -521,9 +533,10 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
           />
         )}
 
-        {viewState === 'confirmed' && (
+        {(viewState === 'confirmed' || (showWarpLoader && arriving)) && (
           <motion.div
             key={`confirmed-${listing.id}`}
+            inert={showWarpLoader}
             initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.99 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0 }}
@@ -536,6 +549,7 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
               guests={`${guestCount} ${guestCount === 1 ? 'guest' : 'guests'}`}
               price={confirmationTotal}
               imageUrl={listing.main_image}
+              photoRef={photoRef}
               style={{ backgroundColor: confirmationBgColor }}
               onLogoClick={() => navigate('/')}
               onShareClick={() => setShowShareModal(true)}
@@ -1466,7 +1480,6 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
                   disabled={isBookingSubmitting}
                   onClick={() => {
                     if (isBookingSubmitting) return;
-                    playSound('warpWhoosh', 0.25);
                     setIsBookingSubmitting(true);
                     startBookingPersistence();
                     setShowWarpLoader(true);
@@ -1508,7 +1521,7 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
                       disabled={isBookingSubmitting}
                       onClick={() => {
                         if (isBookingSubmitting) return;
-                        playSound('warpWhoosh', 0.25);
+                        primeWarpAudio();
                         setWarpButtonHidden(true);
                         setIsBookingSubmitting(true);
                         startBookingPersistence();

@@ -13,6 +13,7 @@ interface BookingConfirmationProps {
   guests?: string;
   price?: string;
   imageUrl?: string;
+  photoRef?: React.RefObject<HTMLDivElement | null>;
   onLogoClick?: () => void;
   /** Optional banner message (e.g. save-failed warning) shown above main content */
   topBanner?: React.ReactNode;
@@ -47,6 +48,7 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
   guests = '1 guest',
   price = '₿2,345 total',
   imageUrl = '',
+  photoRef,
   onLogoClick,
   topBanner,
   sharedLayoutIds,
@@ -287,6 +289,7 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
               }}
             >
               <motion.div
+                ref={photoRef}
                 layoutId={sharedLayoutIds?.image}
                 onMouseEnter={updateConfirmationImageGlare}
                 onMouseMove={updateConfirmationImageGlare}

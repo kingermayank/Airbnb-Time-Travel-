@@ -1,3 +1,4 @@
+import {hasAcceleration} from './RenderedRide'
 import React, { Suspense, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { ContactShadows } from '@react-three/drei';
@@ -45,6 +46,8 @@ export const InteractiveVehicleCharm: React.FC<InteractiveVehicleCharmProps> = (
   method,
   reducedMotion = false,
 }) => {
+  // Defer a software-rendered charm until interaction so it never competes with the landing.
+  const [activated, setActivated] = useState(false);
   const [spellActive, setSpellActive] = useState(false);
   const stateRef = useRef<VehicleAnimationState>({
     progress: 0,
@@ -70,6 +73,7 @@ export const InteractiveVehicleCharm: React.FC<InteractiveVehicleCharmProps> = (
   };
 
   const handleClick = () => {
+    if (!reducedMotion) setActivated(true);
     const next = !spellActive;
     setSpellActive(next);
     stateRef.current.spellActive = next;
@@ -105,7 +109,7 @@ export const InteractiveVehicleCharm: React.FC<InteractiveVehicleCharmProps> = (
       aria-label={`${VEHICLE_DISPLAY_NAMES[method]} interactive 3D miniature. ${hintLabel}`}
     >
       <div className="vehicle-charm-viewport">
-        {reducedMotion ? (
+        {reducedMotion || (!activated && !hasAcceleration()) ? (
           fallbackImg
         ) : (
           <WebGLErrorBoundary fallback={fallbackImg}>
