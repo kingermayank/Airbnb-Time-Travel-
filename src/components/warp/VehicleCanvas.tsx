@@ -1,6 +1,6 @@
 import { Suspense, useRef, type MutableRefObject } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { ContactShadows, useGLTF } from '@react-three/drei';
+import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { StudioLighting } from './StudioLighting';
 import { VehicleModel3D, type VehicleAnimationState } from './VehicleModel3D';
@@ -35,56 +35,14 @@ function Ride({ method, stateRef, onReady }: RideProps) {
   );
 }
 
-const CHARM_CAMERAS: Record<
-  TeleportationMethodId,
-  { position: [number, number, number]; fov: number; shadowY: number }
-> = {
-  delorean: { position: [0.0, 0.58, 3.38], fov: 36, shadowY: -0.45 },
-  tardis: { position: [0.0, 0.44, 3.68], fov: 35, shadowY: -0.78 },
-  'time-stone': { position: [0.0, 0.08, 3.48], fov: 36, shadowY: -1.1 },
-};
-
 type Props = {
   method: TeleportationMethodId;
   stateRef: MutableRefObject<VehicleAnimationState>;
 };
 type RideProps = Props & { onReady: () => void };
-type CanvasProps = (RideProps & { kind: 'ride' }) | (Props & { kind: 'charm' });
-
 // This is the only checkout import that brings in Three.js. The poster and
 // film path remain usable while it loads, or without a WebGL device.
-export default function VehicleCanvas(props: CanvasProps) {
-  const { method, stateRef } = props;
-  if (props.kind === 'charm') {
-    const cam = CHARM_CAMERAS[method];
-    return (
-      <Canvas
-        dpr={[1, 2]}
-        camera={{ position: cam.position, fov: cam.fov, near: 0.1, far: 30 }}
-        gl={{
-          antialias: true,
-          alpha: true,
-          toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.06,
-        }}
-        style={{ background: 'transparent' }}
-      >
-        <StudioLighting intensity={1.06} />
-        <Suspense fallback={null}>
-          <VehicleModel3D method={method} stateRef={stateRef} />
-        </Suspense>
-        <ContactShadows
-          position={[0, cam.shadowY, 0]}
-          opacity={0.34}
-          scale={4.2}
-          blur={2.2}
-          far={2.6}
-          frames={1}
-          resolution={128}
-        />
-      </Canvas>
-    );
-  }
+export default function VehicleCanvas({ method, stateRef, onReady }: RideProps) {
   const camera = CAMERA_CONFIG[method];
   return (
     <Canvas
@@ -98,7 +56,7 @@ export default function VehicleCanvas(props: CanvasProps) {
       }}
     >
       <Suspense fallback={null}>
-        <Ride method={method} stateRef={stateRef} onReady={props.onReady} />
+        <Ride method={method} stateRef={stateRef} onReady={onReady} />
       </Suspense>
     </Canvas>
   );

@@ -140,18 +140,15 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
   const [showShareModal, setShowShareModal] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const bookingStarted = useRef(false);
-  const recapIcon = useRef<HTMLImageElement>(null);
   const arrival = useRef<HTMLDivElement>(null);
-  const replayButton = useRef<HTMLButtonElement | null>(null);
 
   const guestCount = adultsCount + childrenCount;
   const guestCapacity = listing?.guest_capacity || 10;
-  const [phase, setPhase] = useState<'checkout' | 'departing' | 'arriving' | 'confirmed' | 'replay'>('checkout');
+  const [phase, setPhase] = useState<'checkout' | 'departing' | 'arriving' | 'confirmed'>('checkout');
   const [origin, setOrigin] = useState<WarpOrigin>();
-  const [submittedVehicle, setSubmittedVehicle] = useState<TeleportationMethodId>();
   const [bookingStatus, setBookingStatus] = useState<BookingStatus>('pending');
-  const showWarpLoader = phase === 'departing' || phase === 'arriving' || phase === 'replay';
-  const showArrival = phase === 'arriving' || phase === 'confirmed' || phase === 'replay';
+  const showWarpLoader = phase === 'departing' || phase === 'arriving';
+  const showArrival = phase === 'arriving' || phase === 'confirmed';
   const [queuePosition, setQueuePosition] = useState<number | null>(null);
   const { isMobile, isTablet } = useDeviceType();
   const isCompactLayout = isMobile || isTablet;
@@ -178,13 +175,13 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
   // Match confirmation page background to listing era when confirmation view is shown
   const confirmationBgColor = listing ? getConfirmationBackgroundColor(listing.title) : 'rgba(243, 239, 236, 1)';
   useEffect(() => {
-    if (!showArrival || !listing) return;
+    if (phase !== 'confirmed' || !listing) return;
     const prev = document.body.style.backgroundColor;
     document.body.style.backgroundColor = confirmationBgColor;
     return () => {
       document.body.style.backgroundColor = prev;
     };
-  }, [showArrival, listing, confirmationBgColor]);
+  }, [phase, listing, confirmationBgColor]);
 
   const fetchListingForConfirm = useCallback(async () => {
     if (!slug) return;
@@ -304,16 +301,15 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
 
   const setHideHeader = useSetHideHeader();
   useLayoutEffect(() => {
-    if (!showArrival) return;
+    if (phase !== 'confirmed') return;
     setHideHeader(true);
     window.scrollTo({ top: 0, behavior: 'instant' });
     return () => setHideHeader(false);
-  }, [showArrival, setHideHeader]);
+  }, [phase, setHideHeader]);
 
   useEffect(() => {
     if (phase !== 'confirmed') return;
-    const target = replayButton.current ?? arrival.current?.querySelector('h1');
-    target?.focus({ preventScroll: true });
+    arrival.current?.querySelector('h1')?.focus({ preventScroll: true });
   }, [phase]);
 
   useEffect(() => {
@@ -388,10 +384,8 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
 
   const confirmationTotal = `${selectedPaymentMethod.symbol}${pricing.totalBtc} total`;
   const eraOrDate = listing.date || '1734 CE';
-  const selectedVehicleObj = TELEPORTATION_METHODS.find((m) => m.id === selectedTeleportation);
 
-  const lifting = phase === 'departing' && !shouldReduceMotion && !origin?.fromButton;
-  const submittedVehicleLabel = TELEPORTATION_METHODS.find(m => m.id === submittedVehicle)?.name;
+  const lifting = showWarpLoader && !shouldReduceMotion && !origin?.fromButton;
   const startBookingPersistence = async () => {
     const bookingData = {
       listing_id: listing.id,
@@ -427,25 +421,13 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
       setOrigin(warpOrigin(
         selectedTeleportation,
         button,
-        vehicleVideoRefs.current[selectedTeleportation],
-        recapIcon.current
+        vehicleVideoRefs.current[selectedTeleportation]
       ));
       primeWarpAudio();
     }
-    setSubmittedVehicle(selectedTeleportation);
     setPlayingVideoId(null);
     setPhase('departing');
     void startBookingPersistence();
-  };
-
-  const handleReplayWarp = (button: HTMLButtonElement) => {
-    replayButton.current = button;
-    if (!shouldReduceMotion) {
-      const miniature = arrival.current?.querySelector<HTMLElement>('.vehicle-charm-viewport');
-      setOrigin(warpOrigin(selectedTeleportation, button, miniature ?? null));
-      primeWarpAudio();
-    }
-    setPhase('replay');
   };
 
   const shareUrl = getShareUrl();
@@ -536,15 +518,14 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
             origin={origin}
             onArrival={() => setPhase('arriving')}
             listingTitle={listing.title}
-            listingDate={eraOrDate}
-            destinationBgColor={confirmationBgColor}
+            onReveal={opacity => arrival.current?.style.setProperty('--reveal', String(opacity))}
             reducedMotion={shouldReduceMotion}
             onComplete={() => setPhase('confirmed')}
           />
         )}
 
         {showArrival && (
-          <div ref={arrival} inert={showWarpLoader}>
+          <div ref={arrival} inert={showWarpLoader} className={showWarpLoader ? 'arrival-reveal' : undefined}>
             <BookingConfirmation
               title={listing.title}
               location={eraOrDate}
@@ -555,19 +536,13 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
               style={{ backgroundColor: confirmationBgColor }}
               onLogoClick={() => navigate('/')}
               onShareClick={() => setShowShareModal(true)}
-              onReplayWarp={handleReplayWarp}
-              vehicleMethod={selectedTeleportation}
-              onSwitchVehicle={(next) => setSelectedTeleportation(next)}
-              vehicleLabel={submittedVehicleLabel}
               status={bookingStatus}
-              deferCharm={showWarpLoader}
-              className={phase === 'replay' && !origin?.fromButton && !shouldReduceMotion ? 'charm-lifting' : ''}
               queuePosition={queuePosition}
             />
           </div>
         )}
 
-        {!showArrival && (
+        {phase !== 'confirmed' && (
           <motion.div
             inert={showWarpLoader}
             key="form"
@@ -1431,18 +1406,6 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
                 </div>
               </div>
 
-              {/* Keep the selected vehicle beside the CTA on stacked layouts. */}
-              <div className="checkout-recap">
-                <img
-                  ref={recapIcon}
-                  style={{ visibility: lifting ? 'hidden' : 'visible' }}
-                  alt=""
-                  src={selectedVehicleObj?.icon}
-                  width={44}
-                  height={44}
-                />
-                <span>Via {selectedVehicleObj?.name}</span>
-              </div>
               <motion.button
                 type="button"
                 className="checkout-confirm"

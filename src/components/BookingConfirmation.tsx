@@ -2,15 +2,11 @@ import { ArrivalBackdrop } from './ArrivalBackdrop';
 import React, { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useDeviceType } from '../hooks/use-mobile';
-import { InteractiveVehicleCharm } from './warp/InteractiveVehicleCharm';
-import type { TeleportationMethodId } from './warp/types';
 
 export type BookingStatus = 'pending' | 'saved' | 'offline' | 'error';
 
 interface BookingConfirmationProps {
   status?: BookingStatus;
-  /** Keep the illustration until the full-screen WebGL renderer has released the GPU. */
-  deferCharm?: boolean;
   className?: string;
   style?: React.CSSProperties;
   title?: string;
@@ -26,23 +22,9 @@ interface BookingConfirmationProps {
     image?: string;
   };
   onShareClick?: () => void;
-  /** Optional handler to replay the chosen vehicle's 3D warp sequence */
-  onReplayWarp?: (button: HTMLButtonElement) => void;
-  /** Chosen teleportation vehicle ID for the interactive 3D miniature charm */
-  vehicleMethod?: TeleportationMethodId;
-  /** Optional handler to switch teleportation vehicle directly from confirmation */
-  onSwitchVehicle?: (method: TeleportationMethodId) => void;
-  /** Chosen teleportation vehicle label */
-  vehicleLabel?: string;
   /** Queue position for this listing (e.g. "You're number 747 on the waiting list") — shown in title area when > 0 */
   queuePosition?: number | null;
 }
-
-const CHARM_SWITCHER_OPTIONS: Array<{ id: TeleportationMethodId; shortLabel: string }> = [
-  { id: 'delorean', shortLabel: 'DeLorean' },
-  { id: 'tardis', shortLabel: 'TARDIS' },
-  { id: 'time-stone', shortLabel: 'Time Stone' },
-];
 
 export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
   className = '',
@@ -57,13 +39,8 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
   topBanner,
   sharedLayoutIds,
   onShareClick,
-  onReplayWarp,
-  vehicleMethod,
-  onSwitchVehicle,
-  vehicleLabel,
   queuePosition = null,
   status = 'saved',
-  deferCharm = false,
 }) => {
   const waiting =
     queuePosition != null && queuePosition > 0
@@ -78,7 +55,7 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
   const statusDetail = {
     saved: "We're sending your time coordinates to the host and securing your arrival window. We'll email you when everything lines up.",
     pending: 'Your request is still in progress. Your place will appear here once it’s confirmed.',
-    offline: 'This is a local preview of your trip. You can replay the warp below.',
+    offline: 'This is a local preview of your trip.',
     error: 'Please check your connection and return to the listing to try again.',
   }[status];
   const [isShareHovered, setIsShareHovered] = useState(false);
@@ -357,19 +334,6 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
               >
                 {price}
               </span>
-              {vehicleLabel && (
-                <span
-                  style={{
-                    color: 'rgba(113, 113, 113, 1)',
-                    fontSize: 12,
-                    fontWeight: 400,
-                    lineHeight: 1.25,
-                    marginTop: px(2),
-                  }}
-                >
-                  Via {vehicleLabel}
-                </span>
-              )}
             </div>
           </section>
         </motion.div>
@@ -473,77 +437,6 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
             </motion.p>
           </div>
 
-          {vehicleMethod && (
-            <motion.div
-              variants={{
-                hidden: { opacity: 0, y: shouldReduceMotion ? 0 : 10 },
-                visible: {
-                  opacity: 1,
-                  y: 0,
-                  transition: {
-                    duration: shouldReduceMotion ? 0 : 0.34,
-                    ease: [0.22, 1, 0.36, 1],
-                  },
-                },
-              }}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '10px',
-              }}
-            >
-              <InteractiveVehicleCharm
-                key={vehicleMethod}
-                method={vehicleMethod}
-                deferred={deferCharm}
-                reducedMotion={shouldReduceMotion}
-              />
-              {onSwitchVehicle && (
-                <div
-                  role="group"
-                  aria-label="Choose a vehicle to replay"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  {CHARM_SWITCHER_OPTIONS.map((opt) => {
-                    const active = opt.id === vehicleMethod;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => onSwitchVehicle(opt.id)}
-                        style={{
-                          cursor: 'pointer',
-                          padding: '7px 11px',
-                          borderRadius: '9999px',
-                          border: active
-                            ? '1px solid rgba(30, 30, 30, 0.85)'
-                            : '1px solid rgba(30, 30, 30, 0.14)',
-                          backgroundColor: active
-                            ? 'rgba(30, 30, 30, 0.92)'
-                            : 'rgba(255, 255, 255, 0.56)',
-                          color: active ? '#ffffff' : 'rgba(30, 30, 30, 0.78)',
-                          fontSize: '12px',
-                          fontWeight: 500,
-                          fontFamily: '"Figtree", sans-serif',
-                          letterSpacing: '-0.01em',
-                          transition: 'all 180ms ease',
-                        }}
-                      >
-                        {opt.shortLabel}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </motion.div>
-          )}
-
           <motion.div
             variants={{
               hidden: { opacity: 0, y: shouldReduceMotion ? 0 : 8 },
@@ -596,38 +489,6 @@ export const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
                 Share
               </span>
             </button>
-            {onReplayWarp && (
-              <button
-                type="button"
-                onClick={event => onReplayWarp(event.currentTarget)}
-                style={{
-                  cursor: 'pointer',
-                  flex: '0 0 auto',
-                  height: px(54),
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  padding: '25px 24px',
-                  backgroundColor: 'rgba(255, 255, 255, 0.72)',
-                  border: '1px solid rgba(30, 30, 30, 0.16)',
-                  borderRadius: buttonRadiusPx,
-                  transition: 'all 0.2s ease',
-                }}
-                aria-label="Replay warp sequence"
-              >
-                <span
-                  style={{
-                    color: 'rgba(30, 30, 30, 1)',
-                    fontSize: '16px',
-                    fontWeight: 500,
-                    lineHeight: px(24),
-                    letterSpacing: '-0.2px',
-                  }}
-                >
-                  Replay warp
-                </span>
-              </button>
-            )}
           </motion.div>
         </motion.section>
       </main>

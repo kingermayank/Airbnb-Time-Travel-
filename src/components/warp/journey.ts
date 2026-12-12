@@ -8,22 +8,19 @@ export const ease = (p: number, a: number, b: number) => {
 };
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
-export const LIFT_MS = 500;
+export const LIFT_MS = 400;
 export const CAMERA_DISTANCE = 38;
 export const BOX_FOV = 4.92;
-// A shared 30 Hz time base keeps the live camera, fallback sequence and foley in step.
-// The car gets an extra second for the move from the instruments to the rear deck.
+export const BEACON_Y = 1.684;
+export const BOX_PIVOT = 0.89;
+export const STONE_ASPECT = 0.795;
+
+// The camera, transparent fallback frames and stereo mix all sample this clock.
+// The last few ticks are reserved for clearing the glass over the real waitlist.
 export const RIDES = {
-  delorean: { ticks: 135, frames: 120, arrival: 0.77, settled: 0.965, tap: 0.374, overscan: 0.625 },
-  tardis: { ticks: 108, frames: 90, arrival: 0.657, settled: 0.921, tap: 0.196, overscan: 1 },
-  'time-stone': {
-    ticks: 108,
-    frames: 90,
-    arrival: 0.583,
-    settled: 0.823,
-    tap: 0.562,
-    overscan: 0.4,
-  },
+  delorean: { ticks: 90, frames: 79, reveal: 0.705, settled: 0.936, tap: 0.222, overscan: 0.625 },
+  tardis: { ticks: 90, frames: 76, reveal: 0.69, settled: 0.909, tap: 0.131, overscan: 1 },
+  'time-stone': { ticks: 90, frames: 72, reveal: 0.565, settled: 0.888, tap: 0.556, overscan: 0.4 },
 };
 export const durationMs = (method: TeleportationMethodId) => RIDES[method].ticks * (1000 / 30);
 export const modelExit = (method: TeleportationMethodId) =>
@@ -31,103 +28,78 @@ export const modelExit = (method: TeleportationMethodId) =>
 
 export const fit = (method: TeleportationMethodId, aspect: number, p: number) => {
   if (method === 'delorean') {
-    const exhaust = ease(p, 0.647, 0.759) * (1 - ease(p, 0.777, 0.842));
-    const outside = Math.min(1, aspect / (1.13 + 0.37 * exhaust));
-    const gauges = ease(p, 0.279, 0.367) * (1 - ease(p, 0.47, 0.527));
-    const interior = Math.max(1, aspect / 2) * mix(1, Math.min(1, aspect / 0.458), gauges);
-    return mix(outside, interior, ease(p, 0.117, 0.265) * (1 - ease(p, 0.596, 0.688)));
+    const exhaust = ease(p, 0.49, 0.7) * (1 - ease(p, 0.748, 0.86));
+    return Math.min(1, aspect / (1.13 + 0.38 * exhaust));
   }
   if (method === 'tardis') {
-    const width = mix(0.836, 1.15, ease(p, 0.2, 0.362));
-    return mix(Math.min(1, aspect / width), 1, ease(p, 0.52, 0.733));
+    const width = mix(0.836, 1.126, ease(p, 0.124, 0.313));
+    return mix(Math.min(1, aspect / width), 1, ease(p, 0.64, 0.802));
   }
-  return mix(Math.min(1, aspect / 0.795), Math.max(1, aspect / 1.48), ease(p, 0.565, 0.73));
+  return Math.min(1, aspect / STONE_ASPECT);
 };
 
-// A continuous tracking shot. Enter through the driver's door, follow the
-// speedometer to 88, then clear the windshield and let the car pass underneath.
+// Traverse one side of the body without crossing the roof or the door sweep.
+// Hold a rear three-quarter view through ignition. Then the car outruns the
+// trailing camera, pulling the vanishing point back to the centre.
 export function drive(p: number) {
-  const t = p / 0.712;
-  const pan = ease(t, 0.102, 0.368);
-  const angle = 0.56 + 1.04 * pan;
-  const entry = ease(t, 0.178, 0.529);
-  const seat = ease(t, 0.314, 0.532);
-  const portrait = 1 - ease(t, 0.101, 0.318);
-  const radius = (6.28 + 4.55 * portrait - 0.14 * Math.sin(Math.PI * pan)) * (1 - entry) ** 1.63;
-  const cabinYaw = 0.56 + 0.995 * pan + (Math.PI - 1.555) * seat;
-  const through = ease(p, 0.485, 0.55);
-  const overhead = ease(p, 0.506, 0.605);
-  const behind = ease(p, 0.523, 0.698);
-  const settle = ease(p, 0.596, 0.732);
-  const launch = ramp(p, 0.755, 0.894);
-  const arc = ease(p, 0.531, 0.667) * (1 - ease(p, 0.765, 0.861));
-  const x = 0.23 * entry + radius * Math.sin(angle) - 0.21 * through - 2.18 * arc;
-  const y =
-    0.73 +
-    0.141 * portrait +
-    0.903 * (1 - entry) ** 1.37 -
-    0.066 * entry * (1 - seat) +
-    0.025 * through +
-    1.4 * overhead -
-    1.168 * settle;
-  const z =
-    -0.104 * entry +
-    radius * Math.cos(angle) +
-    0.493 * through -
-    4.067 * behind -
-    0.391 * settle -
-    29 * launch ** 2.35;
-
-  // Keep the hood, roof and deck in sequence under the focal point.
-  const dz = 1.06 - 1.89 * behind - z;
-  const dx = -x - 0.092 * arc + 0.194 * ease(p, 0.677, 0.759) * (1 - ease(p, 0.772, 0.841));
-  const pitch = mix(
-    -0.156 + 0.053 * portrait + 0.1 * entry - 0.387 * seat,
-    Math.atan2(0.581 - 0.069 * settle - y, Math.hypot(dx, dz)),
-    through
-  );
-  const yaw = cabinYaw + through * Math.atan2(dx, dz);
-  const fov =
-    (2 * Math.atan((Math.tan((13 * Math.PI) / 180) * 6.28) / (6.28 + 4.55 * portrait)) * 180) /
-      Math.PI +
-    35 * entry -
-    35 * behind +
-    8 * launch;
-  const speed = Math.min(88, Math.floor(89 * ease(p, 0.315, 0.462)));
-  const ignition = ease(p, 0.658, 0.735);
-  return { x, y, z, pitch, yaw, fov, speed, ignition, launch };
+  const orbit = ease(p, 0.013, 0.606);
+  const side = Math.sin(Math.PI * orbit);
+  const rear = ease(p, 0.303, 0.651);
+  const ignition = ease(p, 0.563, 0.653);
+  const launch = ramp(p, 0.714, 0.886);
+  const away = ease(p, 0.717, 0.851);
+  const angle = 0.56 + 1.98 * orbit + (Math.PI - 2.54) * ease(p, 0.511, 0.741);
+  const radius = 10.83 - 6.15 * ease(p, 0.025, 0.635);
+  const x = radius * Math.sin(angle);
+  const y = 1.774 + 0.413 * side - 0.209 * rear - 0.026 * ignition;
+  const distance = 37 * launch ** 2.44;
+  const z = radius * Math.cos(angle) - distance;
+  const focusX = -0.161 * ignition * (1 - ease(p, 0.638, 0.742));
+  const focusY = 0.655 - 0.171 * ease(p, 0.06, 0.33) + 0.037 * rear;
+  const focusZ = -0.569 * rear;
+  const yaw = Math.atan2(x - focusX, z - focusZ);
+  const pitch = Math.atan2(focusY - y, Math.hypot(x - focusX, z - focusZ));
+  const frameHeight =
+    2.9 - 0.197 * side - 0.598 * rear - 0.115 * ignition + 0.063 * ease(p, 0.595, 0.728);
+  const fov = (360 / Math.PI) * Math.atan(frameHeight / (2 * radius)) + 8 * away;
+  return { x, y, z, pitch, yaw, fov, ignition, distance };
 }
 
-// The box stays readable for one lamp pulse, banks into a helix, then
-// travels a shorter distance per turn as the orbit closes at the centre.
+// The box leans into a rising turn, rolls over the top, swings closer on the
+// near side and dives through its own spiral. Rotation is about the body,
+// independent of the orbit, so the lamp can lead and trail it in turn.
 export function flight(p: number) {
-  const lift = ease(p, 0.06, 0.248);
-  const turn = ramp(p, 0.136, 0.822);
-  const phase = 2 * Math.PI * (0.68 * turn + 1.77 * turn * turn);
-  const radius = 0.918 * ease(p, 0.16, 0.353) * (1 - ease(p, 0.38, 0.817));
-  const x = -radius * Math.sin(phase);
-  const y = 0.078 + 0.16 * lift + 0.883 * radius * Math.cos(phase) - 0.276 * turn;
-  const z = -3.8 * turn ** 2 + 0.44 * radius * Math.cos(phase);
-  const bank = -0.18 * lift + (phase - Math.PI * 0.47) * ease(p, 0.177, 0.374);
-  const yaw = 0.705 - 0.57 * lift + 0.741 * phase;
-  const pitch = 0.23 - 0.28 * lift + 0.365 * Math.sin(phase) * turn + 0.621 * turn ** 2;
-  const size =
-    (1.004 + 0.045 * lift) * (1 - 0.34 * ease(p, 0.215, 0.424) - 0.66 * ease(p, 0.422, 0.812));
-  const pulse = Math.sin(Math.PI * (3.64 * p + 1.76 * p * p)) ** 4;
+  const lift = ease(p, 0.024, 0.214);
+  const turn = ramp(p, 0.17, 0.829);
+  const phase = 2 * Math.PI * (1.13 * turn * (1 - Math.exp(-turn * 19)) + 1.021 * turn ** 2);
+  const orbit = ease(p, 0.135, 0.302);
+  const near = Math.exp(-(((p - 0.573) / 0.085) ** 2));
+  const dive = ease(p, 0.576, 0.829);
+  const radius = orbit * (0.831 - 0.356 * ease(p, 0.311, 0.506) + 0.146 * near) * (1 - dive);
+  const x = radius * Math.cos(phase - 0.85);
+  const y = 0.078 + 0.165 * lift - 0.246 * orbit + radius * 0.763 * Math.sin(phase - 0.85);
+  const z = -1.77 * orbit + 2.94 * near - 4.72 * dive;
+  const bank = -0.17 * lift + (phase - 1.732 + 0.264 * Math.sin(phase)) * ease(p, 0.184, 0.379);
+  const yaw = 0.705 - 0.594 * lift + 0.632 * phase;
+  const pitch = 0.23 - 0.275 * lift + 0.412 * Math.sin(phase * 0.872) * orbit + 0.438 * dive;
+  const size = (1.004 + 0.073 * lift - 0.573 * ease(p, 0.19, 0.464) + 0.248 * near) * (1 - dive);
+  const pulse = Math.sin(Math.PI * (3.5 * p + 1.65 * p * p)) ** 4;
   return { x, y, z, pitch, bank, yaw, size, pulse };
 }
 
-// The emerald cabochon has a 0.124 unit girdle and a 0.129 high crown.
-// Travel the last few millimetres on a real lens axis for the final reveal.
 export function stoneCamera(p: number) {
   const focus = ease(p, 0.143, 0.467);
   const portrait = 6.8 / (0.91 + 1.68 * focus + 0.48 * ease(p, 0.391, 0.65));
-  return mix(portrait, 0.175, ease(p, 0.526, 0.835));
+  return mix(portrait, 0.431, ease(p, 0.527, 0.816));
 }
 
-// Aperture radius in viewport diagonals. The opening is entirely inside the
-// jewel until the camera is so close that its bezel is outside the viewport.
+// Project the actual GLB girdle (radius .124, z .057 + .013 lift) through
+// the 26 degree lens. All aperture measurements are in fitted view heights.
+export function jewelRadius(p: number) {
+  return 0.124 / (2 * Math.tan((13 * Math.PI) / 180) * (stoneCamera(p) - 0.07));
+}
+
 export function aperture(p: number) {
-  const t = ramp(p, 0.643, 0.822);
-  return 0.011 * ease(p, 0.624, 0.688) + 0.138 * t ** 2 + 0.43 * t ** 4;
+  const t = ramp(p, 0.564, 0.775);
+  return jewelRadius(p) * (0.31 * ease(t, 0, 0.37) + 0.839 * t ** 1.86);
 }

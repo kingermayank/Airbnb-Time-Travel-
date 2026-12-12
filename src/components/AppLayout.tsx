@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { Header } from '../design-system';
 import { HeaderRightSlotWithUserMenu } from './HeaderRightSlotWithUserMenu';
 import { PORTAL_ICON_URL, MINDSCAPES_ICON_URL } from '../design-system/patterns/Header/header-nav-assets';
@@ -15,6 +15,7 @@ export function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const isHome = location.pathname === '/';
+  const checkout = useMatch('/listing/:slug/confirm');
   const hideHeader = useHideHeader();
   const [showHomeScrollDivider, setShowHomeScrollDivider] = useState(false);
 
@@ -69,7 +70,8 @@ export function AppLayout() {
           position: 'relative',
           flex: 1,
           minHeight: 0,
-          isolation: 'isolate',
+          // Let the fixed arrival page crossfade over the sticky header.
+          isolation: checkout ? 'auto' : 'isolate',
         }}
       >
         <DistortTransitionOutlet />

@@ -1,6 +1,6 @@
 /**
  * The three original stereo cues are made by scripts/warp_foley.py.
- * Each has a shared first half-second for the selection lifting off the page,
+ * Each has a shared opening for the selection lifting off the page,
  * followed by the camera move. Start the two sections independently so a
  * slow model load cannot move the latch, lamp or jewel sound ahead of the shot.
  */
@@ -46,7 +46,7 @@ export function preloadWarpAudio(method: TeleportationMethodId) {
 let context: AudioContext | undefined;
 let idle: number | undefined;
 
-// Only called by Confirm and Replay, inside the actual user gesture.
+// Called by Confirm, inside the actual user gesture.
 export function primeWarpAudio() {
   try {
     window.clearTimeout(idle);
@@ -105,7 +105,7 @@ export function startWarpAudio(method: TeleportationMethodId): WarpAudioControll
         for (const node of sources) node.stop(ctx.currentTime + 0.055);
       }
       window.setTimeout(() => master.disconnect(), letRing ? 900 : 90);
-      // Allow an immediate replay to reuse the unlocked device.
+      // Let the release finish before returning the audio device.
       idle = window.setTimeout(() => {
         if (context !== ctx) return;
         context = undefined;
@@ -113,128 +113,4 @@ export function startWarpAudio(method: TeleportationMethodId): WarpAudioControll
       }, 1500);
     },
   };
-}
-
-function playSoftThud(
-  ctx: BaseAudioContext,
-  dest: AudioNode,
-  time: number,
-  freq = 115,
-  gainPeak = 0.14
-) {
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(freq, time);
-  osc.frequency.exponentialRampToValueAtTime(38, time + 0.12);
-  g.gain.setValueAtTime(0.0001, time);
-  g.gain.linearRampToValueAtTime(gainPeak, time + 0.012);
-  g.gain.exponentialRampToValueAtTime(0.0001, time + 0.14);
-  osc.connect(g);
-  g.connect(dest);
-  osc.start(time);
-  osc.stop(time + 0.16);
-}
-
-function playMechanicalClick(
-  ctx: BaseAudioContext,
-  dest: AudioNode,
-  time: number,
-  pitch = 1400,
-  gainPeak = 0.09
-) {
-  const osc = ctx.createOscillator();
-  const g = ctx.createGain();
-  osc.type = 'triangle';
-  osc.frequency.setValueAtTime(pitch, time);
-  osc.frequency.exponentialRampToValueAtTime(pitch * 0.42, time + 0.038);
-  g.gain.setValueAtTime(0.0001, time);
-  g.gain.linearRampToValueAtTime(gainPeak, time + 0.004);
-  g.gain.exponentialRampToValueAtTime(0.0001, time + 0.045);
-  osc.connect(g);
-  g.connect(dest);
-  osc.start(time);
-  osc.stop(time + 0.055);
-}
-
-function playWarmChime(
-  ctx: BaseAudioContext,
-  dest: AudioNode,
-  time: number,
-  notes: number[],
-  duration = 0.75,
-  gainEach = 0.036
-) {
-  notes.forEach((freq, idx) => {
-    const t = time + idx * 0.035;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, t);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(gainEach, t + 0.028);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-    osc.connect(g);
-    g.connect(dest);
-    osc.start(t);
-    osc.stop(t + duration + 0.04);
-  });
-}
-
-/**
- * Play a tiny, delightful tactile micro-sound when clicking the interactive 3D charm.
- */
-export function playMiniSpellSound(method: TeleportationMethodId, active: boolean) {
-  if (typeof window === 'undefined' || getMuteState()) return;
-  const AudioCtx =
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!AudioCtx) return;
-
-  try {
-    const ctx = new AudioCtx();
-    const master = ctx.createGain();
-    master.gain.setValueAtTime(0.42, ctx.currentTime);
-    master.connect(ctx.destination);
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-
-    const now = ctx.currentTime;
-    if (method === 'delorean') {
-      playMechanicalClick(ctx, master, now, active ? 1150 : 840, 0.11);
-      playSoftThud(ctx, master, now + 0.04, active ? 120 : 95, 0.1);
-      if (active) playWarmChime(ctx, master, now + 0.08, [587.33, 880], 0.35, 0.025);
-    } else if (method === 'tardis') {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(160, now);
-      osc.frequency.exponentialRampToValueAtTime(240, now + 0.16);
-      osc.frequency.exponentialRampToValueAtTime(135, now + 0.36);
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(0.09, now + 0.14);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
-      osc.connect(g);
-      g.connect(master);
-      osc.start(now);
-      osc.stop(now + 0.4);
-      playWarmChime(ctx, master, now + 0.06, [440, 659.25], 0.42, 0.026);
-    } else {
-      playMechanicalClick(ctx, master, now, 1700, 0.06);
-      playMechanicalClick(ctx, master, now + 0.06, 2100, 0.055);
-      playWarmChime(
-        ctx,
-        master,
-        now + 0.09,
-        active ? [554.37, 739.99, 1108.73] : [493.88, 369.99],
-        0.45,
-        0.028
-      );
-    }
-
-    window.setTimeout(() => {
-      ctx.close().catch(() => {});
-    }, 900);
-  } catch {
-    // ignore
-  }
 }

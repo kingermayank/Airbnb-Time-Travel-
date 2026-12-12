@@ -1,7 +1,8 @@
 """1985 time machine equipment. Dimensions are relative to the mini DMC chassis."""
 
-from math import sin, cos, tau
-from craft import loft, spline, tube, joint
+from math import cos, sin, tau
+
+from craft import joint, loft, spline, tube
 
 
 def install(root, paint, box, rubber, shadow, nickel):
@@ -52,6 +53,9 @@ def install(root, paint, box, rubber, shadow, nickel):
 
     # The actual vents are open at the rear. The outer side plates taper
     # forward onto the deck. Three thin shelves divide four dark cells.
+    # A shutter hinges at the top of each outlet. It can travel back
+    # over the lip without clipping its neighbour or the central web.
+    blade = paint("Exhaust shutters", (0.112, 0.109, 0.105), 0.38, 0.57)
     panel("Service shelf", (0, 0.808, 0.761), (0.727, 0.484, 0.071), iron, 0.015)
     panel("Plate visor", (0, 1.109, 0.593), (0.317, 0.227, 0.046), iron, 0.012)
     for s in (-1, 1):
@@ -104,6 +108,26 @@ def install(root, paint, box, rubber, shadow, nickel):
                     0.005,
                 )
             else:
+                side = "L" if s < 0 else "R"
+                hinge = joint(f"Shutter{side}{j}", rack, (cx, 1.253, z + 0.098))
+                box(
+                    "Exhaust shutter",
+                    (0.231, 0.014, 0.089),
+                    (0, 0, -0.044),
+                    blade,
+                    0.004,
+                    3,
+                    parent=hinge,
+                )
+                box(
+                    "Shutter roll",
+                    (0.225, 0.007, 0.009),
+                    (0, 0.006, -0.082),
+                    iron,
+                    0.003,
+                    3,
+                    parent=hinge,
+                )
                 panel("Outlet vane", (cx, 1.189, z), (0.24, 0.13, 0.012), iron, 0.003)
                 panel(
                     "Folded lip",
@@ -255,20 +279,33 @@ def install(root, paint, box, rubber, shadow, nickel):
                 0.009,
                 (0, s * angle, 0),
             )
-        # Return behind the rocker moulding so the nose and wheel
-        # arches keep the smooth finish of the original illustration.
-        pipe(
-            "Feed behind sill",
-            [
-                (0.526, 0.514, 0.547),
-                (0.521, 0.414, 0.419),
-                (0.514, 0.345, 0.209),
-                (0.462, 0.19, 0.195),
-            ],
-            0.011,
-            rubber,
-            s,
-        )
+        # Continuously sleeve the return from the shoulder into the rocker.
+        feed = [
+            (0.515, 0.544, 0.614),
+            (0.531, 0.463, 0.492),
+            (0.548, 0.396, 0.362),
+            (0.546, 0.367, 0.232),
+            (0.502, 0.322, 0.187),
+            (0.47, 0.237, 0.189),
+        ]
+        pipe("Feed behind sill", feed, 0.014, rubber, s)
+        for offset, material in [(-0.007, copper), (0.005, leads[0])]:
+            pipe(
+                "Feed wire",
+                [(x + 0.013, y + offset, z) for x, y, z in feed],
+                0.004,
+                material,
+                s,
+            )
+        for x, y, z in feed[1:-2]:
+            panel(
+                "Loom collar",
+                (s * x, y, z),
+                (0.041, 0.045, 0.014),
+                nickel,
+                0.004,
+                (0.38, 0, 0),
+            )
     panel("Roof clasp", (0, 0.456, 0.903), (0.149, 0.094, 0.056), aluminium, 0.008)
     for s in (-1, 1):
         for y in (0.427, 0.48):

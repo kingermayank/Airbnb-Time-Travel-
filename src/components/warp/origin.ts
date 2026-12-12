@@ -14,16 +14,15 @@ const heightRatio = {
 export function warpOrigin(
   method: TeleportationMethodId,
   button: HTMLElement,
-  ...images: (HTMLElement | null)[]
+  image?: HTMLElement | null
 ): WarpOrigin {
   const { innerHeight: h, innerWidth: w } = window;
-  const visible = images.find(image => {
-    if (!image) return false;
-    const { x, y, width, height } = image.getBoundingClientRect();
-    const hit = document.elementFromPoint(x + width / 2, y + height / 2);
-    return !!hit && (image.contains(hit) || hit.contains(image));
-  });
-  const rect = (visible ?? button).getBoundingClientRect();
+  const artwork = image?.getBoundingClientRect();
+  const hit =
+    artwork &&
+    document.elementFromPoint(artwork.x + artwork.width / 2, artwork.y + artwork.height / 2);
+  const visible = artwork && image && hit && (image.contains(hit) || hit.contains(image));
+  const rect = visible ? artwork : button.getBoundingClientRect();
   const size = visible ? rect.height * heightRatio[method] : 24;
   return {
     x: rect.x + (rect.width - w) / 2,

@@ -1,7 +1,7 @@
 import { useMemo, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { flight } from './journey';
+import { BEACON_Y, BOX_PIVOT, flight } from './journey';
 import type { VehicleAnimationState } from './VehicleModel3D';
 
 // One short exposure of the lantern. Pre-sampling its path makes the trail
@@ -13,7 +13,7 @@ function ribbon() {
   const steps = 240;
   const lantern = (t: number) => {
     const { x, y, z, pitch, yaw, bank, size } = flight(t);
-    const point = new THREE.Vector3(0, 0.794 * size, 0).applyEuler(
+    const point = new THREE.Vector3(0, (BEACON_Y - BOX_PIVOT) * size, 0).applyEuler(
       new THREE.Euler(pitch, yaw, bank, 'ZXY')
     );
     return point.add(new THREE.Vector3(x, y, z));
@@ -23,10 +23,10 @@ function ribbon() {
       center = lantern(t);
     const tangent = lantern(t + 0.001).sub(lantern(t - 0.001));
     const normal = new THREE.Vector3(-tangent.y, tangent.x, 0).normalize();
-    const w = 0.127 * flight(t).size + 0.014;
+    const w = 0.174 * flight(t).size + 0.009;
     for (const side of [-1, 1]) {
       vertices.push(center.x + side * normal.x * w, center.y + side * normal.y * w, center.z);
-      uv.push(t, side);
+      uv.push(t, side, flight(t).pulse);
     }
     const k = i * 2;
     if (i > 0) indices.push(k - 2, k - 1, k, k, k - 1, k + 1);
@@ -47,7 +47,7 @@ export function LanternTrail({ stateRef }: { stateRef: MutableRefObject<VehicleA
     <mesh>
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[vertices, 3]} />
-        <bufferAttribute attach="attributes-uv" args={[uv, 2]} />
+        <bufferAttribute attach="attributes-exposure" args={[uv, 3]} />
         <bufferAttribute attach="index" args={[indices, 1]} />
       </bufferGeometry>
       <shaderMaterial
@@ -57,21 +57,27 @@ export function LanternTrail({ stateRef }: { stateRef: MutableRefObject<VehicleA
         forceSinglePass
         uniforms={uniforms}
         vertexShader={`
-      varying vec2 point;
+      attribute vec3 exposure;
+      varying vec3 point;
       void main(){
-        point = uv;
+        point = exposure;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`}
         fragmentShader={`
-      varying vec2 point;
+      varying vec3 point;
       uniform float progress;
       void main(){
         float t=progress-point.x;
-        if(t<0. || t>.247) discard;
-        float power=(1.-smoothstep(.005,.247,t))*smoothstep(.18,.335,point.x)*(1.-smoothstep(.71,.812,progress));
-        float line=exp(-point.y*point.y*65.);
-        float halo=exp(-point.y*point.y*4.);
-        gl_FragColor=vec4(mix(vec3(.964,.586,.176),vec3(1.,.995,.87),line),power*(.61*line+.303*halo));
+        // A 210 ms exposure. A dim afterimage stays attached to the bulb
+        // while the brightest streaks carry only the pulse that emitted them.
+        if(t<0. || t>.07) discard;
+        float shutter=1.-smoothstep(0.,.07,t);
+        float power=shutter*(.33+.67*pow(point.z,.58))*smoothstep(.193,.277,point.x);
+        float r=point.y/(.49+.51*shutter);
+        float line=exp(-r*r*51.);
+        float halo=exp(-r*r*4.8);
+        vec3 blue=mix(vec3(.105,.514,1.),vec3(.954,1.,1.),line);
+        gl_FragColor=vec4(blue,power*(.831*line+.596*halo));
       }`}
       />
     </mesh>

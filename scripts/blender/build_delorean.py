@@ -67,7 +67,9 @@ def add_lofted_section(name, slices, mat, bevel_width=0.022, segments=3, parent=
     from craft import loft
 
     loops = []
-    for y, w, t, base, top in slices:
+    rear = name == "RearFastback"
+    cut = door_rear if rear else door_front
+    for index, (y, w, t, base, top) in enumerate(slices):
         # Rounded fender shoulders and a continuous crown over the bonnet.
         half = [
             (w - 0.054, base),
@@ -80,9 +82,17 @@ def add_lofted_section(name, slices, mat, bevel_width=0.022, segments=3, parent=
             (t - 0.038, top),
             (t - 0.095, top + 0.003),
         ]
-        loops.append(
-            [(x, y, z) for x, z in half] + [(-x, y, z) for x, z in reversed(half)]
-        )
+        # Roll the shoulder out into the upper door seal. Continue the
+        # fender itself up to the door cut, so the reflections stay continuous
+        # over the wheel arches. Only the end ring meets the movable panel.
+        if rear:
+            half.insert(4, (w - 0.037, min(0.562, top - 0.093)))
+        ring = half + [(-x, z) for x, z in reversed(half)]
+        if index == (0 if rear else len(slices) - 1):
+            gap = 0.006 if rear else -0.006
+            loops.append([(x, 0.031 + cut(z - 0.837) + gap, z) for x, z in ring])
+        else:
+            loops.append([(x, y, z) for x, z in ring])
     return loft(name, parent, loops, mat, bevel_width)
 
 
@@ -236,6 +246,17 @@ def build_turbine_wheel(name, location, side_sign, mat_tire, mat_rim, mat_hub, p
     return wheel
 
 
+# Door-edge coordinates in hinge space. The fixed returns and the moving
+# stainless panel share this cut line, including its taper toward the sill.
+def door_front(z):
+    return -0.365 + 0.19 * max(0, -z - 0.254)
+
+
+def door_rear(z):
+    dz = max(0, -z - 0.274)
+    return 0.323 - dz * (0.233 + 0.52 * dz)
+
+
 def build_curved_door_shell(name, s, mat_body, mat_trim, mat_glass, parent):
     from craft import loft, spline
 
@@ -256,8 +277,8 @@ def build_curved_door_shell(name, s, mat_body, mat_trim, mat_glass, parent):
                 for j in range(15) if not face else reversed(range(15)):
                     u = j / 14
                     v = abs(2 * u - 1)
-                    crown = (0.014 if label == "Skin" else 0.009) * (1 - v * v)
-                    tip = max(0, (-z - 0.49) / 0.1)
+                    crown = 0.009 * (1 - v * v)
+                    tip = max(0, (-z - 0.52) / 0.1)
                     ring.append(
                         (
                             s * (x + face * dx + crown),
@@ -285,16 +306,16 @@ def build_curved_door_shell(name, s, mat_body, mat_trim, mat_glass, parent):
     skin(
         "Skin",
         [
-            (0.359, -0.25),
-            (0.38, -0.289),
-            (0.405, -0.342),
-            (0.419, -0.395),
-            (0.414, -0.478),
-            (0.383, -0.555),
-            (0.304, -0.673),
+            (0.354, -0.25),
+            (0.367, -0.289),
+            (0.374, -0.342),
+            (0.378, -0.395),
+            (0.38, -0.477),
+            (0.372, -0.555),
+            (0.354, -0.624),
         ],
-        lambda z: -0.372 + 0.018 * ((z + 0.317) / 0.26) ** 2,
-        lambda z: 0.314 - 0.036 * ((z + 0.31) / 0.25) ** 2,
+        door_front,
+        door_rear,
         0.027,
     )
 
@@ -343,6 +364,24 @@ def build_curved_door_shell(name, s, mat_body, mat_trim, mat_glass, parent):
         parent,
         [surround(0.042, -0.016), surround(0.042, -0.011)],
         mat_glass,
+    )
+    # The small drop glass runs inside the fixed gull-wing window.
+    from craft import tube
+
+    drop = [
+        (-0.212, -0.223),
+        (-0.087, -0.151),
+        (-0.066, -0.146),
+        (0.139, -0.146),
+        (0.157, -0.151),
+        (0.204, -0.223),
+    ]
+    tube(
+        name + "Drop window",
+        parent,
+        spline([(s * (0.241 - 0.43 * z), y, z) for y, z in drop], 5),
+        0.006,
+        mat_trim,
     )
     # An inset reveal returns around the inner face of the glass.
     loft(
@@ -414,11 +453,11 @@ def build_gullwing_door(
     # The folded lower return encloses the upholstered pad and latch.
     sections = []
     for z, x, depth, start, end in [
-        (-0.294, 0.373, 0.036, -0.324, 0.287),
-        (-0.356, 0.401, 0.099, -0.335, 0.288),
-        (-0.455, 0.406, 0.131, -0.331, 0.284),
-        (-0.545, 0.376, 0.113, -0.318, 0.264),
-        (-0.622, 0.327, 0.046, -0.288, 0.231),
+        (-0.294, 0.363, 0.036, -0.324, 0.275),
+        (-0.356, 0.369, 0.075, -0.322, 0.27),
+        (-0.455, 0.373, 0.105, -0.301, 0.235),
+        (-0.545, 0.364, 0.102, -0.288, 0.19),
+        (-0.61, 0.343, 0.06, -0.275, 0.151),
     ]:
         sections.append(
             [
@@ -431,10 +470,59 @@ def build_gullwing_door(
     loft(name + "_Return", pivot, sections, mat_body, 0.016)
     from craft import tube
 
+    # Match the rub strip across both wings and the door, down to the
+    # hollow for the flush handle. All three move with the door pivot.
+    y0, y1 = door_front(-0.477), door_rear(-0.477)
+    tube(
+        name + "Rub strip",
+        pivot,
+        [
+            (
+                s * (0.381 + 0.009 * (1 - (i / 10 - 1) ** 2)),
+                y0 + (y1 - y0) * i / 20,
+                -0.477,
+            )
+            for i in range(21)
+        ],
+        0.011,
+        mat_trim,
+    )
+    add_box(
+        name + "Pull",
+        (0.015, 0.089, 0.026),
+        (s * 0.381, 0.14, -0.493),
+        mat_trim,
+        0.007,
+        4,
+        parent=pivot,
+    )
+    add_box(
+        name + "Grip",
+        (0.018, 0.07, 0.019),
+        (s * 0.381, 0.14, -0.501),
+        mat_body,
+        0.006,
+        3,
+        parent=pivot,
+    )
+    tube(
+        name + "Lock",
+        pivot,
+        [(s * x, 0.236, -0.338) for x in (0.372, 0.382)],
+        0.012,
+        mat_trim,
+    )
+    tube(
+        name + "Barrel",
+        pivot,
+        [(s * x, 0.236, -0.338) for x in (0.382, 0.384)],
+        0.006,
+        mat_body,
+    )
     tube(
         name + "_Latch",
         pivot,
-        [(s * 0.329, y, -0.521) for y in (-0.32, -0.327)],
+        [(s * 0.329, y, -0.521) for y in (-0.285, -0.3)],
         0.013,
         mat_trim,
     )
@@ -548,7 +636,7 @@ def build_delorean():
         (-1.07, 0.54, 0.492, 0.202, 0.507),
         (-0.82, 0.547, 0.497, 0.192, 0.549),
         (-0.57, 0.548, 0.488, 0.19, 0.59),
-        (-0.34, 0.538, 0.48, 0.182, 0.593),
+        (-0.34, 0.538, 0.48, 0.203, 0.593),
     ]
     add_lofted_section(
         "FrontHood", hood_slices, mat_body, bevel_width=0.015, parent=root
@@ -654,7 +742,7 @@ def build_delorean():
 
     # 3. Sleek tapered Fastback Rear Quarter Body (Y: +0.36 -> +1.14)
     rear_slices = [
-        (0.36, 0.535, 0.36, 0.224, 0.854),
+        (0.36, 0.535, 0.387, 0.204, 0.854),
         (0.50, 0.548, 0.39, 0.224, 0.848),
         (0.66, 0.551, 0.422, 0.227, 0.816),
         (0.89, 0.54, 0.448, 0.235, 0.718),
@@ -673,11 +761,11 @@ def build_delorean():
             (0.432, 0.483, 0.794),
             (0.455, 0.553, 0.774),
             (0.474, 0.686, 0.735),
-            (0.483, 0.78, 0.691),
-            (0.485, 0.793, 0.664),
-            (0.486, 0.775, 0.649),
-            (0.482, 0.568, 0.625),
-            (0.478, 0.543, 0.637),
+            (0.501, 0.78, 0.691),
+            (0.507, 0.793, 0.664),
+            (0.51, 0.775, 0.649),
+            (0.496, 0.568, 0.625),
+            (0.493, 0.543, 0.637),
         ]
         loft(
             "QuarterLight",
@@ -1065,8 +1153,8 @@ def build_delorean():
     for sx in (-1, 1):
         add_box(
             f"SideSill_{sx}",
-            (0.112, 0.79, 0.084),
-            (sx * 0.448, 0.02, 0.186),
+            (0.13, 0.876, 0.084),
+            (sx * 0.449, -0.033, 0.186),
             mat_bumper,
             bevel=0.02,
             segments=3,
@@ -1496,17 +1584,16 @@ def build_delorean():
                 cut.object = tool
                 bpy.ops.object.modifier_apply(modifier=cut.name)
             bpy.data.objects.remove(tool, do_unlink=True)
-            for sign in (-1, 1):
-                if (y < 0 and sign < 0) or (y > 0 and sign > 0):
-                    continue
-                add_box(
-                    "Moulding",
-                    (0.021, 0.109, 0.022),
-                    (side * 0.537, y + sign * 0.323, 0.36),
-                    mat_bumper,
-                    0.006,
-                    parent=root,
-                )
+            edge = 0.031 + (door_front if y < 0 else door_rear)(-0.477)
+            arch = -0.492 if y < 0 else 0.404
+            add_box(
+                "Moulding",
+                (0.021, abs(arch - edge) - 0.008, 0.022),
+                (side * 0.537, (arch + edge) / 2, 0.36),
+                mat_bumper,
+                0.006,
+                parent=root,
+            )
     add_box(
         "Light recess",
         (0.907, 0.023, 0.095),

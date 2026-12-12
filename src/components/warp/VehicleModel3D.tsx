@@ -2,7 +2,7 @@ import { CarShadow } from './CarShadow';
 import { LanternTrail } from './LanternTrail';
 import { illuminateEmerald } from './emerald';
 import { RearThrusters } from './RearThrusters';
-import { flight, drive, stoneCamera, ease } from './journey';
+import { flight, drive, stoneCamera, ease, BEACON_Y, BOX_PIVOT } from './journey';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
@@ -27,8 +27,8 @@ function LensGlow({
     const ctx = canvas.getContext('2d')!;
     const falloff = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
     falloff.addColorStop(0, '#fff');
-    falloff.addColorStop(0.18, beacon || headlamp ? '#fff2acbd' : '#85ffb3c9');
-    falloff.addColorStop(0.44, beacon || headlamp ? '#ffac453d' : '#26ff9338');
+    falloff.addColorStop(0.18, beacon ? '#c9f4ffdc' : headlamp ? '#fff2acbd' : '#85ffb3c9');
+    falloff.addColorStop(0.44, beacon ? '#469bff67' : headlamp ? '#ffac453d' : '#26ff9338');
     falloff.addColorStop(1, '#fff0');
     ctx.fillStyle = falloff;
     ctx.fillRect(0, 0, 128, 128);
@@ -40,19 +40,17 @@ function LensGlow({
   useFrame(() => {
     const p = stateRef.current.progress;
     if (ref.current)
-      ref.current.opacity = stateRef.current.interactive
-        ? 0
-        : headlamp
-          ? 0.56 * ease(p, 0.031, 0.083) * (1 - ease(p, 0.128, 0.219))
-          : beacon
-            ? 0.47 * flight(p).pulse
-            : 0.126 * ease(p, 0.375, 0.603) * (1 - ease(p, 0.619, 0.708));
+      ref.current.opacity = headlamp
+        ? 0.56 * ease(p, 0.031, 0.083) * (1 - ease(p, 0.128, 0.219))
+        : beacon
+          ? 0.769 * flight(p).pulse
+          : 0.088 * ease(p, 0.375, 0.548) * (1 - ease(p, 0.549, 0.617));
   });
-  const size = headlamp ? 0.454 : beacon ? 0.46 : 0.43;
+  const size = headlamp ? 0.454 : beacon ? 0.657 : 0.43;
   return (
     <sprite
       position={
-        headlamp ? [headlamp * 0.36, 0.41, 1.233] : beacon ? [0, 1.688, 0] : [0, 0.16, 0.33]
+        headlamp ? [headlamp * 0.36, 0.41, 1.233] : beacon ? [0, BEACON_Y, 0] : [0, 0.16, 0.33]
       }
       scale={[size, size, 1]}
     >
@@ -72,15 +70,6 @@ function LensGlow({
 export interface VehicleAnimationState {
   /** Normalized progress 0..1 when driving a choreographed Design Spell warp */
   progress: number;
-  /** Interactive mode (used on BookingConfirmation 3D miniature charm) */
-  interactive?: boolean;
-  /** Pointer normalized hover coordinates (-1..1) for live studio tilt */
-  pointerX?: number;
-  pointerY?: number;
-  /** Interactive spell toggled / triggered state */
-  spellActive?: boolean;
-  /** Increments on each click to drive one-shot playful impulses */
-  spellPulseCount?: number;
 }
 
 interface VehicleModel3DProps {
@@ -103,11 +92,8 @@ function easeInOutCubic(t: number) {
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 }
 
-/**
- * Safely clone a loaded GLTF scene and all MeshStandardMaterials so multiple instances
- * (e.g., warp stage + confirmation miniature) never mutate shared cached materials.
- */
-function cloneSceneWithMaterials(source: THREE.Object3D, preEnableTransparency = false) {
+// Keep animated materials isolated from the GLTF loader's shared cache.
+function cloneSceneWithMaterials(source: THREE.Object3D) {
   const root = source.clone(true);
   const allMaterials: THREE.MeshStandardMaterial[] = [];
 
@@ -118,10 +104,6 @@ function cloneSceneWithMaterials(source: THREE.Object3D, preEnableTransparency =
       mesh.receiveShadow = true;
       const prepare = (m: THREE.Material) => {
         const cloned = m.clone() as THREE.MeshStandardMaterial;
-        if (preEnableTransparency) {
-          cloned.transparent = true;
-          cloned.depthWrite = true;
-        }
         allMaterials.push(cloned);
         return cloned;
       };
@@ -136,11 +118,6 @@ function cloneSceneWithMaterials(source: THREE.Object3D, preEnableTransparency =
   return { root, allMaterials };
 }
 
-/**
- * Articulated Blender 3D DeLorean DMC-12 with spring-damped gull-wing doors,
- * a driver’s-eye camera path, a sprung latch and animated instruments.
- */
-const DIGITS = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111];
 const DeloreanModel: React.FC<{
   stateRef: React.MutableRefObject<VehicleAnimationState>;
 }> = ({ stateRef }) => {
@@ -148,21 +125,9 @@ const DeloreanModel: React.FC<{
   const groupRef = useRef<THREE.Group>(null);
   const headlightGlowRef = useRef<THREE.PointLight>(null);
 
-  // Smooth interactive spring values
-  const springRef = useRef({
-    doorOpen: 1,
-    rotY: -0.52,
-    rotX: 0.05,
-    wheelSpin: 0,
-    headlightBoost: 0,
-    bounceY: 0,
-    lastPulse: 0,
-  });
-
   const rig = useMemo(() => {
     const { root, allMaterials } = cloneSceneWithMaterials(gltf.scene);
     // A smoke tint keeps the upholstery one value behind the warm steel.
-    // The glass is still transparent when the camera moves through the door.
     for (const mat of allMaterials) {
       if (mat.name === 'Smoked glass') {
         mat.opacity = 0.365;
@@ -175,10 +140,12 @@ const DeloreanModel: React.FC<{
       }
       if (mat.name === 'DeloreanRim') mat.color.multiplyScalar(0.78);
     }
-    const segments = allMaterials.flatMap(material => {
-      const id = /^Speed_(\d)_(\d)/.exec(material.name);
-      return id ? [{ material, digit: Number(id[1]), bit: 1 << Number(id[2]) }] : [];
-    });
+    const shutters = ['L', 'R'].flatMap((side, index) =>
+      Array.from({ length: 4 }, (_, row) => ({
+        joint: root.getObjectByName('Shutter' + side + row),
+        start: 0.473 + 0.017 * (3 - row) + index * 0.008,
+      }))
+    );
     const rails = allMaterials.filter(m => m.name === 'Flux bands');
     const brakes = allMaterials.filter(m => m.name === 'DeloreanTaillight');
     const circuits = allMaterials.filter(m => m.name.startsWith('Circuit '));
@@ -198,20 +165,10 @@ const DeloreanModel: React.FC<{
 
     const wheels = ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR']
       .map(n => root.getObjectByName(n))
-      .filter((o): o is THREE.Object3D => Boolean(o));
+      .filter((o): o is THREE.Object3D => Boolean(o))
+      .map(wheel => ({ wheel, axle: wheel.position.y }));
 
-    const headlightMats: THREE.MeshStandardMaterial[] = [];
-
-    root.traverse(obj => {
-      if ((obj as THREE.Mesh).isMesh) {
-        const mesh = obj as THREE.Mesh;
-        const mat = mesh.material as THREE.MeshStandardMaterial;
-        if (mesh.name.startsWith('Headlight_') || mat.name === 'DeloreanHeadlight') {
-          headlightMats.push(mat);
-        }
-      }
-    });
-
+    const headlightMats = allMaterials.filter(m => m.name === 'DeloreanHeadlight');
     return {
       root,
       allMaterials,
@@ -225,9 +182,7 @@ const DeloreanModel: React.FC<{
       brakes,
       circuits,
       raiseDeck,
-      segments,
-      speedHand: root.getObjectByName('SpeedHand'),
-      tachHand: root.getObjectByName('TachHand'),
+      shutters,
     };
   }, [gltf.scene]);
 
@@ -237,102 +192,54 @@ const DeloreanModel: React.FC<{
     };
   }, [rig]);
 
-  useFrame(({ camera }, rawDelta) => {
-    const dt = Math.min(rawDelta, 0.05);
-    const state = stateRef.current;
+  useFrame(({ camera }) => {
     const group = groupRef.current;
     if (!group) return;
-
-    if (state.interactive) {
-      const sp = springRef.current;
-      // Click toggles gull-wing doors open/closed + flashes headlights + revs wheels!
-      const targetDoor = state.spellActive ? 0.0 : 1.0;
-      sp.doorOpen += (targetDoor - sp.doorOpen) * Math.min(1, dt * 8.5);
-
-      if ((state.spellPulseCount ?? 0) !== sp.lastPulse) {
-        sp.lastPulse = state.spellPulseCount ?? 0;
-        sp.headlightBoost = 1.0;
-        sp.bounceY = 0.08;
-      }
-      sp.headlightBoost = Math.max(0, sp.headlightBoost - dt * 1.4);
-      sp.bounceY *= Math.exp(-dt * 9);
-
-      // Latching the car turns the charm so the rear deck is inspectable.
-      rig.raiseDeck(1 - sp.doorOpen);
-      const targetRotY = (state.spellActive ? -2.57 : -0.56) + (state.pointerX ?? 0) * 0.48;
-      rig.brakes.forEach(m => (m.emissiveIntensity = state.spellActive ? 0.63 : 0.12));
-      rig.rails.forEach(m => (m.emissiveIntensity = 0.035 + sp.headlightBoost * 0.43));
-      const targetRotX = (state.spellActive ? 0.29 : 0.06) + (state.pointerY ?? 0) * 0.16;
-      sp.rotY += (targetRotY - sp.rotY) * Math.min(1, dt * 6);
-      sp.rotX += (targetRotX - sp.rotX) * Math.min(1, dt * 6);
-
-      group.position.set(0, -0.44 + sp.bounceY, 0);
-      group.rotation.set(sp.rotX, sp.rotY, 0);
-      group.scale.setScalar(0.845 + 0.09 * sp.doorOpen);
-
-      if (rig.leftDoor) rig.leftDoor.rotation.z = rig.leftOpenZ * sp.doorOpen;
-      if (rig.rightDoor) rig.rightDoor.rotation.z = rig.rightOpenZ * sp.doorOpen;
-
-      if (sp.headlightBoost > 0.01) {
-        sp.wheelSpin += dt * 14 * sp.headlightBoost;
-        rig.wheels.forEach(w => {
-          w.rotation.x = sp.wheelSpin;
-        });
-      }
-
-      const hlIntensity = 0.45 + (1 - sp.doorOpen) * 1.4 + sp.headlightBoost * 2.4;
-      rig.headlightMats.forEach(m => {
-        m.emissiveIntensity = hlIntensity;
-      });
-      if (headlightGlowRef.current) {
-        headlightGlowRef.current.intensity = (1 - sp.doorOpen) * 0.8 + sp.headlightBoost * 2.2;
-      }
-      return;
-    }
-
-    const p = state.progress;
-    const { x, y, z, pitch, yaw, fov, speed, ignition, launch } = drive(p);
+    const p = stateRef.current.progress;
+    const { x, y, z, pitch, yaw, fov, ignition, distance } = drive(p);
     const cam = camera as THREE.PerspectiveCamera;
     cam.position.set(x, y, z);
     cam.rotation.set(pitch, yaw, 0, 'YXZ');
-    cam.near = p < 0.62 ? 0.005 : 0.055;
+    cam.near = 0.1;
     cam.fov = fov;
     cam.updateProjectionMatrix();
-    const latch = ease(p, 0.292, 0.377);
-    rig.raiseDeck(ease(p, 0.102, 0.213));
+    rig.raiseDeck(ease(p, 0.077, 0.264));
     const wake = ease(p, 0.044, 0.1);
-    rig.brakes.forEach(
-      m =>
-        (m.emissiveIntensity =
-          0.14 +
-          1.25 * wake * (1 - ease(p, 0.183, 0.24)) +
-          1.08 * ease(p, 0.59, 0.678) * (1 - ease(p, 0.742, 0.781)))
-    );
-    rig.rails.forEach(
-      m =>
-        (m.emissiveIntensity = 0.03 + 0.52 * wake + 0.17 * Math.sin(53 * p) * wake + 2.4 * ignition)
-    );
-    rig.circuits.forEach(
-      (m, i) => (m.emissiveIntensity = 0.012 + 1.42 * ease(p, 0.264 + i * 0.03, 0.298 + i * 0.03))
-    );
-    if (rig.leftDoor) rig.leftDoor.rotation.z = rig.leftOpenZ * (1 - ease(p, 0.167, 0.262));
-    if (rig.rightDoor) rig.rightDoor.rotation.z = rig.rightOpenZ * (1 - latch);
-    const rebound = (t: number) => Math.sin(t * 42) * Math.exp(-13 * t);
-    group.position.y =
-      (p > 0.374 ? -0.011 * rebound((p - 0.374) * 4.5) : 0) -
-      0.024 * ignition +
-      0.038 * ease(p, 0.748, 0.772);
-    // The wheels continue turning after the display reaches 88.
-    const spin = 0.154 * speed + 4.5 * 32 * Math.max(0, p - 0.456) + 29 * launch ** 2;
-    rig.wheels.forEach(w => (w.rotation.x = -spin));
-    if (rig.speedHand) rig.speedHand.rotation.z = -2.23 + speed * 0.045;
-    if (rig.tachHand)
-      rig.tachHand.rotation.z = -1.64 + speed * 0.037 + 0.25 * Math.sin(speed * 0.12);
-    rig.segments.forEach(({ material, digit, bit }) => {
-      const n = digit ? speed % 10 : Math.floor(speed / 10);
-      material.emissive.setRGB(1, 0.237, 0.036);
-      material.emissiveIntensity = p > 0.302 && DIGITS[n] & bit ? 1.62 : 0;
+    rig.brakes.forEach(m => {
+      m.emissiveIntensity = 0.14 + 1.21 * wake * (1 - ease(p, 0.639, 0.697));
     });
+    rig.rails.forEach(m => {
+      m.emissiveIntensity = 0.03 + 0.23 * wake + 1.94 * ignition;
+    });
+    rig.circuits.forEach((m, i) => {
+      m.emissiveIntensity = 0.012 + 1.42 * ease(p, 0.06 + i * 0.02, 0.11 + i * 0.02);
+    });
+    const rebound = (start: number) => {
+      const t = Math.max(0, p - start) * 3;
+      return Math.sin(t * 37) * Math.exp(-13 * t);
+    };
+    const door = (end: number) => 1 - ease(p, end - 0.163, end) + 0.021 * rebound(end);
+    if (rig.leftDoor) rig.leftDoor.rotation.z = rig.leftOpenZ * door(0.18);
+    if (rig.rightDoor) rig.rightDoor.rotation.z = rig.rightOpenZ * door(0.222);
+    // The fins peel open top to bottom, then settle against their stops.
+    for (const { joint, start } of rig.shutters) {
+      if (joint)
+        joint.rotation.x = 1.61 * ease(p, start, start + 0.077) + 0.092 * rebound(start + 0.077);
+    }
+    group.position.y =
+      -0.012 * rebound(0.18) -
+      0.017 * rebound(0.222) -
+      0.018 * ignition +
+      0.028 * ease(p, 0.699, 0.746);
+    group.rotation.x = -0.025 * ignition + 0.027 * ease(p, 0.725, 0.78);
+    // The suspension can compress without driving the tyres through the
+    // contact plane. Undo chassis pitch at each axle, then roll by distance.
+    const tilt = group.rotation.x;
+    for (const { wheel, axle } of rig.wheels) {
+      wheel.position.y =
+        (axle - group.position.y + Math.sin(tilt) * wheel.position.z) / Math.cos(tilt);
+      wheel.rotation.x = -tilt - distance / 0.235;
+    }
     const on = ease(p, 0.033, 0.08);
     rig.headlightMats.forEach(m => (m.emissiveIntensity = 0.14 + on * 2.52));
     if (headlightGlowRef.current) headlightGlowRef.current.intensity = 0.18 * on;
@@ -340,7 +247,7 @@ const DeloreanModel: React.FC<{
 
   return (
     <>
-      {!stateRef.current.interactive && <CarShadow stateRef={stateRef} />}
+      <CarShadow stateRef={stateRef} />
       <group ref={groupRef}>
         <pointLight
           position={[0.08, 0.716, -0.04]}
@@ -351,7 +258,7 @@ const DeloreanModel: React.FC<{
         <primitive object={rig.root} />
         <LensGlow stateRef={stateRef} headlamp={-1} />
         <LensGlow stateRef={stateRef} headlamp={1} />
-        {!stateRef.current.interactive && <RearThrusters stateRef={stateRef} />}
+        <RearThrusters stateRef={stateRef} />
         <pointLight
           ref={headlightGlowRef}
           position={[0, 0.42, 1.48]}
@@ -375,9 +282,7 @@ function BeaconReflection({
 }) {
   const uniforms = useMemo(() => ({ power: { value: 0 } }), []);
   useFrame(() => {
-    uniforms.power.value = stateRef.current.interactive
-      ? 0
-      : flight(stateRef.current.progress).pulse;
+    uniforms.power.value = flight(stateRef.current.progress).pulse;
   });
   return (
     <mesh position={[0, 1.565, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -402,9 +307,9 @@ function BeaconReflection({
             float contact=.55*exp(-pow(max(0.,length(vPoint)-.08)*22.,2.));
             float pool=exp(-x*x*145.-(y-.17)*(y-.17)*61.);
             float ribs=.66+.34*cos(x*173.);
-            float shine=(.32+.22*power)*pool*ribs*smoothstep(.07,.11,y)*(1.-smoothstep(.24,.34,y));
+            float shine=(.27+.31*power)*pool*ribs*smoothstep(.07,.11,y)*(1.-smoothstep(.24,.34,y));
             float alpha=contact+shine;
-            gl_FragColor=vec4(mix(vec3(.052,.12,.25),vec3(1.,.61,.28),shine/max(alpha,.001)),alpha);
+            gl_FragColor=vec4(mix(vec3(.052,.12,.25),mix(vec3(1.,.61,.28),vec3(.51,.88,1.),power),shine/max(alpha,.001)),alpha);
           }`}
       />
     </mesh>
@@ -422,18 +327,8 @@ const TardisModel: React.FC<{
   const groupRef = useRef<THREE.Group>(null);
   const lanternLightRef = useRef<THREE.PointLight>(null);
 
-  const springRef = useRef({
-    rotY: 0.66,
-    rotX: 0.04,
-    phaseTimer: 0,
-    lastPulse: 0,
-  });
-
   const rig = useMemo(() => {
-    const { root, allMaterials } = cloneSceneWithMaterials(
-      gltf.scene,
-      !!stateRef.current.interactive
-    );
+    const { root, allMaterials } = cloneSceneWithMaterials(gltf.scene);
     const beaconMats: THREE.MeshStandardMaterial[] = [];
     const windowMats: THREE.MeshStandardMaterial[] = [];
 
@@ -443,15 +338,17 @@ const TardisModel: React.FC<{
       // entire panel would black out the centre.
       if (
         mat instanceof THREE.MeshPhysicalMaterial &&
-        (mat.name.startsWith('TardisBlue') || mat.name === 'Satin roof')
+        (mat.name.startsWith('TardisBlue') ||
+          mat.name === 'Satin roof' ||
+          mat.name === 'Recessed enamel')
       ) {
-        mat.clearcoatRoughness = 0.226;
-        mat.clearcoat = 0.32;
-        mat.specularIntensity = 0.48;
+        mat.clearcoatRoughness = 0.382;
+        mat.clearcoat = 0.192;
+        mat.specularIntensity = 0.42;
       }
       if (mat.name === 'Recessed enamel') {
         mat.color.setRGB(0.041, 0.091, 0.212);
-        mat.roughness = 0.45;
+        mat.roughness = 0.53;
       }
       if (mat.name === 'TardisBlueDark') {
         mat.roughness = 0.53;
@@ -460,7 +357,7 @@ const TardisModel: React.FC<{
       }
       if (mat.name === 'TardisBlue') {
         mat.color.setRGB(0.051, 0.111, 0.244);
-        mat.roughness = 0.335;
+        mat.roughness = 0.38;
       }
       if (mat.name === 'Satin roof') {
         mat.color.setRGB(0.039, 0.11, 0.298);
@@ -471,6 +368,8 @@ const TardisModel: React.FC<{
         mat.emissiveIntensity = 1.01;
       if (mat.name === 'TardisGold') mat.metalness = 0.86;
       if (mat.name === 'TardisWindowGlow') {
+        mat.roughness = 0.466;
+        if (mat instanceof THREE.MeshPhysicalMaterial) mat.clearcoatRoughness = 0.45;
         // The four lights share a single pane behind the blue crossbars.
         // Keep the centre of each quarter creamy and the perimeter amber.
         mat.onBeforeCompile = shader => {
@@ -505,7 +404,7 @@ const TardisModel: React.FC<{
       beaconMats,
       windowMats,
     };
-  }, [gltf.scene, stateRef]);
+  }, [gltf.scene]);
 
   useEffect(() => {
     return () => {
@@ -513,89 +412,44 @@ const TardisModel: React.FC<{
     };
   }, [rig]);
 
-  useFrame((clockState, rawDelta) => {
-    const dt = Math.min(rawDelta, 0.05);
-    const state = stateRef.current;
+  useFrame(() => {
     const group = groupRef.current;
     if (!group) return;
-
-    if (state.interactive) {
-      const sp = springRef.current;
-      if ((state.spellPulseCount ?? 0) !== sp.lastPulse) {
-        sp.lastPulse = state.spellPulseCount ?? 0;
-        sp.phaseTimer = 1.0;
-      }
-      sp.phaseTimer = Math.max(0, sp.phaseTimer - dt * 1.15);
-
-      const targetRotY = 0.66 + (state.pointerX ?? 0) * 0.55;
-      const targetRotX = 0.04 + (state.pointerY ?? 0) * 0.16;
-      sp.rotY += (targetRotY - sp.rotY) * Math.min(1, dt * 6);
-      sp.rotX += (targetRotX - sp.rotX) * Math.min(1, dt * 6);
-
-      const pulseWave = sp.phaseTimer > 0 ? Math.sin(sp.phaseTimer * Math.PI * 3) : 0;
-      const levitateY =
-        Math.sin(sp.phaseTimer * Math.PI) * 0.18 +
-        Math.sin(clockState.clock.elapsedTime * 1.8) * 0.015;
-      const opacity =
-        sp.phaseTimer > 0 ? 0.58 + 0.42 * Math.abs(Math.cos(sp.phaseTimer * Math.PI * 2.5)) : 1.0;
-
-      group.position.set(0, -0.78 + levitateY, 0);
-      group.rotation.set(
-        sp.rotX,
-        sp.rotY + 0.25 * Math.sin(Math.PI * sp.phaseTimer),
-        pulseWave * 0.04
-      );
-      group.scale.setScalar(0.96);
-
-      rig.allMaterials.forEach(m => {
-        m.opacity = opacity;
-      });
-      const glow = 1.0 + Math.sin(sp.phaseTimer * Math.PI) * 2.6;
-      rig.beaconMats.forEach(m => {
-        m.emissiveIntensity = 1.37 * glow;
-      });
-      rig.windowMats.forEach(m => {
-        m.emissiveIntensity = 1.03 * (0.9 + glow * 0.36);
-      });
-      if (lanternLightRef.current) {
-        lanternLightRef.current.intensity = 0.046 + Math.sin(sp.phaseTimer * Math.PI) * 0.23;
-      }
-      return;
-    }
-
-    const p = state.progress;
+    const p = stateRef.current.progress;
     const { x, y, z, pitch, yaw, bank, size, pulse: lanternPulse } = flight(p);
     // Rotate about the centre of mass, not the bottom of the plinth.
     group.rotation.set(pitch, yaw, bank, 'ZXY');
     group.scale.setScalar(size);
-    group.position.set(0, -0.89 * size, 0).applyEuler(group.rotation);
+    group.position.set(0, -BOX_PIVOT * size, 0).applyEuler(group.rotation);
     group.position.x += x;
     group.position.y += y;
     group.position.z += z;
     const lanternBoost = 1.47 + lanternPulse * 4.3;
+    const white = ease(p, 0.037, 0.118);
     rig.beaconMats.forEach(m => {
+      m.emissive.setRGB(1 - white * 0.865, 0.48 + white * 0.198, 0.08 + white * 0.92);
       m.emissiveIntensity = lanternBoost;
     });
     rig.windowMats.forEach(m => {
-      m.emissiveIntensity = 1.49 + lanternPulse * 1.73;
+      m.emissiveIntensity = 1.49 + lanternPulse * 0.7;
     });
     if (lanternLightRef.current) {
-      lanternLightRef.current.intensity = 0.019 + lanternPulse * 0.25;
+      lanternLightRef.current.intensity = (0.015 + lanternPulse * 0.127) * size ** 2;
     }
   });
 
   return (
     <>
-      {!stateRef.current.interactive && <LanternTrail stateRef={stateRef} />}
+      <LanternTrail stateRef={stateRef} />
       <group ref={groupRef}>
         <primitive object={rig.root} />
         <BeaconReflection stateRef={stateRef} />
         <LensGlow stateRef={stateRef} beacon />
-        <directionalLight position={[1.5, 0.33, 4.3]} intensity={1.29} color="#fff7ee" />
+        <directionalLight position={[1.5, 0.33, 4.3]} intensity={1.06} color="#fff7ee" />
         <pointLight
           ref={lanternLightRef}
-          position={[0, 1.72, 0]}
-          color="#ffcf6e"
+          position={[0, BEACON_Y, 0]}
+          color="#92dfff"
           intensity={1.2}
           distance={4.2}
           decay={2}
@@ -617,23 +471,13 @@ const TimeStoneModel: React.FC<{
   const pendulumPivotRef = useRef<THREE.Group>(null);
   const emeraldLightRef = useRef<THREE.PointLight>(null);
 
-  const springRef = useRef({
-    irisOpen: 0,
-    rotY: 0.14,
-    rotX: 0.04,
-    swingZ: 0,
-    swingVel: 0,
-    lastPulse: 0,
-  });
-
   const rig = useMemo(() => {
     const { root, allMaterials } = cloneSceneWithMaterials(gltf.scene);
     const time = { value: 0 };
     const irisOuter = root.getObjectByName('IrisRingOuter') ?? null;
     const irisInner = root.getObjectByName('IrisRingInner') ?? null;
     for (const mat of allMaterials) {
-      if (mat.name === 'TimeStoneEmerald' && !stateRef.current.interactive)
-        illuminateEmerald(mat, time);
+      if (mat.name === 'TimeStoneEmerald') illuminateEmerald(mat, time);
       if (mat.name === 'CordBlack') mat.color.setRGB(0.033, 0.027, 0.023);
       if (mat.name === 'CordRed') mat.color.setRGB(0.515, 0.043, 0.015);
       if (mat.name === 'AgamottoGold' || mat.name === 'Burnished edges') {
@@ -671,7 +515,7 @@ const TimeStoneModel: React.FC<{
       time,
       emeraldMats: allMaterials.filter(m => m.name === 'TimeStoneEmerald'),
     };
-  }, [gltf.scene, stateRef]);
+  }, [gltf.scene]);
 
   useEffect(() => {
     return () => {
@@ -679,50 +523,10 @@ const TimeStoneModel: React.FC<{
     };
   }, [rig]);
 
-  useFrame((clockState, rawDelta) => {
-    const dt = Math.min(rawDelta, 0.05);
-    const state = stateRef.current;
+  useFrame(({ camera }) => {
     const pivot = pendulumPivotRef.current;
     if (!pivot) return;
-
-    if (state.interactive) {
-      const sp = springRef.current;
-      const targetIris = state.spellActive ? 1.0 : 0.0;
-      sp.irisOpen += (targetIris - sp.irisOpen) * Math.min(1, dt * 6.5);
-
-      if ((state.spellPulseCount ?? 0) !== sp.lastPulse) {
-        sp.lastPulse = state.spellPulseCount ?? 0;
-        sp.swingVel += 1.45;
-      }
-
-      // Natural damped pendulum physics on cord apex
-      const gravity = -16.0 * sp.swingZ;
-      const damping = -3.4 * sp.swingVel;
-      sp.swingVel += (gravity + damping) * dt;
-      sp.swingZ += sp.swingVel * dt;
-
-      const targetRotY = 0.12 + (state.pointerX ?? 0) * 0.52;
-      const targetRotX = 0.03 + (state.pointerY ?? 0) * 0.16;
-      sp.rotY += (targetRotY - sp.rotY) * Math.min(1, dt * 6);
-      sp.rotX += (targetRotX - sp.rotX) * Math.min(1, dt * 6);
-
-      const idleBreath = Math.sin(clockState.clock.elapsedTime * 1.7) * 0.035;
-      pivot.position.set(0, 1.05, 0);
-      pivot.rotation.set(sp.rotX, sp.rotY, sp.swingZ + idleBreath);
-      pivot.scale.setScalar(0.95);
-
-      rig.open(sp.irisOpen);
-      rig.emeraldMats.forEach(m => {
-        m.emissiveIntensity = 0.24 + sp.irisOpen * 0.68;
-      });
-      if (emeraldLightRef.current) {
-        emeraldLightRef.current.intensity = 0.001 + sp.irisOpen * 0.028;
-      }
-      return;
-    }
-
-    const p = clamp01(state.progress);
-
+    const p = stateRef.current.progress;
     rig.time.value = p;
     // Swing from the cord apex, then rack in on the jewel.
     const enterT = clamp01(p / 0.16);
@@ -737,11 +541,11 @@ const TimeStoneModel: React.FC<{
     const irisT = ease(p, 0.222, 0.593);
     rig.open(irisT);
     const bloomT = ease(p, 0.333, 0.573);
-    clockState.camera.position.z = stoneCamera(p);
+    camera.position.z = stoneCamera(p);
     rig.emeraldMats.forEach(m => {
-      m.emissiveIntensity = 0.34 + 0.62 * bloomT + 0.21 * Math.sin(26 * p) * bloomT;
+      m.emissiveIntensity = 0.34 + 0.41 * bloomT + 0.105 * Math.sin(26 * p) * bloomT;
     });
-    if (emeraldLightRef.current) emeraldLightRef.current.intensity = 0.001 + 0.006 * bloomT;
+    if (emeraldLightRef.current) emeraldLightRef.current.intensity = 0.001 + 0.004 * bloomT;
     pivot.position.set(0, dropY + 1.08 + 0.81 * focus, 0);
     const twist = -0.154 * Math.sin(Math.PI * ease(p, 0.264, 0.723));
     pivot.rotation.set(0, faceCameraYaw, dampedSwing + twist);

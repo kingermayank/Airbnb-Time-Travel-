@@ -46,7 +46,7 @@ export function hasAcceleration() {
   }
 }
 
-// Keep only the compressed bytes across replays. Each sequence contains a
+// Keep only the compressed bytes between checkouts. Each sequence contains a
 // length-prefixed JSON index and independent, tightly cropped WebPs (bake.py).
 const compressed = new Map<TeleportationMethodId, Promise<Blob>>();
 function requestFilm(method: TeleportationMethodId) {

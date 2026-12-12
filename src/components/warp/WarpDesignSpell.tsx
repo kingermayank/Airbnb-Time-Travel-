@@ -1,27 +1,48 @@
 import { RenderedRide } from './RenderedRide';
 import { VehicleCanvas, hasAcceleration, loadFrames, posterUrl, type Film } from './rideAssets';
-import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Volume2, VolumeX } from 'lucide-react';
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
+import { SkipForward, Volume2, VolumeX } from 'lucide-react';
 import { useWarpClock, type Renderer } from './useWarpClock';
 
 import { WebGLErrorBoundary } from './WebGLErrorBoundary';
-import {
-  VEHICLE_DISPLAY_NAMES,
-  type TeleportationMethodId,
-  type WarpDesignSpellProps,
-} from './types';
+import { VEHICLE_DISPLAY_NAMES, type WarpDesignSpellProps } from './types';
 import './WarpDesignSpell.css';
-import { ArrivalBackdrop } from '../ArrivalBackdrop';
-import { modelExit, aperture, ease, mix, RIDES } from './journey';
+import { modelExit, aperture, jewelRadius, ease, mix, RIDES, STONE_ASPECT } from './journey';
 
-const METHOD_ACCENT_DOT: Record<TeleportationMethodId, string> = {
-  delorean: '#ff7a1a',
-  tardis: '#2155a8',
-  'time-stone': '#18b55d',
-};
+// Use the same fitted height as the stone lens. The first mask clears
+// the live page inside the gem. The second lets the metal and braid fall
+// away independently, before the lens could fill the screen with colour.
+function stoneMasks(p: number) {
+  const length = (n: number) => `min(${n * 100}dvh, ${(n * 100) / STONE_ASPECT}vw)`;
+  const hole = aperture(p);
+  const rim = jewelRadius(p);
+  const feather = Math.min(hole * 0.4, 0.012 + hole ** 2 * 0.361);
+  const outer = 1 - ease(p, 0.535, 0.643);
+  const inside = 1 - ease(p, 0.603, 0.715);
+  const lensMask = (opacity: number) =>
+    hole > 0
+      ? `radial-gradient(circle, rgba(0,0,0,${opacity}) ${length(hole - feather)}, black ${length(hole + feather)})`
+      : undefined;
+  // Give the lens a few frames to focus before the type becomes readable.
+  const reveal = lensMask(0);
+  const focus = lensMask(inside);
+  const bezel =
+    outer < 1
+      ? `radial-gradient(circle, black ${length(rim * 0.847)}, rgba(0,0,0,${outer}) ${length(rim * 0.987)})`
+      : undefined;
+  return { reveal, bezel, focus };
+}
 
 export function WarpDesignSpell(props: WarpDesignSpellProps) {
-  const { method, listingTitle, listingDate, destinationBgColor, reducedMotion, origin } = props;
+  const { method, listingTitle, reducedMotion, origin } = props;
   const dialog = useRef<HTMLDialogElement>(null);
   const [mode, setMode] = useState<Renderer>(() =>
     reducedMotion ? 'still' : hasAcceleration() ? 'loading' : 'buffering'
@@ -80,24 +101,18 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
   const exit = modelExit(method);
   const end = fallback ? 1 : RIDES[method].settled;
   const showPoster = lift < 1 || preparing || fallback;
-  const surface = reducedMotion ? ease(p, 0, 0.385) : ease(lift, 0.075, 0.743);
-  const visible = fallback
-    ? 1 - ease(p, 0.43, 1)
-    : car
-      ? 1 - ease(p, 0.824, end)
-      : box
-        ? 1 - ease(p, 0.702, end)
-        : 1;
-  const caption =
-    ease(lift, 0.6, 1) * (fallback ? visible : 1 - ease(p, car ? 0.13 : 0.18, car ? 0.216 : 0.27));
-  const shadow = box ? 1 - ease(p, 0.051, 0.325) : 1 - ease(p, 0.121, 0.256);
+  const stone = !fallback && method === 'time-stone';
+  const shadow = box ? 1 - ease(p, 0.03, 0.244) : 1 - ease(p, 0.121, 0.256);
   const modelOpacity = fallback
-    ? visible
-    : car
-      ? 1 - ease(p, 0.839, exit)
-      : box
-        ? 1 - ease(p, 0.725, 0.805)
-        : 1;
+    ? 1 - ease(p, 0.14, 0.96)
+    : 1 - ease(p, car ? 0.789 : box ? 0.732 : 0.69, exit);
+  const glass = reducedMotion
+    ? 0
+    : ease(lift, 0.061, 0.84) * (1 - ease(p, fallback ? 0.081 : stone ? 0.645 : 0.712, end));
+  const diffusion = ease(p, 0.18, 0.481) * (1 - ease(p, 0.531, 0.806));
+  const blur = `blur(${glass * (15 + 10 * diffusion)}px) saturate(${1 - glass * 0.42})`;
+  const { reveal, bezel, focus } = stone ? stoneMasks(p) : {};
+  const controls = ease(lift, 0.38, 0.78) * (1 - ease(p, end - 0.21, end - 0.077));
 
   // The transparent first frame is lifted in its own layer. Keep the GPU
   // viewport at full resolution throughout, unaffected by the CSS transform.
@@ -111,35 +126,40 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
     ? `translate(calc(min(3.1dvh, 2.74vw)*${centered}),calc(min(2.8dvh, 2.48vw)*${-centered}))`
     : undefined;
 
-  // A true hole through the gem and surface. The page underneath is the
-  // live confirmation, with its actual listing, status and controls.
-  const radius = !fallback && method === 'time-stone' ? aperture(p) * 200 : 0;
-  const feather = Math.min(3.5, radius * 0.33);
-  const maskImage =
-    radius > 0
-      ? `radial-gradient(circle farthest-corner, transparent ${radius - feather}%, black ${radius + feather}%)`
-      : undefined;
-  const controls = ease(lift, 0.38, 0.78) * (1 - ease(p, end - 0.12, end - 0.016));
-  const insideStone = !fallback && method === 'time-stone' ? ease(p, 0.538, 0.648) : 0;
-  const inCabin = car && !fallback ? ease(p, 0.182, 0.277) * (1 - ease(p, 0.532, 0.605)) : 0;
-
   return (
     <dialog
       ref={dialog}
       className="warp-spell-stage"
+      style={
+        {
+          '--edge-blur': glass > 0 ? `blur(${6 * glass}px)` : undefined,
+          '--lens': focus,
+        } as CSSProperties
+      }
       aria-label={`Travelling to ${listingTitle} via ${VEHICLE_DISPLAY_NAMES[method]}`}
       onCancel={event => {
         event.preventDefault();
         finish();
       }}
     >
-      <div className="ride-window" style={{ maskImage, WebkitMaskImage: maskImage }}>
+      {!reducedMotion && (
         <div
-          className="ride-surface"
-          style={{ backgroundColor: destinationBgColor, opacity: surface * visible }}
-        >
-          <ArrivalBackdrop still />
-        </div>
+          aria-hidden
+          className="ride-glass"
+          style={{
+            backdropFilter: blur,
+            WebkitBackdropFilter: blur,
+            maskImage: focus,
+            WebkitMaskImage: focus,
+            backgroundColor: `rgba(255,255,255,${0.165 * glass})`,
+          }}
+        />
+      )}
+      <div
+        aria-hidden
+        className="ride-window"
+        style={{ maskImage: reveal, WebkitMaskImage: reveal }}
+      >
         {!reducedMotion && (
           <>
             <div
@@ -158,7 +178,12 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
             </div>
             <div
               className="warp-spell-canvas-wrap"
-              style={{ opacity: showPoster ? 0 : modelOpacity, transform: offset }}
+              style={{
+                opacity: showPoster ? 0 : modelOpacity,
+                transform: offset,
+                maskImage: bezel,
+                WebkitMaskImage: bezel,
+              }}
             >
               {mode === 'film' && film.current && p < exit && (
                 <RenderedRide method={method} p={p} film={film.current} />
@@ -171,50 +196,23 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
                   }
                 >
                   <Suspense fallback={null}>
-                    <VehicleCanvas
-                      kind="ride"
-                      method={method}
-                      stateRef={stateRef}
-                      onReady={markReady}
-                    />
+                    <VehicleCanvas method={method} stateRef={stateRef} onReady={markReady} />
                   </Suspense>
                 </WebGLErrorBoundary>
               )}
             </div>
-            {radius > 0 && radius < 105 && (
-              <div
-                className="ride-surface"
-                style={{
-                  zIndex: 3,
-                  background: `radial-gradient(circle farthest-corner, transparent ${radius - feather}%, #f2ffda99 ${radius + feather * 0.3}%, transparent ${radius + feather * 1.7}%)`,
-                }}
-              />
-            )}
-            <div className="warp-spell-caption-area" style={{ opacity: caption }}>
-              <strong>{VEHICLE_DISPLAY_NAMES[method]}</strong>
-              <span>
-                {listingTitle} <span style={{ color: METHOD_ACCENT_DOT[method] }}>•</span>{' '}
-                {listingDate}
-              </span>
-            </div>
-            <img
-              src="/images/warp_black_logo.svg"
-              className="ride-logo"
-              style={{ opacity: ease(lift, 0.55, 0.88) * visible * (1 - inCabin - insideStone) }}
-              alt="WarpBnB"
-            />
           </>
         )}
       </div>
       {!reducedMotion && (
         <div
           className="warp-spell-controls"
-          style={{ opacity: controls, visibility: p > end - 0.016 ? 'hidden' : 'visible' }}
+          style={{ opacity: controls, visibility: p > end - 0.077 ? 'hidden' : 'visible' }}
         >
           {!fallback && (
             <button
               type="button"
-              className="warp-spell-pill-btn icon-only"
+              className="warp-spell-pill-btn"
               onClick={toggle}
               aria-label={muted ? 'Unmute warp audio' : 'Mute warp audio'}
             >
@@ -227,7 +225,7 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
             onClick={finish}
             aria-label="Skip warp transition"
           >
-            Skip
+            <SkipForward size={16} aria-hidden />
           </button>
         </div>
       )}

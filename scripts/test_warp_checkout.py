@@ -7,8 +7,8 @@ All requests, including database writes, are fulfilled locally by Playwright.
 
 import json
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlparse
 
@@ -34,7 +34,9 @@ def serve(route, build, writes, case):
     request = route.request
     url = urlparse(request.url)
     if url.hostname == "localhost":
-        path = build / ("index.html" if url.path == ROUTE else unquote(url.path).lstrip("/"))
+        path = build / (
+            "index.html" if url.path == ROUTE else unquote(url.path).lstrip("/")
+        )
         if path.is_file() and path.resolve().is_relative_to(build):
             return route.fulfill(path=path)
     # Exclude external fonts, preloads and analytics from the test.
@@ -63,7 +65,10 @@ def serve(route, build, writes, case):
             else:
                 headers["Content-Range"] = "0-87/88"
     route.fulfill(
-        status=status, headers=headers, content_type="application/json", body=json.dumps(data)
+        status=status,
+        headers=headers,
+        content_type="application/json",
+        body=json.dumps(data),
     )
 
 
@@ -80,6 +85,25 @@ def check(browser, build, method, width, height, case="ride"):
     page.route("**/*", lambda route: serve(route, build, writes, case))
     page.add_init_script("""
       window.playback = []
+      window.taps = []
+      navigator.vibrate = ms => { taps.push(ms); return true }
+      // Measure before the tap hides the thumbnail and before the first RAF.
+      document.addEventListener('click', event => {
+        const button = event.target.closest('.checkout-confirm')
+        if (!button) return
+        const thumb = document.querySelector('.checkout-choice[aria-pressed=true] video')
+        const expected = (innerWidth < 880 ? button : thumb).getBoundingClientRect()
+        window.departure = [expected.x+(expected.width-innerWidth)/2,
+                            expected.y+(expected.height-innerHeight)/2,scrollY]
+        const observer = new MutationObserver(() => {
+          const model = document.querySelector('.ride-model')
+          if (!model) return
+          const first = new DOMMatrix(model.style.transform)
+          window.originXY = [first.e,first.f,scrollY]
+          observer.disconnect()
+        })
+        observer.observe(document.body, {subtree:true,childList:true})
+      }, true)
       const start = AudioBufferSourceNode.prototype.start
       AudioBufferSourceNode.prototype.start = function(time, offset, duration) {
         playback.push([offset, this.buffer.numberOfChannels, this.context.state])
@@ -96,9 +120,22 @@ def check(browser, build, method, width, height, case="ride"):
     button = page.locator(".checkout-confirm")
     button.click()
     dialog = page.locator("dialog.warp-spell-stage[open]")
-    expect(dialog).to_have_accessible_name(f"Travelling to {STAY['title']} via {VEHICLES[method]}")
+    expect(dialog).to_have_accessible_name(
+        f"Travelling to {STAY['title']} via {VEHICLES[method]}"
+    )
+    # Names remain available to assistive technology without duplicating
+    # the vehicle, date and listing title over the live artwork.
+    expect(dialog).to_have_text("")
+    if not reduced:
+        expected, origin = page.evaluate("[window.departure, window.originXY]")
+        assert origin and all(abs(a - b) < 2 for a, b in zip(expected, origin)), (
+            expected,
+            origin,
+        )
     if reduced:
-        expect(dialog.locator("canvas, img")).to_have_count(0)
+        expect(dialog.locator("canvas, img, .ride-glass")).to_have_count(0)
+    elif case == "skip":
+        page.get_by_label("Skip warp transition").click()
     elif case == "failure":
         page.keyboard.press("Escape")
     else:
@@ -107,6 +144,18 @@ def check(browser, build, method, width, height, case="ride"):
         if method == 0:
             page.get_by_label("Mute warp audio", exact=True).click()
             expect(page.get_by_label("Unmute warp audio", exact=True)).to_be_visible()
+        page.wait_for_function(
+            """() => {
+              const glass = document.querySelector('.ride-glass')
+              const arrival = document.querySelector('.arrival-reveal')
+              const form = document.querySelector('.checkout-confirm')
+              if (!glass || !form?.disabled || !arrival?.inert) return false
+              const {opacity,position} = getComputedStyle(arrival)
+              const filter = getComputedStyle(glass).backdropFilter
+              return opacity > 0 && opacity < 1 && position === 'fixed' && filter.includes('blur(')
+            }""",
+            timeout=7000,
+        )
         if method == 2:
             page.wait_for_function(
                 """() => {
@@ -126,26 +175,30 @@ def check(browser, build, method, width, height, case="ride"):
     card = page.locator(".confirmation-listing-card")
     expect(card).to_contain_text(STAY["title"])
     expect(card).to_contain_text("Ξ")
-    assert page.evaluate("document.body.scrollWidth <= innerWidth")
+    expect(
+        page.locator(".checkout-confirm, .arrival-reveal, .vehicle-charm-card")
+    ).to_have_count(0)
+    expect(page.get_by_role("button", name="Share booking", exact=True)).to_be_visible()
+    final = page.locator(".booking-confirmation").inner_text()
+    for text in [
+        "Via ",
+        "Replay warp",
+        "DeLorean",
+        "TARDIS",
+        "Time Stone",
+        "Eye of Agamotto",
+    ]:
+        assert text not in final
+    assert page.evaluate("document.body.scrollWidth <= innerWidth && scrollY === 0")
     playback = page.evaluate("window.playback")
+    taps = page.evaluate("window.taps")
+    if reduced or method == 1 or case != "ride":
+        assert not taps
     if reduced:
         assert not playback
     elif case == "ride":
-        assert len(playback) == 2 and playback[1][0] >= 0.5
+        assert len(playback) == 2 and playback[1][0] >= 0.4
         assert playback[1][1:] == [2, "running"]
-        original = card.text_content()
-        other = (method + 1) % len(VEHICLES)
-        page.get_by_role("group", name="Choose a vehicle to replay").get_by_role("button").nth(
-            other
-        ).click()
-        replay = page.get_by_label("Replay warp sequence")
-        replay.click()
-        expect(dialog).to_have_accessible_name(
-            f"Travelling to {STAY['title']} via {VEHICLES[other]}"
-        )
-        page.get_by_label("Skip warp transition").click()
-        expect(replay).to_be_focused()
-        assert card.text_content() == original
     assert len(writes) == 1 and writes[0]["listing_id"] == STAY["id"]
     assert not errors, errors
     print("Passed", VEHICLES[method], case, width, height, flush=True)
@@ -173,6 +226,7 @@ def main():
             check(browser, build, 1, 390, 844)
             check(browser, build, 2, 1440, 900)
             check(browser, build, 2, 360, 640, "reduced")
+            check(browser, build, 0, 390, 844, "skip")
             check(browser, build, 0, 1024, 768, "failure")
             browser.close()
 

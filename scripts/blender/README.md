@@ -1,21 +1,21 @@
 # WarpBnB checkout scenes
 
-The booking page measures the selected illustration when the guest presses **Confirm and Warp**. The first frame of the chosen camera move lifts out of that spot. If the original card is above the viewport, the phone layout has a second copy beside the button. The final view is the actual booking status and listing card.
+When the guest presses **Confirm and Warp**, the first frame lifts out of the selected illustration. If the illustration is off screen, it lifts from the button. A transparent layer blurs the live form while the listing card and booking status come into view underneath. Only the speaker and skip controls sit above the scene.
 
-The three scenes share a 500 ms lift and the same arrival chime. The values below are relative to the button press with assets ready. An unprepared renderer can hold the first pose between the lift and the ride.
+The three scenes share a 400 ms lift and a short arrival chime. Times below start at the button press with assets ready. On a cold load the first pose holds until the renderer is ready. The main sound cue waits with it.
 
 | Ride | Visual cue | Approximate time until interaction resumes |
 | --- | --- | --- |
-| DeLorean | The doors latch, the dashboard reaches 88, the camera clears the roof, then both rear vents fire. | 4.84 s |
-| TARDIS | The lamp brightens and traces a tightening spiral as the box banks away. | 3.82 s |
-| Time Stone | Four leaves retract and the camera passes through the centre of the gem. | 3.46 s |
+| DeLorean | The camera swings around the outside as the doors latch. Eight shutters open in pairs, the jets fire and the car accelerates away. | 3.21 s |
+| TARDIS | The box banks and rolls, swings close, then spirals away. The roof lamp draws a short tapering arc along its path. | 3.13 s |
+| Time Stone | The iris opens. The gold setting recedes as a moving emerald rim brings the waitlist into focus through the centre of the stone. | 3.06 s |
 
 ## Changing the motion
 
 - Edit the paths, framing and timing in `src/components/warp/journey.ts`. `ticks` and `frames` count 1/30 s intervals. Live WebGL samples the curves at display refresh.
 - `VehicleModel3D.tsx` drives the Blender parts. `VehicleCanvas.tsx` loads the live studio. `WarpDesignSpell.tsx` composes the scene with the checkout and waitlist.
 - `useWarpClock.ts` controls the handoff, playback, vibration and focus timing. If a scene changes, realign the matching events in `scripts/warp_foley.py` before rebuilding its sound. The mixing functions use seconds from the end of the lift.
-- Booking submission belongs to `ConfirmationPage.tsx`. Replaying can change the vehicle shown in the miniature, but the original vehicle stays on the submitted trip card.
+- Booking submission belongs to `ConfirmationPage.tsx`. It starts once on confirm. The waitlist remains inert until the transition ends. The ride leaves no transport controls or labels on the confirmation page.
 
 ## Rebuilding from the project root
 
@@ -48,6 +48,6 @@ python scripts/warp_foley.py --stems /tmp/warp-audio
 
 ## Verification
 
-Run `python scripts/test_warp_checkout.py` with Python Playwright and Chromium installed. The script makes an isolated production build, intercepts every network request and tests all three rides with WebGL disabled, including payment selection, replay, reduced motion and a failed booking. It never submits a reservation to a real backend.
+Run `python scripts/test_warp_checkout.py` with Python Playwright and Chromium installed. The script makes an isolated production build, intercepts every network request and tests all three rides with WebGL disabled. It checks payment selection, the overlap between checkout and the waitlist, stereo playback, skipping, reduced motion and a failed booking. All reservations use a test backend.
 
-For a visual check on an accelerated device, use a development data source. Confirm a stay, then use the three buttons beside the miniature and **Replay warp**. Check the speedometer and jet alignment, the lantern trail and the open centre of the gem. Escape and **Skip** both dismiss the scene and return keyboard focus. Reduced motion uses a short silent dissolve.
+For a visual check on an accelerated device, use a development data source. Run a separate checkout with each vehicle. Check the rear shutters and jet alignment, the attachment of the trail to the lamp and the open centre of the gem. Escape and the skip button both dismiss the scene and return keyboard focus to the status heading. Reduced motion uses a short silent dissolve.

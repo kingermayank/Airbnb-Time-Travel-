@@ -7,12 +7,12 @@ to rebuild all rides, or append a model name, e.g. tardis.
 
 import argparse
 import base64
-from io import BytesIO
 import json
-from struct import pack
 import os
-from pathlib import Path
 import subprocess
+from io import BytesIO
+from pathlib import Path
+from struct import pack
 from urllib.parse import urlparse
 
 from PIL import Image
@@ -22,9 +22,9 @@ ROOT = Path(__file__).resolve().parents[2]
 MODELS = ROOT / "public/models"
 # Render dimensions, fallback dimensions and duration in frames at 30 fps.
 SIZES = {
-    "tardis": (1200, 800, 900, 600, 90),
-    "time-stone": (1344, 2240, 936, 1560, 90),
-    "delorean": (1600, 1280, 960, 768, 120),
+    "tardis": (1200, 800, 1080, 720, 76),
+    "time-stone": (1344, 2240, 936, 1560, 72),
+    "delorean": (1600, 1280, 1280, 1024, 79),
 }
 
 

@@ -13,17 +13,23 @@
   overscroll-behavior: contain;
   overflow: hidden;
   color-scheme: light;
-  font-family:
-    'Figtree',
-    -apple-system,
-    BlinkMacSystemFont,
-    sans-serif;
   user-select: none;
   -webkit-font-smoothing: antialiased;
 }
 
 .warp-spell-stage::backdrop {
   background: transparent;
+}
+
+/* On narrow screens the buttons reach the edge of the blur kernel.
+   Soften the source there too, keeping the same opening through the stone. */
+@media (max-width: 879px) {
+  .warp-spell-stage::backdrop {
+    -webkit-backdrop-filter: var(--edge-blur, none);
+    backdrop-filter: var(--edge-blur, none);
+    -webkit-mask-image: var(--lens, none);
+    mask-image: var(--lens, none);
+  }
 }
 
 .ride-window,
@@ -37,7 +43,7 @@
   overflow: hidden;
 }
 
-.ride-surface {
+.ride-glass {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -58,7 +64,6 @@
   outline: none;
 }
 
-/* Top-right minimal tactile controls */
 .warp-spell-controls {
   position: absolute;
   top: max(24px, env(safe-area-inset-top));
@@ -73,17 +78,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 14px;
+  height: 42px;
+  width: 42px;
+  padding: 0;
   border-radius: 9999px;
-  border: 1px solid rgba(34, 34, 34, 0.1);
-  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(36, 30, 30, 0.08);
+  box-shadow: 0 2px 7px rgba(55, 45, 40, 0.045);
+  background: rgba(255, 255, 255, 0.74);
   color: rgba(34, 34, 34, 0.78);
-  font-family: 'Figtree', sans-serif;
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
   cursor: pointer;
   transition:
     background-color 180ms ease,
@@ -100,11 +102,6 @@
 
 .warp-spell-pill-btn:active {
   transform: scale(0.96);
-}
-
-.warp-spell-pill-btn.icon-only {
-  width: 40px;
-  padding: 0;
 }
 
 /* The poster is the first frame of the same camera move. It remains still
@@ -128,163 +125,15 @@
   outline: 2px solid #bc4769;
   outline-offset: 3px;
 }
-.ride-logo {
-  position: absolute;
-  width: 44px;
-  height: 44px;
-  top: 28px;
-  left: 28px;
-  z-index: 3;
-}
-.warp-spell-caption-area {
-  position: absolute;
-  bottom: max(4.5%, env(safe-area-inset-bottom));
-  max-width: 90%;
-  z-index: 5;
-  text-align: center;
-  color: #776e68;
-  font-size: clamp(12px, 1.9vh, 15px);
-  line-height: 1.35;
-}
-.warp-spell-caption-area strong {
-  display: block;
-  color: #271f1c;
-  font-weight: 600;
-  font-size: clamp(19px, 3.8vh, 34px);
-  letter-spacing: -0.045em;
-  font-variant-numeric: tabular-nums;
-  margin-bottom: 4px;
-}
+
 @media (max-width: 640px) {
-  .warp-spell-caption-area {
-    bottom: clamp(6%, calc(50% - 40vw - 100px), 25%);
-    max-width: calc(100% - 48px);
-    text-wrap: balance;
-    font-size: 14px;
-  }
-  .warp-spell-caption-area strong {
-    font-size: clamp(22px, 6.7vw, 30px);
+  .warp-spell-controls {
+    top: max(14px, env(safe-area-inset-top));
+    right: max(14px, env(safe-area-inset-right));
   }
   .warp-spell-pill-btn {
-    height: 44px;
-  }
-  .warp-spell-pill-btn.icon-only {
     width: 44px;
-  }
-}
-@media (max-height: 480px) {
-  .warp-spell-caption-area {
-    bottom: 1%;
-    font-size: 11px;
-  }
-  .warp-spell-caption-area strong {
-    font-size: 16px;
-    margin-bottom: 0;
-  }
-}
-/* Interactive 3D Miniature Charm on BookingConfirmation */
-.vehicle-charm-card {
-  display: inline-flex;
-  align-items: center;
-  gap: 14px;
-  padding: 10px 16px 10px 10px;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(30, 30, 30, 0.09);
-  box-shadow:
-    0 2px 6px rgba(31, 41, 55, 0.04),
-    0 10px 24px rgba(31, 41, 55, 0.06);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  cursor: pointer;
-  transition:
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 220ms ease,
-    background-color 200ms ease;
-  text-align: left;
-  width: fit-content;
-  max-width: 100%;
-}
-
-.vehicle-charm-card:disabled {
-  cursor: default;
-}
-.vehicle-charm-card:enabled:hover {
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow:
-    0 4px 10px rgba(31, 41, 55, 0.06),
-    0 16px 32px rgba(31, 41, 55, 0.1);
-  transform: translateY(-2px);
-}
-
-.vehicle-charm-card:enabled:active {
-  transform: translateY(0) scale(0.985);
-}
-
-.vehicle-charm-viewport {
-  width: 96px;
-  height: 96px;
-  border-radius: 14px;
-  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f5f2ee 100%);
-  border: 1px solid rgba(30, 30, 30, 0.06);
-  overflow: hidden;
-  flex-shrink: 0;
-  position: relative;
-}
-
-.charm-lifting .vehicle-charm-viewport > * {
-  visibility: hidden;
-}
-
-.vehicle-charm-viewport img,
-.vehicle-charm-viewport video {
-  width: 82%;
-  height: 82%;
-  margin: 9%;
-  object-fit: contain;
-  mix-blend-mode: multiply;
-}
-
-.vehicle-charm-viewport canvas {
-  width: 100% !important;
-  height: 100% !important;
-  display: block;
-}
-
-.vehicle-charm-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.vehicle-charm-kicker {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: rgba(113, 113, 113, 0.95);
-}
-
-.vehicle-charm-title {
-  font-size: 15px;
-  font-weight: 500;
-  color: rgba(24, 24, 24, 1);
-  letter-spacing: -0.015em;
-  line-height: 1.25;
-}
-
-.vehicle-charm-hint {
-  font-size: 12.5px;
-  font-weight: 400;
-  color: rgba(92, 92, 92, 0.92);
-  line-height: 1.3;
-}
-
-@media (max-width: 640px) {
-  .vehicle-charm-viewport {
-    width: 82px;
-    height: 82px;
+    height: 44px;
   }
 }
 .ride-shadow {

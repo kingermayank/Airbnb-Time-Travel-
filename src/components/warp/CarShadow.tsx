@@ -1,16 +1,14 @@
 import { useMemo, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { ease } from './journey';
+import { drive } from './journey';
 import type { VehicleAnimationState } from './VehicleModel3D';
 
 // The contact patch shares the car's ground plane, including when the camera
 // changes sides. Keep the hot exhaust bounce on the ground behind the axle.
 export function CarShadow({ stateRef }: { stateRef: MutableRefObject<VehicleAnimationState> }) {
-  const uniforms = useMemo(() => ({ power: { value: 0 }, level: { value: 0 } }), []);
+  const uniforms = useMemo(() => ({ power: { value: 0 } }), []);
   useFrame(() => {
-    const p = stateRef.current.progress;
-    uniforms.power.value = ease(p, 0.674, 0.756);
-    uniforms.level.value = 1 - ease(p, 0.206, 0.282) + ease(p, 0.571, 0.654);
+    uniforms.power.value = drive(stateRef.current.progress).ignition;
   });
   return (
     <mesh position={[0, -0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={-2}>
@@ -28,7 +26,6 @@ export function CarShadow({ stateRef }: { stateRef: MutableRefObject<VehicleAnim
         fragmentShader={`
         varying vec2 v;
         uniform float power;
-        uniform float level;
         void main(){
           vec2 a=abs(v);
           vec2 footprint=max(a-vec2(.29,.77),0.);
@@ -39,7 +36,7 @@ export function CarShadow({ stateRef }: { stateRef: MutableRefObject<VehicleAnim
           float heat=power*.43*exp(-dot(glow*glow,vec2(7.,2.5)));
           heat *= 1.-smoothstep(2.16,2.88,a.y);
           float shade=(body+tires)*(1.-heat);
-          gl_FragColor=vec4(mix(vec3(.14,.088,.069),vec3(1.,.57,.147),heat/max(.001,heat+shade)),level*(shade+heat));
+          gl_FragColor=vec4(mix(vec3(.14,.088,.069),vec3(1.,.57,.147),heat/max(.001,heat+shade)),shade+heat);
         }`}
       />
     </mesh>

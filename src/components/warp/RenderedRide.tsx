@@ -27,7 +27,14 @@ export function RenderedRide({
       .then(({ image, x, y }) => {
         if (cancelled) return;
         const { clientWidth: w, clientHeight: h } = canvas;
-        const scale = Math.min(1, 900 / h);
+        // Use the phone's extra pixels for fine detail on the signs and rings.
+        // Cap the backing store at two megapixels and the source resolution.
+        const scale = Math.min(
+          window.devicePixelRatio || 1,
+          2,
+          Math.sqrt(2_000_000 / (w * h)),
+          (film.height * overscan) / (h * fit(method, w / h, 0))
+        );
         const width = Math.round(w * scale),
           height = Math.round(h * scale);
         if (canvas.width !== width || canvas.height !== height) {

@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
-import { ease } from './journey';
+import { drive, ease } from './journey';
 import type { VehicleAnimationState } from './VehicleModel3D';
 
 // The outer box bounds the emitting gas. Intersect the eye ray with this
@@ -35,8 +35,8 @@ const plumeFragment = /* glsl */ `
       float wave = 22.*distance-t;
       float vortex = sin(wave + 18.*q.y) * sin(33.*q.x - 2.*wave);
       vec2 point = q.xy;
-      point.x -= side*distance*.073;
-      point.y += .065*distance;
+      point.x -= side*distance*.251;
+      point.y -= .091*distance;
       point += distance*(.027*vec2(vortex, sin(wave+.7)) + .018*vec2(cos(57.*q.y+t),vortex));
       // Air leaves each slot individually. The jets mix just aft of the
       // housing, then contract and expand into a short chain of hot cells.
@@ -83,19 +83,19 @@ function Thruster({
     if (!housing.current || !lamps.current || !spill.current || !exhaust.current) return;
     // Keep both point lights in the scene from the first frame. Removing
     // a light during flight would recompile every lit material at ignition.
-    housing.current.visible = exhaust.current.visible = p >= 0.63 || p === 0;
-    const light = ease(p, 0.655, 0.711);
-    const surge = ease(p, 0.7, 0.766);
-    const fire = ease(p, 0.67, 0.742);
+    housing.current.visible = exhaust.current.visible = p >= 0.5 || p === 0;
+    const light = ease(p, 0.516 + side * 0.004, 0.62);
+    const surge = ease(p, 0.577, 0.658);
+    const fire = drive(p).ignition;
     const flicker = 1 + 0.046 * Math.sin(p * 366 + side) + 0.027 * Math.sin(p * 625);
     lamps.current.color.setRGB(1, 0.048 + 0.44 * light, 0.004 + 0.16 * fire);
     lamps.current.opacity = light;
-    spill.current.intensity = 0.176 * light * flicker;
-    const length = 0.133 + surge * 0.91 + ease(p, 0.747, 0.862) * 2.95;
+    spill.current.intensity = 0.128 * light * flicker;
+    const length = 0.118 + surge * 1.31 + ease(p, 0.691, 0.821) * 2.54;
     exhaust.current.scale.set(0.648, 0.89, length);
-    exhaust.current.position.z = -0.077 - length / 2;
+    exhaust.current.position.z = -0.104 - length / 2;
     uniforms.pressure.value = fire * flicker;
-    uniforms.time.value = p * 4.5;
+    uniforms.time.value = p * 3;
   });
   return (
     <group position={[side * 0.268 * 1.122, 0.772, -1.169]}>

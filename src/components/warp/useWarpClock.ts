@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getMuteState, toggleMute } from '../../lib/sound-effects';
 import { startWarpAudio } from '../../lib/warp-audio';
-import { durationMs, LIFT_MS, ramp, RIDES } from './journey';
+import { durationMs, ease, LIFT_MS, ramp, RIDES } from './journey';
 import { REDUCED_MOTION_DURATION_MS, type WarpDesignSpellProps } from './types';
 import type { VehicleAnimationState } from './VehicleModel3D';
 
@@ -11,7 +11,7 @@ export type Renderer = 'loading' | 'live' | 'buffering' | 'film' | 'still';
 // if necessary. Only start the camera, foley and haptics when the renderer
 // can take over, including when WebGL hands off to the fallback sequence.
 export function useWarpClock(
-  { method, reducedMotion, onArrival, onComplete }: WarpDesignSpellProps,
+  { method, reducedMotion, onArrival, onReveal, onComplete }: WarpDesignSpellProps,
   renderer: Renderer
 ) {
   const [muted, setMuted] = useState(getMuteState);
@@ -23,6 +23,13 @@ export function useWarpClock(
   useLayoutEffect(() => {
     current.current = { renderer, onComplete, onArrival };
   });
+
+  const fallback = reducedMotion || renderer === 'still';
+  // Crossfade the actual pages underneath the glass without re-rendering the
+  // checkout form and its videos on every frame.
+  useLayoutEffect(() => {
+    onReveal(fallback ? ease(p, 0.12, 1) : ease(p, 0.317, RIDES[method].reveal));
+  }, [fallback, method, onReveal, p]);
 
   const finish = useCallback(() => {
     if (done.current) return;
@@ -56,11 +63,12 @@ export function useWarpClock(
       setClock({ lift, p });
       if (!tapped && !fallback && p >= RIDES[method].tap) {
         tapped = true;
-        if (!getMuteState() && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(9);
+        if (method !== 'tardis' && !getMuteState() && navigator.userActivation?.hasBeenActive)
+          navigator.vibrate?.(9);
       }
-      if (!arriving && p >= (fallback ? 0.4 : RIDES[method].arrival)) {
+      if (!arriving && p >= (fallback ? 0 : 0.161)) {
         arriving = true;
-        current.current.onArrival?.();
+        current.current.onArrival();
       }
       if (p >= (fallback ? 1 : RIDES[method].settled)) {
         // Return focus the moment the last pixel clears. Only a natural

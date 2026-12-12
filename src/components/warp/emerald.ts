@@ -26,11 +26,21 @@ export function illuminateEmerald(material: MeshStandardMaterial, time: { value:
         float corona = exp(-54.*abs(thread - .73 + .18*t));
         float ring = exp(-86.*abs(thread - .465 + .12*t));
         float haze = exp(-12.*abs(thread - .65 + .23*t));
-        float shine = filaments*.93 + corona*.59 + ring*.49;
-        vec3 interior = vec3(.003,.071,.022) + vec3(.019,.79,.18)*(a.g*.31 + b.g*.42 + haze)*lens;
-        interior += vec3(.27,1.55,.36) * shine;
-        interior += vec3(.43,.97,.49)*exp(-r*r*48.)*smoothstep(.55,.67,t);
-        return interior + vec3(.13,1.1,.29)*exp(-64.*abs(r-.886));
+        // A softbox rolls around the crown and pulls into the lens.
+        // The narrow travelling highlight leaves the inclusions dark enough
+        // to read all the way up to the aperture.
+        vec2 n = p / max(r,.001);
+        float facet = t * 26. - 4.8 * r;
+        vec2 source = vec2(cos(facet),sin(facet));
+        float glint = pow(max(0.,dot(n,source)), 14.);
+        float edge = exp(-27.*abs(r-.82));
+        float streak = exp(-31.*abs(thread-.748)) * glint;
+        float reflection = pow(max(0.,-dot(n,source)), 7.) * exp(-30.*abs(r-.7));
+        float shine = filaments*.55 + corona*.32 + ring*.23;
+        vec3 interior = vec3(.004,.043,.026) + vec3(.01,.54,.203)*(a.g*.37 + b.g*.42 + haze)*lens;
+        interior += vec3(.27,1.32,.482) * shine + vec3(.62,1.,.73) * (streak + .72 * reflection);
+        interior += vec3(.08,.42,.14)*exp(-r*r*23.)*smoothstep(.46,.58,t);
+        return interior + edge * (vec3(.063,.51,.26) + glint*vec3(2.57,3.65,2.48));
       }
     `;
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -40,7 +50,7 @@ export function illuminateEmerald(material: MeshStandardMaterial, time: { value:
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       /* glsl */ `
-      float macroLight=smoothstep(.392,.676,travel);
+      float macroLight=smoothstep(.342,.577,travel);
       outgoingLight=mix(outgoingLight,crystalLight(vMapUv,travel),.932*macroLight);
       #include <opaque_fragment>
     `

@@ -7,8 +7,13 @@
 .checkout-columns > :last-child {
   width: clamp(320px, 34vw, 380px);
 }
-.checkout-recap {
-  display: none;
+/* Keep checkout at its current scroll position until the new page has
+   fully resolved. Both pages are behind the same sheet of frosted glass. */
+.arrival-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  opacity: var(--reveal, 0);
 }
 .checkout-confirm {
   width: 100%;
@@ -33,16 +38,6 @@
   }
   .checkout-columns > :last-child {
     width: 100%;
-  }
-  .checkout-recap {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin: 0 0 18px;
-    font:
-      500 14px/1.25 'Figtree',
-      sans-serif;
-    letter-spacing: -0.02em;
   }
 }
 @media (max-width: 520px) {

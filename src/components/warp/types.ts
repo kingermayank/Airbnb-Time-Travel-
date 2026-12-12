@@ -12,16 +12,15 @@ export interface WarpDesignSpellProps {
   origin?: WarpOrigin;
   method: TeleportationMethodId;
   listingTitle: string;
-  listingDate: string;
-  destinationBgColor: string;
   reducedMotion: boolean;
-  onArrival?: () => void;
+  onArrival: () => void;
+  onReveal: (opacity: number) => void;
   onComplete: () => void;
 }
 
 export const REDUCED_MOTION_DURATION_MS = 480;
 
-// Reuse the booking illustrations and their original hover loops on the waitlist.
+// The checkout choices use the original illustrations and their hover loops.
 export const VEHICLE_ART = {
   delorean: { icon: '/images/vehicles/delorean.png', video: '/images/vehicles/delorean.mp4' },
   tardis: { icon: '/images/vehicles/tardis.png', video: '/images/vehicles/tardis.mp4' },
@@ -38,10 +37,4 @@ export const VEHICLE_DISPLAY_NAMES: Record<TeleportationMethodId, string> = {
   delorean: 'DeLorean DMC-12',
   tardis: 'TARDIS Unit',
   'time-stone': 'Eye of Agamotto',
-};
-
-export const VEHICLE_SPELL_HINTS: Record<TeleportationMethodId, string> = {
-  delorean: 'Close the gull-wings',
-  tardis: 'Pulse the lantern',
-  'time-stone': 'Open the golden iris',
 };
