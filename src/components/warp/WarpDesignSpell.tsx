@@ -1,4 +1,5 @@
 import { RenderedRide } from './RenderedRide';
+import { ConfirmWarpParticles } from './ConfirmWarpParticles';
 import { VehicleCanvas, hasAcceleration, loadFrames, posterUrl, type Film } from './rideAssets';
 import {
   Suspense,
@@ -15,13 +16,25 @@ import { useWarpClock, type Renderer } from './useWarpClock';
 import { WebGLErrorBoundary } from './WebGLErrorBoundary';
 import { VEHICLE_DISPLAY_NAMES, type WarpDesignSpellProps } from './types';
 import './WarpDesignSpell.css';
-import { modelExit, aperture, jewelRadius, ease, mix, RIDES, STONE_ASPECT } from './journey';
+import {
+  modelExit,
+  aperture,
+  jewelRadius,
+  ease,
+  mix,
+  MODEL_SCALE,
+  RIDES,
+  STONE_ASPECT,
+} from './journey';
 
 // Use the same fitted height as the stone lens. The first mask clears
 // the live page inside the gem. The second lets the metal and braid fall
 // away independently, before the lens could fill the screen with colour.
 function stoneMasks(p: number) {
-  const length = (n: number) => `min(${n * 100}dvh, ${(n * 100) / STONE_ASPECT}vw)`;
+  const length = (n: number) => {
+    const height = n * 100 * MODEL_SCALE;
+    return `min(${height}dvh, ${height / STONE_ASPECT}vw)`;
+  };
   const hole = aperture(p);
   const rim = jewelRadius(p);
   const feather = Math.min(hole * 0.4, 0.012 + hole ** 2 * 0.361);
@@ -51,7 +64,7 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
     setMode(current => (current === 'loading' ? 'live' : current));
   }, []);
   const film = useRef<Film | null>(null);
-  const { lift, p, stateRef, finish, muted, toggle } = useWarpClock(props, mode);
+  const { lift, wipe, p, stateRef, finish, muted, toggle } = useWarpClock(props, mode);
 
   useLayoutEffect(() => {
     const node = dialog.current!;
@@ -120,11 +133,14 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
   const scale = mix(origin?.scale ?? 0.12, 1, travel) + 0.018 * Math.sin(Math.PI * lift) ** 2;
   const dx = (origin?.x ?? 0) * (1 - travel);
   const dy = (origin?.y ?? 0) * (1 - travel) - Math.sin(Math.PI * travel) * 46;
-  const liftTransform = `translate3d(${dx}px,${dy}px,0) scale(${scale})`;
+  // Scale the poster and its shadow together. Translation stays in viewport
+  // pixels so the first frame still sits exactly on the checkout selection.
+  const liftTransform = `translate3d(${dx}px,${dy}px,0) scale(${scale * MODEL_SCALE})`;
   const centered = car ? 1 - ease(p, 0.08, 0.23) : 0;
-  const offset = centered
-    ? `translate(calc(min(3.1dvh, 2.74vw)*${centered}),calc(min(2.8dvh, 2.48vw)*${-centered}))`
-    : undefined;
+  const offset = (factor: number) =>
+    centered
+      ? `translate(calc(min(3.1dvh, 2.74vw)*${centered * factor}),calc(min(2.8dvh, 2.48vw)*${-centered * factor}))`
+      : undefined;
 
   return (
     <dialog
@@ -155,6 +171,9 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
           }}
         />
       )}
+      {!reducedMotion && origin && wipe < 1 && (
+        <ConfirmWarpParticles button={origin.button} progress={wipe} />
+      )}
       <div
         aria-hidden
         className="ride-window"
@@ -166,12 +185,12 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
               className="ride-model"
               style={{
                 opacity: modelOpacity * (origin?.fromButton ? ease(lift, 0, 0.22) : 1),
-                transform: showPoster ? liftTransform : undefined,
+                transform: liftTransform,
               }}
             >
               {!car && <div className={'ride-shadow ' + method} style={{ opacity: shadow }} />}
               {showPoster && (
-                <div className="warp-spell-canvas-wrap" style={{ transform: offset }}>
+                <div className="warp-spell-canvas-wrap" style={{ transform: offset(1) }}>
                   <img alt="" className={'ride-poster ' + method} src={posterUrl(method)} />
                 </div>
               )}
@@ -180,7 +199,7 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
               className="warp-spell-canvas-wrap"
               style={{
                 opacity: showPoster ? 0 : modelOpacity,
-                transform: offset,
+                transform: offset(MODEL_SCALE),
                 maskImage: bezel,
                 WebkitMaskImage: bezel,
               }}

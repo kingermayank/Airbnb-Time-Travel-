@@ -15,7 +15,7 @@ export function useWarpClock(
   renderer: Renderer
 ) {
   const [muted, setMuted] = useState(getMuteState);
-  const [{ lift, p }, setClock] = useState({ lift: 0, p: 0 });
+  const [{ lift, wipe, p }, setClock] = useState({ lift: 0, wipe: 0, p: 0 });
   const stateRef = useRef<VehicleAnimationState>({ progress: 0 });
   const audio = useRef<ReturnType<typeof startWarpAudio> | null>(null);
   const done = useRef(false);
@@ -60,7 +60,8 @@ export function useWarpClock(
           ? 0
           : ramp(now - rideStart, 0, fallback ? REDUCED_MOTION_DURATION_MS : duration);
       stateRef.current.progress = p;
-      setClock({ lift, p });
+      // Finish the button wipe even if the camera is waiting for its first frame.
+      setClock({ lift, wipe: ramp(now - start, 0, 500), p });
       if (!tapped && !fallback && p >= RIDES[method].tap) {
         tapped = true;
         if (method !== 'tardis' && !getMuteState() && navigator.userActivation?.hasBeenActive)
@@ -92,5 +93,5 @@ export function useWarpClock(
     setMuted(next);
     audio.current?.setMuted(next);
   };
-  return { lift, p, stateRef, finish, muted, toggle };
+  return { lift, wipe, p, stateRef, finish, muted, toggle };
 }

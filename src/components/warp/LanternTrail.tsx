@@ -1,7 +1,7 @@
 import { useMemo, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { BEACON_Y, BOX_PIVOT, flight } from './journey';
+import { BEACON_FLARE, BEACON_Y, BOX_PIVOT, flight } from './journey';
 import type { VehicleAnimationState } from './VehicleModel3D';
 
 // One short exposure of the lantern. Pre-sampling its path makes the trail
@@ -39,7 +39,7 @@ function ribbon() {
 }
 export function LanternTrail({ stateRef }: { stateRef: MutableRefObject<VehicleAnimationState> }) {
   const { vertices, uv, indices } = useMemo(ribbon, []);
-  const uniforms = useMemo(() => ({ progress: { value: 0 } }), []);
+  const uniforms = useMemo(() => ({ progress: { value: 0 }, flare: { value: BEACON_FLARE } }), []);
   useFrame(() => {
     uniforms.progress.value = stateRef.current.progress;
   });
@@ -66,6 +66,7 @@ export function LanternTrail({ stateRef }: { stateRef: MutableRefObject<VehicleA
         fragmentShader={`
       varying vec3 point;
       uniform float progress;
+      uniform float flare;
       void main(){
         float t=progress-point.x;
         // A 210 ms exposure. A dim afterimage stays attached to the bulb
@@ -77,7 +78,7 @@ export function LanternTrail({ stateRef }: { stateRef: MutableRefObject<VehicleA
         float line=exp(-r*r*51.);
         float halo=exp(-r*r*4.8);
         vec3 blue=mix(vec3(.105,.514,1.),vec3(.954,1.,1.),line);
-        gl_FragColor=vec4(blue,power*(.831*line+.596*halo));
+        gl_FragColor=vec4(blue,flare*min(1.,power*(.831*line+.596*halo)));
       }`}
       />
     </mesh>

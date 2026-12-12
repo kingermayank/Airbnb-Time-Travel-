@@ -2,7 +2,7 @@ import { CarShadow } from './CarShadow';
 import { LanternTrail } from './LanternTrail';
 import { illuminateEmerald } from './emerald';
 import { RearThrusters } from './RearThrusters';
-import { flight, drive, stoneCamera, ease, BEACON_Y, BOX_PIVOT } from './journey';
+import { flight, drive, stoneCamera, ease, BEACON_Y, BEACON_FLARE, BOX_PIVOT } from './journey';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
@@ -43,7 +43,7 @@ function LensGlow({
       ref.current.opacity = headlamp
         ? 0.56 * ease(p, 0.031, 0.083) * (1 - ease(p, 0.128, 0.219))
         : beacon
-          ? 0.769 * flight(p).pulse
+          ? 0.769 * BEACON_FLARE * flight(p).pulse
           : 0.088 * ease(p, 0.375, 0.548) * (1 - ease(p, 0.549, 0.617));
   });
   const size = headlamp ? 0.454 : beacon ? 0.657 : 0.43;
@@ -282,7 +282,7 @@ function BeaconReflection({
 }) {
   const uniforms = useMemo(() => ({ power: { value: 0 } }), []);
   useFrame(() => {
-    uniforms.power.value = flight(stateRef.current.progress).pulse;
+    uniforms.power.value = BEACON_FLARE * flight(stateRef.current.progress).pulse;
   });
   return (
     <mesh position={[0, 1.565, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -424,8 +424,9 @@ const TardisModel: React.FC<{
     group.position.x += x;
     group.position.y += y;
     group.position.z += z;
-    const lanternBoost = 1.47 + lanternPulse * 4.3;
-    const white = ease(p, 0.037, 0.118);
+    const flare = BEACON_FLARE * lanternPulse;
+    const lanternBoost = 1.47 + flare * 4.3;
+    const white = BEACON_FLARE * ease(p, 0.037, 0.118);
     rig.beaconMats.forEach(m => {
       m.emissive.setRGB(1 - white * 0.865, 0.48 + white * 0.198, 0.08 + white * 0.92);
       m.emissiveIntensity = lanternBoost;
@@ -434,7 +435,7 @@ const TardisModel: React.FC<{
       m.emissiveIntensity = 1.49 + lanternPulse * 0.7;
     });
     if (lanternLightRef.current) {
-      lanternLightRef.current.intensity = (0.015 + lanternPulse * 0.127) * size ** 2;
+      lanternLightRef.current.intensity = (0.015 + flare * 0.127) * size ** 2;
     }
   });
 

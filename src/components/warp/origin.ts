@@ -22,12 +22,21 @@ export function warpOrigin(
     artwork &&
     document.elementFromPoint(artwork.x + artwork.width / 2, artwork.y + artwork.height / 2);
   const visible = artwork && image && hit && (image.contains(hit) || hit.contains(image));
-  const rect = visible ? artwork : button.getBoundingClientRect();
+  const pressed = button.getBoundingClientRect();
+  const style = getComputedStyle(button);
+  const rect = visible ? artwork : pressed;
   const size = visible ? rect.height * heightRatio[method] : 24;
   return {
     x: rect.x + (rect.width - w) / 2,
     y: rect.y + (rect.height - h) / 2,
     scale: Math.min(1, size / (h * fit(method, w / h, 0))),
     fromButton: !visible,
+    button: {
+      rect: pressed,
+      label: button.textContent?.trim() ?? '',
+      font: `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`,
+      background: style.backgroundColor,
+      color: style.color,
+    },
   };
 }

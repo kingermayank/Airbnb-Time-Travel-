@@ -6,6 +6,13 @@ export interface WarpOrigin {
   y: number;
   scale: number;
   fromButton: boolean;
+  button: {
+    rect: DOMRectReadOnly;
+    label: string;
+    font: string;
+    background: string;
+    color: string;
+  };
 }
 
 export interface WarpDesignSpellProps {

@@ -9,9 +9,12 @@ export const ease = (p: number, a: number, b: number) => {
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export const LIFT_MS = 400;
+// Shared by the studio camera, transparent renders and checkout artwork.
+export const MODEL_SCALE = 0.7;
 export const CAMERA_DISTANCE = 38;
 export const BOX_FOV = 4.92;
 export const BEACON_Y = 1.684;
+export const BEACON_FLARE = 0.1;
 export const BOX_PIVOT = 0.89;
 export const STONE_ASPECT = 0.795;
 
@@ -26,7 +29,7 @@ export const durationMs = (method: TeleportationMethodId) => RIDES[method].ticks
 export const modelExit = (method: TeleportationMethodId) =>
   RIDES[method].frames / RIDES[method].ticks;
 
-export const fit = (method: TeleportationMethodId, aspect: number, p: number) => {
+function framing(method: TeleportationMethodId, aspect: number, p: number) {
   if (method === 'delorean') {
     const exhaust = ease(p, 0.49, 0.7) * (1 - ease(p, 0.748, 0.86));
     return Math.min(1, aspect / (1.13 + 0.38 * exhaust));
@@ -36,7 +39,10 @@ export const fit = (method: TeleportationMethodId, aspect: number, p: number) =>
     return mix(Math.min(1, aspect / width), 1, ease(p, 0.64, 0.802));
   }
   return Math.min(1, aspect / STONE_ASPECT);
-};
+}
+
+export const fit = (method: TeleportationMethodId, aspect: number, p: number) =>
+  MODEL_SCALE * framing(method, aspect, p);
 
 // Traverse one side of the body without crossing the roof or the door sweep.
 // Hold a rear three-quarter view through ignition. Then the car outruns the
@@ -80,7 +86,9 @@ export function flight(p: number) {
   const y = 0.078 + 0.165 * lift - 0.246 * orbit + radius * 0.763 * Math.sin(phase - 0.85);
   const z = -1.77 * orbit + 2.94 * near - 4.72 * dive;
   const bank = -0.17 * lift + (phase - 1.732 + 0.264 * Math.sin(phase)) * ease(p, 0.184, 0.379);
-  const yaw = 0.705 - 0.594 * lift + 0.632 * phase;
+  // Spin about the box's own upright axis as it banks into the descent.
+  const spin = Math.PI * ease(p, 0.18, 0.735);
+  const yaw = 0.705 - 0.594 * lift + 0.632 * phase + spin;
   const pitch = 0.23 - 0.275 * lift + 0.412 * Math.sin(phase * 0.872) * orbit + 0.438 * dive;
   const size = (1.004 + 0.073 * lift - 0.573 * ease(p, 0.19, 0.464) + 0.248 * near) * (1 - dive);
   const pulse = Math.sin(Math.PI * (3.5 * p + 1.65 * p * p)) ** 4;

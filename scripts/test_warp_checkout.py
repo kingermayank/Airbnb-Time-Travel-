@@ -93,6 +93,7 @@ def check(browser, build, method, width, height, case="ride"):
         if (!button) return
         const thumb = document.querySelector('.checkout-choice[aria-pressed=true] video')
         const expected = (innerWidth < 880 ? button : thumb).getBoundingClientRect()
+        const pressed = button.getBoundingClientRect()
         window.departure = [expected.x+(expected.width-innerWidth)/2,
                             expected.y+(expected.height-innerHeight)/2,scrollY]
         const observer = new MutationObserver(() => {
@@ -100,6 +101,11 @@ def check(browser, build, method, width, height, case="ride"):
           if (!model) return
           const first = new DOMMatrix(model.style.transform)
           window.originXY = [first.e,first.f,scrollY]
+          const particles = document.querySelector('dialog .warp-particles[aria-hidden=true]')
+          const box = particles?.getBoundingClientRect()
+          window.buttonWipe = !!box && button.disabled &&
+            Math.abs(box.x + box.width/2 - pressed.x - pressed.width/2) < 1 &&
+            Math.abs(box.y + box.height/2 - pressed.y - pressed.height/2) < 1
           observer.disconnect()
         })
         observer.observe(document.body, {subtree:true,childList:true})
@@ -127,6 +133,7 @@ def check(browser, build, method, width, height, case="ride"):
     # the vehicle, date and listing title over the live artwork.
     expect(dialog).to_have_text("")
     if not reduced:
+        assert page.evaluate("window.buttonWipe")
         expected, origin = page.evaluate("[window.departure, window.originXY]")
         assert origin and all(abs(a - b) < 2 for a, b in zip(expected, origin)), (
             expected,
@@ -156,6 +163,11 @@ def check(browser, build, method, width, height, case="ride"):
             }""",
             timeout=7000,
         )
+        expect(dialog.locator(".warp-particles")).to_have_count(0)
+        scale = dialog.locator(".ride-model").evaluate(
+            "model => new DOMMatrix(model.style.transform).a"
+        )
+        assert abs(scale - 0.7) < 0.001
         if method == 2:
             page.wait_for_function(
                 """() => {

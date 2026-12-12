@@ -1410,6 +1410,7 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
                 type="button"
                 className="checkout-confirm"
                 disabled={showWarpLoader}
+                style={{ visibility: showWarpLoader && origin ? 'hidden' : undefined }}
                 onClick={event => confirmAndWarp(event.currentTarget)}
                 whileTap={shouldReduceMotion ? undefined : { scale: 0.975 }}
               >

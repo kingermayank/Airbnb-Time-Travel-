@@ -1,18 +1,19 @@
 # WarpBnB checkout scenes
 
-When the guest presses **Confirm and Warp**, the first frame lifts out of the selected illustration. If the illustration is off screen, it lifts from the button. A transparent layer blurs the live form while the listing card and booking status come into view underneath. Only the speaker and skip controls sit above the scene.
+When the guest presses **Confirm and Warp**, the button dissolves into particles as the first frame lifts out of the selected illustration. If the illustration is off screen, the model lifts from the button. A transparent layer blurs the live form while the listing card and booking status come into view underneath. Only the speaker and skip controls sit above the scene.
 
 The three scenes share a 400 ms lift and a short arrival chime. Times below start at the button press with assets ready. On a cold load the first pose holds until the renderer is ready. The main sound cue waits with it.
 
 | Ride | Visual cue | Approximate time until interaction resumes |
 | --- | --- | --- |
 | DeLorean | The camera swings around the outside as the doors latch. Eight shutters open in pairs, the jets fire and the car accelerates away. | 3.21 s |
-| TARDIS | The box banks and rolls, swings close, then spirals away. The roof lamp draws a short tapering arc along its path. | 3.13 s |
+| TARDIS | The box banks, swings close and spins on its own axis as it spirals away. The lamp leaves a faint trace along its path. | 3.13 s |
 | Time Stone | The iris opens. The gold setting recedes as a moving emerald rim brings the waitlist into focus through the centre of the stone. | 3.06 s |
 
 ## Changing the motion
 
 - Edit the paths, framing and timing in `src/components/warp/journey.ts`. `ticks` and `frames` count 1/30 s intervals. Live WebGL samples the curves at display refresh.
+- `MODEL_SCALE` sets the presentation size of the poster, live camera, fallback frames and stone aperture. Changing it requires no new renders. After changing `flight` or `BEACON_FLARE`, rebuild the TARDIS frames.
 - `VehicleModel3D.tsx` drives the Blender parts. `VehicleCanvas.tsx` loads the live studio. `WarpDesignSpell.tsx` composes the scene with the checkout and waitlist.
 - `useWarpClock.ts` controls the handoff, playback, vibration and focus timing. If a scene changes, realign the matching events in `scripts/warp_foley.py` before rebuilding its sound. The mixing functions use seconds from the end of the lift.
 - Booking submission belongs to `ConfirmationPage.tsx`. It starts once on confirm. The waitlist remains inert until the transition ends. The ride leaves no transport controls or labels on the confirmation page.
