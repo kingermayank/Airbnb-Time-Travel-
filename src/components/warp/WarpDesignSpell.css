@@ -141,7 +141,7 @@
 }
 .warp-spell-caption-area {
   position: absolute;
-  bottom: 6.5%;
+  bottom: 4.5%;
   max-width: 90%;
   z-index: 5;
   text-align: center;
@@ -256,4 +256,33 @@
     width: 82px;
     height: 82px;
   }
+}
+.ride-sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+.ride-shadow {
+  position: absolute;
+  top: calc(50% + min(16vh, 12vw));
+  width: min(96vh, 74vw);
+  height: min(24vh, 20vw);
+  transform: translateY(-50%);
+  background: radial-gradient(ellipse, #160e1985, #291b231e 51%, transparent 70%);
+}
+.ride-shadow.tardis {
+  top: calc(50% + min(27vh, 31vw));
+  width: min(67vh, 80vw);
+  height: 14vh;
+}
+.ride-shadow.time-stone {
+  display: none;
+}
+.ride-logo {
+  z-index: 3;
+}
+.warp-spell-stage {
+  isolation: isolate;
 }

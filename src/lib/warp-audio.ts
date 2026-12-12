@@ -20,7 +20,13 @@ function createNoiseBuffer(ctx: BaseAudioContext, durationSec: number): AudioBuf
   return buffer;
 }
 
-function playSoftThud(ctx: BaseAudioContext, dest: AudioNode, time: number, freq = 115, gainPeak = 0.14) {
+function playSoftThud(
+  ctx: BaseAudioContext,
+  dest: AudioNode,
+  time: number,
+  freq = 115,
+  gainPeak = 0.14
+) {
   const osc = ctx.createOscillator();
   const g = ctx.createGain();
   osc.type = 'sine';
@@ -151,69 +157,95 @@ export function score(
     source.start(t);
     source.stop(t + len + 0.01);
   }
+  // A low fifth grounds the three departures in the same key.
+  voice(0.114, 1.94, 73.42, 73.42, 0.081, 0.63);
+  voice(0.197, 1.47, 110, 110, 0.037, 0.37, 0.19);
   if (method === 'delorean') {
-    playSoftThud(ctx, master, at(0.107), 109, 0.19);
     for (const side of [-1, 1]) {
-      const t = side === -1 ? 0.308 : 0.323;
-      voice(t - 0.113, 0.55, 2400, 540, 0.105, 0.342, side * 0.46, 'air');
-      playMechanicalClick(ctx, master, at(t), side < 0 ? 980 : 1470, 0.09);
-      playSoftThud(ctx, master, at(t + 0.002), 147, 0.185);
+      const t = side === -1 ? 0.209 : 0.226;
+      voice(t - 0.1, 0.57, 1980, 370, 0.16, 0.4, side * 0.56, 'air', 1.6);
+      playMechanicalClick(ctx, master, at(t), side < 0 ? 945 : 1260, 0.07);
+      playSoftThud(ctx, master, at(t + 0.002), 147, 0.184);
+      voice(t, 0.21, 860, 225, 0.23, 0.014, side * 0.44, 'air');
     }
-    // Accelerating harmonic engine, then a leftward Doppler pass.
+    // Bring the motor around the listener, then downshift before the launch.
     for (const [n, gain] of [
-      [1, 0.15],
-      [2, 0.067],
-      [3, 0.047],
-      [6, 0.027],
+      [1, 0.106],
+      [2, 0.052],
+      [3, 0.035],
+      [4, 0.016],
+      [6, 0.018],
     ]) {
-      voice(0.29, 1.05, 44 * n, 164 * n, gain, 0.819, 0.16, 'triangle');
+      voice(0.03, 1.52, 37 * n, 51 * n, gain * 0.66, 0.34, -0.2, 'triangle');
+      voice(0.218, 1.17, 48 * n, 118 * n, gain * 0.85, 0.723, 0.36, 'triangle');
+      voice(0.388, 1.05, 73 * n, 215 * n, gain, 0.617, 0, 'triangle');
     }
-    voice(0.36, 1.35, 310, 2100, 0.14, 0.71, -0.04, 'air', 1.7);
-    voice(0.49, 0.64, 215, 42, 0.13, 0.075, -0.78, 'triangle');
-    playSoftThud(ctx, master, at(0.506), 132, 0.17);
+    voice(0.244, 1.35, 190, 1600, 0.22, 0.67, 0.51, 'air', 1.4);
+    voice(0.403, 0.91, 625, 3600, 0.18, 0.65, -0.22, 'air', 1.58);
+    for (let j = 0; j < 10; j++) {
+      voice(0.462 + 0.009 * j, 0.135, 3100, 530, 0.057, 0.009, Math.sin(j * 12.1) * 0.56, 'air');
+    }
+    playSoftThud(ctx, master, at(0.551), 112, 0.213);
+    voice(0.55, 1.36, 870, 65, 0.31, 0.053, 0, 'air', 0.77);
+    voice(0.551, 0.85, 132, 33, 0.136, 0.028);
   } else if (method === 'tardis') {
-    playSoftThud(ctx, master, at(0.102), 145, 0.145);
-    // A rubbing, breathing pair of sweeps follows the lamp and the hinge.
-    for (const [i, t] of [0.092, 0.284].entries()) {
-      const side = i ? 0.41 : -0.41;
-      voice(t, 0.94, 217, 960, 0.19, 0.39, side, 'air', 6);
-      voice(t + 0.086, 0.68, 710, 119, 0.16, 0.12, -side, 'air', 7);
-      voice(t, 0.83, 77, 161, 0.092, 0.36, side, 'triangle');
-      voice(t + 0.087, 0.65, 117, 53, 0.093, 0.115, -side);
+    // Bowed friction in paired rising and falling formants. The beacon
+    // crests at .073, .219, .365 and .511 on the normalized clock.
+    for (const [i, t] of [0.007, 0.153, 0.299, 0.445].entries()) {
+      const side = i % 2 ? 0.49 : -0.49;
+      for (const [n, gain] of [
+        [1, 0.215],
+        [2.04, 0.111],
+        [3.09, 0.058],
+      ]) {
+        voice(t, 0.84, 167 * n, 760 * n, gain, 0.303, side, 'air', 6);
+        voice(t + 0.063, 0.71, 512 * n, 98 * n, gain, 0.113, -side, 'air', 7);
+      }
+      voice(t, 0.72, 66, 144, 0.058, 0.27, side, 'triangle');
+      voice(t + 0.064, 0.73, 111, 44, 0.079, 0.095, -side);
     }
-    playMechanicalClick(ctx, master, at(0.349), 787, 0.064);
-    playSoftThud(ctx, master, at(0.352), 194, 0.136);
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 9; i++) {
+      const side = Math.sin(i * 1.33) * 0.76;
+      voice(0.301 + i * 0.031, 0.79, 293.66 * 2 ** (i / 7), 294 * 2 ** (i / 7), 0.021, 0.185, side);
+      voice(0.298 + i * 0.031, 0.72, 418, 109, 0.099, 0.233, side, 'air');
+    }
+    voice(0.553, 1.36, 1250, 86, 0.27, 0.371, 0, 'air', 1.67);
+    voice(0.639, 1.03, 166, 46, 0.16, 0.043);
+  } else {
+    // Reversed crystal tails meet the clicks of the two moving rings.
+    for (let i = 0; i < 11; i++) {
+      const t = 0.194 + 0.344 * (1 - (1 - i / 11) ** 1.57);
+      const side = i % 2 ? 0.48 : -0.48;
+      voice(t - 0.046, 0.286, 580, 2780, 0.088, 0.206, side, 'air', 3);
+      playMechanicalClick(ctx, master, at(t), i % 2 ? 1940 : 1370, 0.054);
+    }
+    for (const [i, f] of [1174.66, 880, 587.33, 293.66, 146.83].entries()) {
       voice(
-        0.47 + 0.029 * i,
-        0.46,
-        294 * 2 ** (i / 7),
-        293.66 * 2 ** (i / 7),
-        0.039,
-        0.093,
-        Math.sin(i * 1.24) * 0.82
+        0.193 + i * 0.045,
+        1.94 - i * 0.216,
+        f * 1.014,
+        f,
+        0.038,
+        1.59 - i * 0.216,
+        i % 2 ? 0.55 : -0.55
       );
     }
-  } else {
-    for (let i = 0; i < 10; i++) {
-      const p = 0.162 + 0.313 * (1 - (1 - i / 10) ** 1.67);
-      const side = i % 2 ? 0.48 : -0.48;
-      voice(p - 0.029, 0.14, 580, 2650, 0.067, 0.106, side, 'air', 3);
-      playMechanicalClick(ctx, master, at(p), i % 2 ? 1940 : 1370, 0.066);
+    voice(0.486, 1.51, 142, 33, 0.149, 0.261);
+    voice(0.522, 1.42, 3100, 210, 0.155, 0.124, 0.2, 'air', 2.1);
+    for (let i = 0; i < 6; i++) {
+      const p = 0.708 + i * 0.017;
+      const side = i % 2 ? 0.51 : -0.51;
+      voice(p - 0.169, 0.93, 1300, 405, 0.099, 0.789, side, 'air', 2.9);
+      voice(p, 0.49, 1174.66 / (1 + (i % 3)), 1174.66 / (1 + (i % 3)), 0.026, 0.011, side);
     }
-    for (const [i, f] of [1174.66, 880, 587.33, 293.66].entries()) {
-      voice(0.175 + i * 0.045, 1.48 - i * 0.18, f * 1.008, f, 0.042, 1.045 - i * 0.18, i % 2 ? 0.56 : -0.56);
-    }
-    voice(0.44, 1.05, 183, 48, 0.131, 0.127);
-    voice(0.45, 1.16, 2900, 380, 0.097, 0.14, 0.2, 'air', 4);
   }
-  // Identical intake, landing interval and soft paper tap on the card.
-  voice(0.534, 1.12, 460, 2350, 0.136, 0.647, 0, 'air', 1.35);
-  voice(0.665, 0.78, 185, 52, 0.118, 0.167);
-  playWarmChime(ctx, master, at(0.731), [587.33, 880], 0.92, 0.069);
-  voice(0.811, 0.67, 2100, 520, 0.06, 0.36, 0, 'air');
-  playSoftThud(ctx, master, at(0.948), 158, 0.087);
+  const arrival = method === 'tardis' ? 0.728 : method === 'delorean' ? 0.854 : 0.82;
+  voice(arrival - 0.14, 1.03, 321, 1940, 0.095, 0.568, 0, 'air', 1.15);
+  playWarmChime(ctx, master, at(arrival), [587.33, 880], 0.95, 0.057);
+  playSoftThud(ctx, master, at(arrival + 0.035), 127, 0.074);
 }
+
+const WARP_GAIN = 1.55;
 
 export function startWarpAudio(
   method: TeleportationMethodId,
@@ -236,7 +268,7 @@ export function startWarpAudio(
     ctx = primed ?? new AudioCtx();
     primed = undefined;
     master = ctx.createGain();
-    master.gain.setValueAtTime(initiallyMuted ? 0 : 0.62, ctx.currentTime);
+    master.gain.setValueAtTime(initiallyMuted ? 0 : WARP_GAIN, ctx.currentTime);
     master.connect(ctx.destination);
 
     if (ctx.state === 'suspended') {
@@ -253,7 +285,7 @@ export function startWarpAudio(
     setMuted(muted: boolean) {
       if (!ctx || !master || stopped) return;
       try {
-        master.gain.setTargetAtTime(muted ? 0 : 0.62, ctx.currentTime, 0.04);
+        master.gain.setTargetAtTime(muted ? 0 : WARP_GAIN, ctx.currentTime, 0.04);
       } catch {
         // ignore
       }

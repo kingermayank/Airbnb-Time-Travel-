@@ -728,21 +728,39 @@ def build_delorean():
             mat_bumper,
             12,
         )
-    # 5 angled matte-black fastback rear louvers
-    for i in range(5):
-        ly = 0.48 + i * 0.115
-        lz = 0.81 - i * 0.048
+    # Each blade stands proud of the curved hatch. The trailing edges pick up
+    # the overhead softbox in sequence as the camera rounds the rear quarter.
+    graphite = make_mat("Graphite", (0.021, 0.024, 0.032), 0.34, 0.36)
+    for i, (y, z) in enumerate(
+        [
+            (0.481, 0.87),
+            (0.58, 0.86),
+            (0.68, 0.835),
+            (0.78, 0.796),
+            (0.88, 0.75),
+            (0.98, 0.69),
+            (1.066, 0.626),
+        ]
+    ):
         add_box(
-            f"RearLouver_{i}",
-            (0.68, 0.095, 0.020),
-            (0, ly, lz),
-            mat_dark,
-            bevel=0.005,
-            segments=2,
-            rot=(math.radians(-16), 0, 0),
+            "Hatch blade",
+            (0.647 + i * 0.023, 0.139, 0.033),
+            (0, y, z),
+            graphite,
+            bevel=0.011,
+            rot=(-i * 0.057, 0, 0),
             parent=root,
         )
-
+        add_box(
+            "Hatch underlay",
+            (0.629 + i * 0.023, 0.12, 0.069),
+            (0, y, z - 0.04),
+            mat_dark,
+            bevel=0.012,
+            rot=(-i * 0.075, 0, 0),
+            parent=root,
+        )
+    add_box("Lip", (0.9, 0.074, 0.045), (0, 1.123, 0.57), graphite, parent=root)
     # Interior bulkhead behind the bucket seats.
     loft(
         "Cabin lining",
@@ -765,36 +783,59 @@ def build_delorean():
         0.019,
     )
 
-    # Rear matte bumper + glowing taillight bar
     add_box(
         "RearBumper",
-        (0.951, 0.095, 0.116),
-        (0, 1.071, 0.34),
+        (0.978, 0.122, 0.121),
+        (0, 1.112, 0.283),
         mat_bumper,
-        bevel=0.024,
-        segments=3,
+        bevel=0.035,
+        segments=5,
         parent=root,
     )
     add_box(
         "RearFascia",
-        (0.861, 0.06, 0.105),
-        (0, 1.10, 0.48),
-        mat_dark,
-        bevel=0.012,
-        segments=2,
+        (0.962, 0.085, 0.199),
+        (0, 1.125, 0.444),
+        graphite,
+        bevel=0.024,
+        segments=4,
         parent=root,
     )
-    for sx in (-1, 1):
+    add_box("Plate surround", (0.239, 0.018, 0.123), (0, 1.171, 0.443), mat_bumper, parent=root)
+    enamel = make_mat("Enamel", (0.85, 0.8, 0.68), 0.3)
+    add_box("Plate", (0.215, 0.015, 0.097), (0, 1.181, 0.443), enamel, parent=root)
+    bpy.ops.object.text_add(location=(0, 1.19, 0.443), rotation=(math.pi / 2, 0, math.pi))
+    text = bpy.context.object
+    text.data.body = "OUTATIME"
+    text.data.align_x = text.data.align_y = "CENTER"
+    text.data.extrude = 0.001
+    text.scale = (0.036, 0.056, 0.05)
+    bpy.ops.object.convert(target="MESH")
+    bpy.ops.object.transform_apply(scale=True)
+    text.data.materials.append(graphite)
+    text.parent = root
+    for side in (-1, 1):
+        for i in range(5):
+            for j in range(2):
+                lens = mat_tail if j or i in (1, 2, 3) else mat_amber if i else enamel
+                add_box(
+                    "Lens",
+                    (0.055, 0.018, 0.051),
+                    (side * (0.166 + i * 0.064), 1.17, 0.414 + j * 0.063),
+                    lens,
+                    bevel=0.006,
+                    parent=root,
+                )
         add_box(
-            f"Taillight_{sx}",
-            (0.32, 0.04, 0.088),
-            (sx * 0.28, 1.124, 0.48),
-            mat_tail,
-            bevel=0.008,
-            segments=2,
+            "Tailpipe rim",
+            (0.123, 0.115, 0.059),
+            (side * 0.353, 1.104, 0.211),
+            mat_body,
             parent=root,
         )
-
+        add_box(
+            "Exhaust", (0.102, 0.012, 0.039), (side * 0.353, 1.161, 0.211), mat_dark, parent=root
+        )
     # 4. Sleek Flush Sloped Windshield & Central Roof Spine
     # Connects hood top (-0.36, 0.57) cleanly up to roof front (-0.06, 0.84) with zero protruding blocks!
     add_box(

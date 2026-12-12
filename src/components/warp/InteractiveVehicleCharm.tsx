@@ -1,4 +1,4 @@
-import {hasAcceleration} from './RenderedRide'
+import { hasAcceleration } from './rideAssets';
 import React, { Suspense, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { ContactShadows } from '@react-three/drei';

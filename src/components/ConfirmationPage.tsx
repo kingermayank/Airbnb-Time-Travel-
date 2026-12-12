@@ -7,8 +7,7 @@ import { computeBookingPricing } from '../lib/booking-pricing';
 import type { ListingDetails } from '../types/database';
 import { Button, IconButton, Text, Divider, Footer } from '../design-system';
 import { BookingConfirmation } from './BookingConfirmation';
-import { hasAcceleration } from './warp/RenderedRide';
-import { preloadRide } from './warp/VehicleModel3D';
+import { preloadRide } from './warp/rideAssets';
 import { WarpDesignSpell } from './warp/WarpDesignSpell';
 import type { TeleportationMethodId } from './warp/types';
 import ParticleEffectButton from 'react-particle-effect-button';
@@ -316,7 +315,7 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
   }, [showWarpLoader, bookingConfirmed, setHideHeader]);
 
   useEffect(() => {
-    if (!shouldReduceMotion && hasAcceleration()) preloadRide(selectedTeleportation);
+    if (!shouldReduceMotion) preloadRide(selectedTeleportation);
   }, [selectedTeleportation, shouldReduceMotion]);
 
   // Pre-warm listing hero image for instant BookingConfirmation card render

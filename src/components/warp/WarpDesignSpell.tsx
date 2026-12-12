@@ -1,5 +1,6 @@
-import { RenderedRide, hasAcceleration, loadFrames } from './RenderedRide';
-import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { RenderedRide } from './RenderedRide';
+import { hasAcceleration, loadFrames } from './rideAssets';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { motion } from 'framer-motion';
 import { Volume2, VolumeX } from 'lucide-react';
@@ -17,8 +18,8 @@ import {
   type WarpDesignSpellProps,
 } from './types';
 import './WarpDesignSpell.css';
-import { drawPassage } from './passage';
-import { BOX_FOV, CAMERA_DISTANCE, fit, RIDE_MS, ease, ramp, SPEED_LIMIT } from './journey';
+import { drawPassage, loadEffects } from './passage';
+import { BOX_FOV, CAMERA_DISTANCE, fit, RIDE_MS, ease, ramp } from './journey';
 
 const FALLBACK_ICONS: Record<TeleportationMethodId, string> = {
   delorean: '/images/vehicles/delorean.png',
@@ -32,84 +33,14 @@ const METHOD_ACCENT_DOT: Record<TeleportationMethodId, string> = {
   'time-stone': '#18b55d',
 };
 
-const FLOOR_Y: Record<TeleportationMethodId, number> = {
-  delorean: -0.43,
-  tardis: -0.77,
-  'time-stone': -1.12,
-};
-
-const CAMERA_CONFIG: Record<TeleportationMethodId, { position: [number, number, number]; fov: number }> = {
+const CAMERA_CONFIG: Record<
+  TeleportationMethodId,
+  { position: [number, number, number]; fov: number }
+> = {
   delorean: { position: [0.0, 1.36, 6.9], fov: 26 },
   tardis: { position: [0.0, 0, CAMERA_DISTANCE], fov: BOX_FOV },
   'time-stone': { position: [0.0, 0, 6.8], fov: 26 },
 };
-
-/**
- * Generates a buttery-smooth soft studio Gaussian floor shadow texture once in memory.
- * Updates opacity & scale smoothly at 60fps in useFrame with zero shadow-map flicker or cost.
- */
-function useStudioShadowTexture() {
-  return useMemo(() => {
-    const size = 256;
-    const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      const grad = ctx.createRadialGradient(size / 2, size / 2, 4, size / 2, size / 2, size / 2);
-      grad.addColorStop(0.0, 'rgba(24, 20, 16, 0.56)');
-      grad.addColorStop(0.32, 'rgba(24, 20, 16, 0.28)');
-      grad.addColorStop(0.64, 'rgba(24, 20, 16, 0.08)');
-      grad.addColorStop(1.0, 'rgba(24, 20, 16, 0.0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, size, size);
-    }
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.needsUpdate = true;
-    return tex;
-  }, []);
-}
-
-const DynamicStudioShadow: React.FC<{
-  method: TeleportationMethodId;
-  shadowRef: React.MutableRefObject<{ opacity: number; scale: number; blur: number }>;
-}> = ({ method, shadowRef }) => {
-  const meshRef = useRef<THREE.Mesh>(null);
-  const matRef = useRef<THREE.MeshBasicMaterial>(null);
-  const texture = useStudioShadowTexture();
-
-  useEffect(() => {
-    return () => {
-      texture.dispose();
-    };
-  }, [texture]);
-
-  useFrame(() => {
-    if (!meshRef.current || !matRef.current) return;
-    const s = shadowRef.current;
-    matRef.current.opacity = Math.max(0, Math.min(1, s.opacity));
-    const baseRadius = method === 'delorean' ? 2.55 : method === 'tardis' ? 1.85 : 1.35;
-    const spread = baseRadius * (0.85 + s.blur * 0.14);
-    meshRef.current.scale.set(spread, spread * (method === 'delorean' ? 1.25 : 1.0), 1);
-  });
-
-  return (
-    <mesh ref={meshRef} position={[0, FLOOR_Y[method], 0]} rotation={[-Math.PI / 2, 0, 0]}>
-      <planeGeometry args={[1, 1]} />
-      <meshBasicMaterial ref={matRef} map={texture} transparent opacity={0.38} depthWrite={false} />
-    </mesh>
-  );
-};
-
-// Leave ranges and non-year labels untouched.
-function windingDate(label: string, p: number) {
-  const match = label.match(/^(.*?)(\d{3,4})\s*(BCE|BC|CE|AD)?$/i);
-  if (!match || /\d/.test(match[1]) || p >= 0.476) return label;
-  const year = Number(match[2]) * (/^BC/i.test(match[3] ?? '') ? -1 : 1);
-  const now = new Date().getFullYear();
-  const tick = Math.round(now + (year - now) * ease(p, 0.1, 0.476));
-  return match[1] + (tick < 0 ? -tick + ' BCE' : String(tick || 1));
-}
 
 function Ride({
   method,
@@ -120,7 +51,6 @@ function Ride({
   stateRef: React.MutableRefObject<VehicleAnimationState>;
   onReady: () => void;
 }) {
-  const shadowRef = useRef({ opacity: 0.4, scale: 1, blur: 2 });
   const frames = useRef(0);
   useFrame(({ camera }) => {
     const cam = camera as THREE.PerspectiveCamera;
@@ -134,8 +64,7 @@ function Ride({
   return (
     <>
       <StudioLighting intensity={1.04} />
-      <VehicleModel3D method={method} stateRef={stateRef} shadowRef={shadowRef} />
-      <DynamicStudioShadow method={method} shadowRef={shadowRef} />
+      <VehicleModel3D method={method} stateRef={stateRef} />
     </>
   );
 }
@@ -161,6 +90,11 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
   const done = useRef(false);
   const stateRef = useRef<VehicleAnimationState>({ progress: 0 });
   const canvas = useRef<HTMLCanvasElement>(null);
+  const sky = useRef<HTMLCanvasElement>(null);
+  const effects = useRef<ReturnType<typeof loadEffects>>({});
+  useEffect(() => {
+    if (!reducedMotion) effects.current = loadEffects(method);
+  }, [method, reducedMotion]);
   const image = useRef<HTMLImageElement>(null);
   const callbacks = useRef({ onComplete, onArrival });
   callbacks.current = { onComplete, onArrival };
@@ -185,7 +119,10 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
           if (active) setMode('still');
         });
     }
-    const timeout = setTimeout(() => setMode(current => (current === mode ? 'still' : current)), 2400);
+    const timeout = setTimeout(
+      () => setMode(current => (current === mode ? 'still' : current)),
+      2400
+    );
     return () => {
       active = false;
       clearTimeout(timeout);
@@ -204,7 +141,7 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
       const t = ramp(now - start, 0, duration);
       stateRef.current.progress = t;
       setProgress(t);
-      if (!arriving && t >= 0.605) {
+      if (!arriving && t >= 0.44) {
         arriving = true;
         callbacks.current.onArrival?.();
       }
@@ -220,35 +157,40 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
     };
   }, [preparing, reducedMotion, method, finish]);
   React.useLayoutEffect(() => {
-    if (canvas.current && !reducedMotion)
-      drawPassage(canvas.current, image.current, method, p, photoRef?.current ?? null, destinationBgColor);
-  }, [p, reducedMotion, method, destinationBgColor, photoRef]);
+    if (sky.current && canvas.current && !reducedMotion)
+      drawPassage(
+        sky.current,
+        canvas.current,
+        image.current,
+        method,
+        p,
+        photoRef?.current ?? null,
+        effects.current
+      );
+  }, [p, reducedMotion, method, photoRef]);
   const toggle = () => {
     const next = toggleMute();
     setMuted(next);
     audio.current?.setMuted(next);
   };
   const car = method === 'delorean';
-  const speed = Math.round(88 * ramp(p, 0.303, SPEED_LIMIT) ** 1.7);
-  const caption = preparing
-    ? 'Preparing your ride'
+  const box = method === 'tardis';
+  const night =
+    ease(p, 0.147, 0.292) *
+    (1 - ease(p, box ? 0.81 : car ? 0.932 : 0.808, box ? 0.89 : car ? 0.95 : 0.923));
+  const ui = reducedMotion ? 1 - ease(p, 0.48, 1) : 1 - ease(p, 0.124, 0.21);
+  const visibility = reducedMotion ? ui : 1 - ease(p, 0.28, 0.314);
+  const modelOpacity = reducedMotion
+    ? ui
     : car
-      ? p < 0.303
-        ? 'Buckle up'
-        : speed + ' mph'
-      : method === 'tardis'
-        ? p < 0.35
-          ? 'Setting coordinates'
-          : 'Step inside'
-        : p < 0.27
-          ? 'Turning the dial'
-          : 'Opening the Eye';
-  const stageOpacity = reducedMotion ? 1 - ease(p, 0.48, 1) : 1 - ease(p, 0.74, 0.793);
-  const ui = reducedMotion ? stageOpacity : 1 - ease(p, 0.525, 0.609);
+      ? 1 - ease(p, 0.535, 0.555)
+      : box
+        ? (1 - ease(p, 0.55, 0.602)) * (1 - 0.16 * Math.sin(p * 21.52) ** 4 * ease(p, 0.12, 0.26))
+        : 1 - ease(p, 0.532, 0.608);
   const camera = CAMERA_CONFIG[method];
 
   const fallback = mode === 'still' || reducedMotion;
-  const date = method === 'time-stone' && !reducedMotion ? windingDate(listingDate, p) : listingDate;
+
   return (
     <motion.div
       className="warp-spell-stage"
@@ -268,19 +210,25 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
           position: 'absolute',
           inset: 0,
           backgroundColor: destinationBgColor,
-          opacity: reducedMotion ? stageOpacity : 1 - ease(p, 0.905, 0.986),
+          opacity: visibility,
         }}
       />
       <div
         className="warp-spell-studio-vignette"
-        style={{ opacity: stageOpacity, backgroundColor: destinationBgColor }}
+        style={{ opacity: visibility, backgroundColor: destinationBgColor }}
       />
+      {!reducedMotion && (
+        <canvas ref={sky} className="ride-sky" aria-hidden style={{ opacity: night }} />
+      )}
       {preparing && !reducedMotion && (
         <div className="ride-wait" aria-label="Preparing your ride">
           <img src={FALLBACK_ICONS[method]} alt="" />
         </div>
       )}
-      <div className="warp-spell-canvas-wrap" style={{ opacity: stageOpacity }}>
+      {!reducedMotion && !preparing && (
+        <div className={'ride-shadow ' + method} style={{ opacity: 1 - ease(p, 0.11, 0.27) }} />
+      )}
+      <div className="warp-spell-canvas-wrap" style={{ opacity: modelOpacity }}>
         {fallback && (
           <img
             alt=""
@@ -289,10 +237,10 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
             style={{ opacity: 1 - ease(p, 0.425, 0.555) }}
           />
         )}
-        {mode === 'film' && !reducedMotion && p < 0.74 && (
+        {mode === 'film' && !reducedMotion && p < 0.62 && (
           <RenderedRide method={method} p={p} sheets={sheets.current} />
         )}
-        {(mode === 'loading' || mode === 'live') && !reducedMotion && p < 0.744 && (
+        {(mode === 'loading' || mode === 'live') && !reducedMotion && p < 0.62 && (
           <WebGLErrorBoundary
             fallback={null}
             onError={() => setMode(current => (current === 'loading' ? 'buffering' : 'still'))}
@@ -316,15 +264,21 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
         )}
       </div>
       <div className="warp-spell-caption-area" style={{ opacity: ui }}>
-        <strong>{reducedMotion ? listingTitle : caption}</strong>
+        <strong>
+          {preparing
+            ? 'Preparing your ride'
+            : reducedMotion
+              ? listingTitle
+              : VEHICLE_DISPLAY_NAMES[method]}
+        </strong>
         <span>
-          {VEHICLE_DISPLAY_NAMES[method]} <span style={{ color: METHOD_ACCENT_DOT[method] }}>•</span> {date}
+          {listingTitle} <span style={{ color: METHOD_ACCENT_DOT[method] }}>•</span> {listingDate}
         </span>
       </div>
       <img
         src="/images/warp_black_logo.svg"
         className="ride-logo"
-        style={{ opacity: method === 'time-stone' && !reducedMotion ? 1 - ease(p, 0.155, 0.235) : ui }}
+        style={{ opacity: ui }}
         alt="WarpBnB"
       />
       {destinationImage && <img hidden alt="" ref={image} src={destinationImage} />}
@@ -333,12 +287,12 @@ export const WarpDesignSpell: React.FC<WarpDesignSpellProps> = ({
           ref={canvas}
           className="ride-passage"
           aria-hidden
-          style={{ zIndex: car && p < 0.59 ? 1 : 6, opacity: 1 - ease(p, 0.973, 1) }}
+          style={{ mixBlendMode: 'screen' }}
         />
       )}
       <div
         className="warp-spell-controls"
-        style={{ opacity: 1 - ease(p, 0.71, 0.77), visibility: p > 0.77 ? 'hidden' : 'visible' }}
+        style={{ opacity: 1 - ease(p, 0.58, 0.665), visibility: p > 0.665 ? 'hidden' : 'visible' }}
       >
         {!reducedMotion && (
           <button
