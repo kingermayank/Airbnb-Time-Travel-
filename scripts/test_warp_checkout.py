@@ -383,6 +383,13 @@ def check_moments(browser, build, width, title, slug, kind, motion=True):
     art_box = art.bounding_box()
     assert text_box["x"] + text_box["width"] <= art_box["x"]
     assert art_box["width"] == (73 if touch else 90)
+    # Measure the full dome frame, including the space above the flying butterfly.
+    panel = cover.bounding_box()
+    frame = art.locator(".cover-art").bounding_box()
+    top = frame["y"] - panel["y"]
+    right = panel["x"] + panel["width"] - frame["x"] - frame["width"]
+    assert abs(top - right) < 1, (top, right)
+    assert abs(frame["width"] - 0.9 * art_box["width"]) < 1
     # Only the choice and the illustration can opt in to the paid add-on.
     cover.locator(".cover-summary").click()
     expect(checkbox).not_to_be_checked()
