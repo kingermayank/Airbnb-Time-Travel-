@@ -17,6 +17,7 @@ import { WebGLErrorBoundary } from './WebGLErrorBoundary';
 import { VEHICLE_DISPLAY_NAMES, type WarpDesignSpellProps } from './types';
 import './WarpDesignSpell.css';
 import {
+  aperture,
   modelExit,
   stoneLength,
   jewelRadius,
@@ -31,18 +32,23 @@ import {
 // The gold setting recedes separately before the camera crosses the crystal.
 function stoneMasks(p: number, radius?: string) {
   const rim = jewelRadius(p);
-  const outer = 1 - ease(p, 0.559, 0.686);
+  const hole = aperture(p);
+  const feather = stoneLength(Math.min(hole * 0.4, 0.012 + hole ** 2 * 0.361));
+  const outer = 1 - ease(p, 0.535, 0.643);
   const bezel =
     outer < 1
-      ? `radial-gradient(circle, black ${stoneLength(rim * 0.87)}, rgba(0,0,0,${outer}) ${stoneLength(rim * 1.04)})`
+      ? `radial-gradient(circle, black ${stoneLength(rim * 0.847)}, rgba(0,0,0,${outer}) ${stoneLength(rim * 0.987)})`
       : undefined;
-  const lens = (alpha: number) =>
-    radius
-      ? `radial-gradient(circle, rgba(0,0,0,${alpha}) calc(${radius} - 5px), black calc(${radius} + 7px))`
-      : undefined;
-  // Rack focus as the opening grows, so a single letter never snaps
-  // into focus in the middle of a still glowing stone.
-  return { reveal: lens(0), focus: lens(1 - ease(p, 0.604, 0.701)), bezel };
+  if (!radius) return { reveal: undefined, focus: undefined, bezel };
+  const lens = (alpha: number, outerEdge: string) =>
+    `radial-gradient(circle, rgba(0,0,0,${alpha}) calc(${radius} - ${feather}), black ${outerEdge})`;
+  // Feather the gemstone on both sides. Keep the glass fully frosted
+  // at the page clip so its edge stays soft after the emerald fades.
+  return {
+    reveal: lens(0, `calc(${radius} + ${feather})`),
+    focus: lens(1 - ease(p, 0.603, 0.715), radius),
+    bezel,
+  };
 }
 
 export function WarpDesignSpell(props: WarpDesignSpellProps) {
@@ -131,8 +137,7 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
     ? 0
     : ease(lift, 0.061, 0.84) *
       (stone ? 1 - 0.23 * ease(p, 0.58, 0.73) : 1 - ease(p, fallback ? 0.081 : 0.712, end));
-  const { reveal, focus, bezel } = stone && p > 0.559 ? stoneMasks(p, radius) : {};
-  const bloom = stone ? ease(p, 0.407, 0.56) * (1 - ease(p, 0.594, 0.716)) : 0;
+  const { reveal, focus, bezel } = stone && p > 0.535 ? stoneMasks(p, radius) : {};
   const controls = ease(lift, 0.38, 0.78) * (1 - ease(p, end - 0.21, end - 0.077));
 
   // Animate the poster on the compositor while the final particles are
@@ -230,28 +235,6 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
           </>
         )}
       </div>
-      {bloom > 0 && (
-        <div
-          aria-hidden
-          className="stone-bloom"
-          style={{
-            width: stoneLength(jewelRadius(p) * 4.4),
-            opacity: bloom,
-          }}
-        />
-      )}
-      {radius && (
-        <div
-          aria-hidden
-          className="stone-rim"
-          style={
-            {
-              '--radius': radius,
-              opacity: ease(p, 0.59, 0.679) * (1 - ease(p, 0.767, 0.871)),
-            } as CSSProperties
-          }
-        />
-      )}
       {active && !reducedMotion && (
         <div
           className="warp-spell-controls"

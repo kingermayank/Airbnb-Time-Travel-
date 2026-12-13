@@ -184,7 +184,8 @@ def check(browser, build, method, width, height, case="ride"):
               if (stone) {
                 const clip = getComputedStyle(arrival).clipPath
                 return opacity === '1' && clip.startsWith('circle(') &&
-                  document.querySelector('.stone-rim') && getComputedStyle(glass).maskImage.includes('radial-gradient')
+                  getComputedStyle(glass).maskImage.includes('radial-gradient') &&
+                  !document.querySelector('.stone-bloom, .stone-rim')
               }
               return opacity > 0 && opacity < 1
             }""",
