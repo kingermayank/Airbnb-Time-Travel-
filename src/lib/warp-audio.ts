@@ -5,7 +5,7 @@
  * slow model load cannot move the latch, lamp or jewel sound ahead of the shot.
  */
 import type { TeleportationMethodId } from '../components/warp/types';
-import { LIFT_MS } from '../components/warp/journey';
+import { INTRO_MS } from '../components/warp/journey';
 import { getMuteState } from './sound-effects';
 
 export interface WarpAudioController {
@@ -44,14 +44,43 @@ export function preloadWarpAudio(method: TeleportationMethodId) {
 }
 
 let context: AudioContext | undefined;
+let standby: AudioContext | undefined;
 let idle: number | undefined;
+
+// Opening a cold output device can block the main thread for several frames.
+// Do that once in idle time. Keep it suspended until the checkout gesture.
+export function prepareWarpAudio() {
+  if (context || standby || typeof AudioContext === 'undefined') return;
+  let prepared: AudioContext | undefined;
+  const prepare = () => {
+    if (context || standby) return;
+    try {
+      prepared = standby = new AudioContext({ latencyHint: 'interactive' });
+      void prepared.suspend().catch(() => {});
+    } catch {
+      // Retry in the gesture on browsers that require activation.
+    }
+  };
+  const cancel = window.requestIdleCallback
+    ? window.requestIdleCallback(prepare, { timeout: 1000 })
+    : window.setTimeout(prepare, 250);
+  return () => {
+    if (window.cancelIdleCallback) window.cancelIdleCallback(cancel);
+    else window.clearTimeout(cancel);
+    if (prepared && standby === prepared) {
+      standby = undefined;
+      void prepared.close().catch(() => {});
+    }
+  };
+}
 
 // Called by Confirm, inside the actual user gesture.
 export function primeWarpAudio() {
   try {
     window.clearTimeout(idle);
-    context ??= new AudioContext({ latencyHint: 'interactive' });
-    if (context.state === 'suspended') void context.resume().catch(() => {});
+    context ??= standby ?? new AudioContext({ latencyHint: 'interactive' });
+    standby = undefined;
+    void context.resume().catch(() => {});
   } catch {
     // Playback is optional. Checkout still works without an audio device.
   }
@@ -67,15 +96,15 @@ export function startWarpAudio(method: TeleportationMethodId): WarpAudioControll
   const sources = new Set<AudioBufferSourceNode>();
   let stopped = false;
   const sound = clip(method, ctx);
-  const lift = LIFT_MS / 1000;
+  const intro = INTRO_MS / 1000;
 
   const play = (frameTime: number, ride: boolean) => {
     void sound
       .then(buffer => {
         if (stopped) return;
         const late = Math.max(0, (performance.now() - frameTime) / 1000);
-        const offset = ride ? lift + late : late > 0.08 ? late : 0;
-        const duration = ride ? buffer.duration - offset : lift - late;
+        const offset = ride ? intro + late : late > 0.08 ? late : 0;
+        const duration = ride ? buffer.duration - offset : intro - late;
         if (duration <= 0) return;
         const node = ctx.createBufferSource();
         node.buffer = buffer;

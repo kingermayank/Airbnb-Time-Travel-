@@ -16,6 +16,7 @@ export interface WarpOrigin {
 }
 
 export interface WarpDesignSpellProps {
+  active: boolean;
   origin?: WarpOrigin;
   method: TeleportationMethodId;
   listingTitle: string;

@@ -17,15 +17,22 @@ const CAMERA_CONFIG: Record<
 };
 
 function Ride({ method, stateRef, onReady }: RideProps) {
-  const frames = useRef(0);
-  useFrame(({ camera }) => {
+  const warmup = useRef({ frames: 0, start: 0 });
+  useFrame(({ camera, invalidate }) => {
     const cam = camera as THREE.PerspectiveCamera;
     const zoom = fit(method, cam.aspect, stateRef.current.progress);
     if (cam.zoom !== zoom) {
       cam.zoom = zoom;
       cam.updateProjectionMatrix();
     }
-    if (++frames.current === 2) onReady();
+    // Ignore shader compilation. Time two subsequent frames before going
+    // idle so slow GPUs can use the same shot rendered offline at 30 fps.
+    const probe = warmup.current;
+    if (probe.frames >= 4) return;
+    probe.frames++;
+    if (probe.frames === 2) probe.start = performance.now();
+    if (probe.frames < 4) invalidate();
+    else onReady(performance.now() - probe.start > 100);
   }, -1);
   return (
     <>
@@ -39,14 +46,20 @@ type Props = {
   method: TeleportationMethodId;
   stateRef: MutableRefObject<VehicleAnimationState>;
 };
-type RideProps = Props & { onReady: () => void };
+type RideProps = Props & { onReady: (slow: boolean) => void };
 // This is the only checkout import that brings in Three.js. The poster and
 // film path remain usable while it loads, or without a WebGL device.
-export default function VehicleCanvas({ method, stateRef, onReady }: RideProps) {
+export default function VehicleCanvas({
+  method,
+  stateRef,
+  onReady,
+  playing,
+}: RideProps & { playing: boolean }) {
   const camera = CAMERA_CONFIG[method];
   return (
     <Canvas
-      dpr={[1, 1.5]}
+      frameloop={playing ? 'always' : 'demand'}
+      dpr={[0.5, Math.min(1.5, Math.sqrt(2_000_000 / (window.innerWidth * window.innerHeight)))]}
       camera={{ ...camera, near: method === 'tardis' ? 10 : 0.1, far: 50 }}
       gl={{
         antialias: true,

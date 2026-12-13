@@ -21,15 +21,16 @@
   background: transparent;
 }
 
-/* On narrow screens the buttons reach the edge of the blur kernel.
-   Soften the source there too, keeping the same opening through the stone. */
-@media (max-width: 879px) {
-  .warp-spell-stage::backdrop {
-    -webkit-backdrop-filter: var(--edge-blur, none);
-    backdrop-filter: var(--edge-blur, none);
-    -webkit-mask-image: var(--lens, none);
-    mask-image: var(--lens, none);
-  }
+/* Keep the canvas measurable while it primes its first frame offscreen. */
+.warp-spell-stage:not([open]) {
+  display: block;
+  visibility: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+.warp-spell-stage.is-lifting ~ * .checkout-choice[aria-pressed='true'] video {
+  visibility: hidden;
 }
 
 .ride-window,
@@ -43,7 +44,35 @@
   overflow: hidden;
 }
 
+/* The selection is already visible. Accelerate from rest and brake gently
+   into the matching first camera pose. A button launch travels straight up. */
+.ride-model {
+  animation-name: ride-lift, ride-arc;
+  animation-timing-function: cubic-bezier(0.32, 0, 0.22, 1), ease-in-out;
+  animation-fill-mode: backwards;
+}
+
+@keyframes ride-lift {
+  from {
+    transform: var(--launch);
+  }
+}
+
+@keyframes ride-arc {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  40% {
+    translate: 0 var(--arc);
+  }
+}
+
+/* One constant blur surface. Only composite its opacity during the handoff. */
 .ride-glass {
+  background: rgba(255, 255, 255, 0.165);
+  -webkit-backdrop-filter: blur(18px) saturate(0.58);
+  backdrop-filter: blur(18px) saturate(0.58);
   position: absolute;
   inset: 0;
   pointer-events: none;

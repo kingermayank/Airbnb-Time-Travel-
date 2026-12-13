@@ -2,13 +2,13 @@ import { RenderedRide } from './RenderedRide';
 import { ConfirmWarpParticles } from './ConfirmWarpParticles';
 import { VehicleCanvas, hasAcceleration, loadFrames, posterUrl, type Film } from './rideAssets';
 import {
+  type CSSProperties,
   Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
-  type CSSProperties,
 } from 'react';
 import { SkipForward, Volume2, VolumeX } from 'lucide-react';
 import { useWarpClock, type Renderer } from './useWarpClock';
@@ -21,7 +21,8 @@ import {
   aperture,
   jewelRadius,
   ease,
-  mix,
+  LIFT_START_MS,
+  LIFT_MS,
   MODEL_SCALE,
   RIDES,
   STONE_ASPECT,
@@ -55,18 +56,17 @@ function stoneMasks(p: number) {
 }
 
 export function WarpDesignSpell(props: WarpDesignSpellProps) {
-  const { method, listingTitle, reducedMotion, origin } = props;
+  const { active, method, listingTitle, reducedMotion, origin } = props;
   const dialog = useRef<HTMLDialogElement>(null);
-  const [mode, setMode] = useState<Renderer>(() =>
-    reducedMotion ? 'still' : hasAcceleration() ? 'loading' : 'buffering'
-  );
-  const markReady = useCallback(() => {
-    setMode(current => (current === 'loading' ? 'live' : current));
+  const [mode, setMode] = useState<Renderer>(() => (reducedMotion ? 'still' : 'idle'));
+  const markReady = useCallback((slow: boolean) => {
+    setMode(current => (current === 'loading' ? (slow ? 'buffering' : 'live') : current));
   }, []);
   const film = useRef<Film | null>(null);
-  const { lift, wipe, p, stateRef, finish, muted, toggle } = useWarpClock(props, mode);
+  const { lift, wipe, p, stateRef, modelRef, finish, muted, toggle } = useWarpClock(props, mode);
 
   useLayoutEffect(() => {
+    if (!active) return;
     const node = dialog.current!;
     const body = document.body;
     const previous = body.style.overflow;
@@ -77,38 +77,53 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
       node.close();
       body.style.overflow = previous;
     };
-  }, []);
+  }, [active]);
+
+  // Prepare only the chosen ride. Let rapid selection changes settle before
+  // allocating a GPU context. A quick checkout can use the baked frames.
+  useEffect(() => {
+    if (mode !== 'idle' || reducedMotion) return;
+    if (active || !hasAcceleration()) {
+      setMode('buffering');
+      return;
+    }
+    const timer = setTimeout(() => setMode('loading'), 300);
+    return () => clearTimeout(timer);
+  }, [active, mode, reducedMotion]);
 
   useEffect(() => {
-    if (mode !== 'loading' && mode !== 'buffering') return;
-    let active = true;
-    if (mode === 'buffering') {
-      loadFrames(method)
-        .then(sequence => {
-          if (!active) {
-            sequence.dispose();
-            return;
-          }
-          film.current = sequence;
-          setMode('film');
-        })
-        .catch(() => {
-          if (active) setMode('still');
-        });
-    }
-    const timeout = setTimeout(
-      () => setMode(current => (current === mode ? 'still' : current)),
-      2400
-    );
+    if (mode !== 'buffering') return;
+    let cancelled = false;
+    loadFrames(method)
+      .then(sequence => {
+        if (cancelled) {
+          sequence.dispose();
+          return;
+        }
+        film.current = sequence;
+        setMode('film');
+      })
+      .catch(() => {
+        if (!cancelled) setMode('still');
+      });
     return () => {
-      active = false;
-      clearTimeout(timeout);
+      cancelled = true;
     };
   }, [mode, method]);
+
+  const preparing = mode === 'idle' || mode === 'loading' || mode === 'buffering';
+  useEffect(() => {
+    if (!active || !preparing) return;
+    const timeout = setTimeout(
+      () =>
+        setMode(current => (current === 'loading' || current === 'buffering' ? 'still' : current)),
+      1600
+    );
+    return () => clearTimeout(timeout);
+  }, [active, preparing]);
   useEffect(() => () => film.current?.dispose(), []);
 
   const fallback = mode === 'still' || reducedMotion;
-  const preparing = mode === 'loading' || mode === 'buffering';
   const car = method === 'delorean';
   const box = method === 'tardis';
   const exit = modelExit(method);
@@ -122,20 +137,20 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
   const glass = reducedMotion
     ? 0
     : ease(lift, 0.061, 0.84) * (1 - ease(p, fallback ? 0.081 : stone ? 0.645 : 0.712, end));
-  const diffusion = ease(p, 0.18, 0.481) * (1 - ease(p, 0.531, 0.806));
-  const blur = `blur(${glass * (15 + 10 * diffusion)}px) saturate(${1 - glass * 0.42})`;
-  const { reveal, bezel, focus } = stone ? stoneMasks(p) : {};
+  const { reveal, bezel, focus } = stone && p > 0.535 ? stoneMasks(p) : {};
   const controls = ease(lift, 0.38, 0.78) * (1 - ease(p, end - 0.21, end - 0.077));
 
-  // The transparent first frame is lifted in its own layer. Keep the GPU
-  // viewport at full resolution throughout, unaffected by the CSS transform.
-  const travel = 1 - (1 - lift) ** 3 * (1 + 3 * lift);
-  const scale = mix(origin?.scale ?? 0.12, 1, travel) + 0.018 * Math.sin(Math.PI * lift) ** 2;
-  const dx = (origin?.x ?? 0) * (1 - travel);
-  const dy = (origin?.y ?? 0) * (1 - travel) - Math.sin(Math.PI * travel) * 46;
-  // Scale the poster and its shadow together. Translation stays in viewport
-  // pixels so the first frame still sits exactly on the checkout selection.
-  const liftTransform = `translate3d(${dx}px,${dy}px,0) scale(${scale * MODEL_SCALE})`;
+  // Animate the poster on the compositor while the final particles are
+  // still drawing. Keep the shadow and camera locked to its final scale.
+  const launch = `translate3d(${origin?.x ?? 0}px, ${origin?.y ?? 0}px, 0) scale(${(origin?.scale ?? 0.12) * MODEL_SCALE})`;
+  const liftStyle = {
+    '--launch': launch,
+    '--arc': origin?.fromButton ? '0px' : '-24px',
+    animationDuration: `${LIFT_MS}ms`,
+    animationDelay: `${LIFT_START_MS}ms`,
+    transform: `translate3d(0,0,0) scale(${MODEL_SCALE})`,
+    opacity: lift === 0 ? 0 : modelOpacity * (origin?.fromButton ? ease(lift, 0, 0.22) : 1),
+  } as CSSProperties;
   const centered = car ? 1 - ease(p, 0.08, 0.23) : 0;
   const offset = (factor: number) =>
     centered
@@ -145,12 +160,10 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
   return (
     <dialog
       ref={dialog}
-      className="warp-spell-stage"
-      style={
-        {
-          '--edge-blur': glass > 0 ? `blur(${6 * glass}px)` : undefined,
-          '--lens': focus,
-        } as CSSProperties
+      className={
+        lift > 0 && origin && !origin.fromButton
+          ? 'warp-spell-stage is-lifting'
+          : 'warp-spell-stage'
       }
       aria-label={`Travelling to ${listingTitle} via ${VEHICLE_DISPLAY_NAMES[method]}`}
       onCancel={event => {
@@ -158,20 +171,18 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
         finish();
       }}
     >
-      {!reducedMotion && (
+      {active && !reducedMotion && (
         <div
           aria-hidden
           className="ride-glass"
           style={{
-            backdropFilter: blur,
-            WebkitBackdropFilter: blur,
+            opacity: glass,
             maskImage: focus,
             WebkitMaskImage: focus,
-            backgroundColor: `rgba(255,255,255,${0.165 * glass})`,
           }}
         />
       )}
-      {!reducedMotion && origin && wipe < 1 && (
+      {active && !reducedMotion && origin && wipe < 1 && (
         <ConfirmWarpParticles button={origin.button} progress={wipe} />
       )}
       <div
@@ -181,20 +192,16 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
       >
         {!reducedMotion && (
           <>
-            <div
-              className="ride-model"
-              style={{
-                opacity: modelOpacity * (origin?.fromButton ? ease(lift, 0, 0.22) : 1),
-                transform: liftTransform,
-              }}
-            >
-              {!car && <div className={'ride-shadow ' + method} style={{ opacity: shadow }} />}
-              {showPoster && (
-                <div className="warp-spell-canvas-wrap" style={{ transform: offset(1) }}>
-                  <img alt="" className={'ride-poster ' + method} src={posterUrl(method)} />
-                </div>
-              )}
-            </div>
+            {active && (
+              <div ref={modelRef} className="ride-model" style={liftStyle}>
+                {!car && <div className={'ride-shadow ' + method} style={{ opacity: shadow }} />}
+                {showPoster && (
+                  <div className="warp-spell-canvas-wrap" style={{ transform: offset(1) }}>
+                    <img alt="" className={'ride-poster ' + method} src={posterUrl(method)} />
+                  </div>
+                )}
+              </div>
+            )}
             <div
               className="warp-spell-canvas-wrap"
               style={{
@@ -215,7 +222,12 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
                   }
                 >
                   <Suspense fallback={null}>
-                    <VehicleCanvas method={method} stateRef={stateRef} onReady={markReady} />
+                    <VehicleCanvas
+                      method={method}
+                      stateRef={stateRef}
+                      onReady={markReady}
+                      playing={!showPoster}
+                    />
                   </Suspense>
                 </WebGLErrorBoundary>
               )}
@@ -223,7 +235,7 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
           </>
         )}
       </div>
-      {!reducedMotion && (
+      {active && !reducedMotion && (
         <div
           className="warp-spell-controls"
           style={{ opacity: controls, visibility: p > end - 0.077 ? 'hidden' : 'visible' }}

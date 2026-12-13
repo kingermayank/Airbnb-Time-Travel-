@@ -1,22 +1,23 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getMuteState, toggleMute } from '../../lib/sound-effects';
 import { startWarpAudio } from '../../lib/warp-audio';
-import { durationMs, ease, LIFT_MS, ramp, RIDES } from './journey';
+import { durationMs, ease, INTRO_MS, LIFT_START_MS, WIPE_MS, ramp, RIDES } from './journey';
 import { REDUCED_MOTION_DURATION_MS, type WarpDesignSpellProps } from './types';
 import type { VehicleAnimationState } from './VehicleModel3D';
 
-export type Renderer = 'loading' | 'live' | 'buffering' | 'film' | 'still';
+export type Renderer = 'idle' | 'loading' | 'live' | 'buffering' | 'film' | 'still';
 
-// First lift the selected thumbnail off the form. Hold its exact first frame
+// Let the button dissolve, then lift the thumbnail. Hold its exact first frame
 // if necessary. Only start the camera, foley and haptics when the renderer
 // can take over, including when WebGL hands off to the fallback sequence.
 export function useWarpClock(
-  { method, reducedMotion, onArrival, onReveal, onComplete }: WarpDesignSpellProps,
+  { active, method, reducedMotion, onArrival, onReveal, onComplete }: WarpDesignSpellProps,
   renderer: Renderer
 ) {
   const [muted, setMuted] = useState(getMuteState);
   const [{ lift, wipe, p }, setClock] = useState({ lift: 0, wipe: 0, p: 0 });
   const stateRef = useRef<VehicleAnimationState>({ progress: 0 });
+  const modelRef = useRef<HTMLDivElement>(null);
   const audio = useRef<ReturnType<typeof startWarpAudio> | null>(null);
   const done = useRef(false);
   const current = useRef({ renderer, onComplete, onArrival });
@@ -27,9 +28,10 @@ export function useWarpClock(
   const fallback = reducedMotion || renderer === 'still';
   // Crossfade the actual pages underneath the glass without re-rendering the
   // checkout form and its videos on every frame.
+  const reveal = fallback ? ease(p, 0.12, 1) : ease(p, 0.317, RIDES[method].reveal);
   useLayoutEffect(() => {
-    onReveal(fallback ? ease(p, 0.12, 1) : ease(p, 0.317, RIDES[method].reveal));
-  }, [fallback, method, onReveal, p]);
+    if (active) onReveal(reveal);
+  }, [active, onReveal, reveal]);
 
   const finish = useCallback(() => {
     if (done.current) return;
@@ -38,9 +40,16 @@ export function useWarpClock(
     current.current.onComplete();
   }, []);
   useEffect(() => {
+    if (!active) return;
     const start = performance.now();
+    // A busy first paint can defer the compositor's default start time.
+    // Pin the CSS lift to the same clock as the particles and audio.
+    for (const animation of modelRef.current?.getAnimations?.() ?? []) {
+      animation.startTime = start;
+    }
+    setMuted(getMuteState());
     audio.current = reducedMotion ? null : startWarpAudio(method);
-    const liftTime = reducedMotion ? 0 : LIFT_MS;
+    const liftTime = reducedMotion ? 0 : INTRO_MS;
     const duration = durationMs(method);
     let rideStart: number | undefined;
     let arriving = false;
@@ -48,7 +57,8 @@ export function useWarpClock(
     let id: number;
     function tick(now: number) {
       if (done.current) return;
-      const lift = liftTime ? ramp(now - start, 0, liftTime) : 1;
+      const elapsed = now - start;
+      const lift = reducedMotion ? 1 : ramp(elapsed, LIFT_START_MS, liftTime);
       const mode = current.current.renderer;
       const fallback = reducedMotion || mode === 'still';
       if (rideStart == null && lift === 1 && (fallback || mode === 'film' || mode === 'live')) {
@@ -61,7 +71,11 @@ export function useWarpClock(
           : ramp(now - rideStart, 0, fallback ? REDUCED_MOTION_DURATION_MS : duration);
       stateRef.current.progress = p;
       // Finish the button wipe even if the camera is waiting for its first frame.
-      setClock({ lift, wipe: ramp(now - start, 0, 500), p });
+      if (rideStart != null || lift < 1) {
+        setClock({ lift, wipe: ramp(elapsed, 0, WIPE_MS), p });
+      } else {
+        setClock(clock => (clock.lift === 1 ? clock : { lift, wipe: 1, p }));
+      }
       if (!tapped && !fallback && p >= RIDES[method].tap) {
         tapped = true;
         if (method !== 'tardis' && !getMuteState() && navigator.userActivation?.hasBeenActive)
@@ -86,12 +100,12 @@ export function useWarpClock(
       clearTimeout(safety);
       audio.current?.stop();
     };
-  }, [method, reducedMotion, finish]);
+  }, [active, method, reducedMotion, finish]);
 
   const toggle = () => {
     const next = toggleMute();
     setMuted(next);
     audio.current?.setMuted(next);
   };
-  return { lift, wipe, p, stateRef, finish, muted, toggle };
+  return { lift, wipe, p, stateRef, modelRef, finish, muted, toggle };
 }

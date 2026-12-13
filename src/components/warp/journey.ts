@@ -8,7 +8,12 @@ export const ease = (p: number, a: number, b: number) => {
 };
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
-export const LIFT_MS = 400;
+// The pressed pill clears at 62% of the wipe. Catch the last 140 ms of
+// drifting particles with the lift. Match the cue split in warp_foley.py.
+export const WIPE_MS = 460;
+export const LIFT_START_MS = 320;
+export const LIFT_MS = 340;
+export const INTRO_MS = LIFT_START_MS + LIFT_MS;
 // Shared by the studio camera, transparent renders and checkout artwork.
 export const MODEL_SCALE = 0.7;
 export const CAMERA_DISTANCE = 38;

@@ -13,7 +13,7 @@ from scipy.io.wavfile import write
 from scipy.signal import butter, fftconvolve, sosfilt
 
 RATE = 48000
-LIFT = 0.4
+LIFT = 0.66  # INTRO_MS in journey.ts
 RIDE = 3
 OUT = Path(__file__).resolve().parents[1] / "public" / "sounds" / "warp"
 TAU = np.pi * 2
@@ -165,19 +165,20 @@ def lift(m):
     click = (0.45 * noise(t, 750, 4600) + np.sin(TAU * 981 * t)) * pluck(t, 0.009)
     click += wave(83 + 165 * np.exp(-t / 0.014)) * pluck(t, 0.042)
     m.add("lift", -LIFT + 0.005, click, 0.202)
+    # Peak just as the thumbnail reaches maximum speed, after the wipe.
     t = seconds(0.346)
     f = 179 + 514 * smooth(t, 0, 0.27)
     brush = formant(t, f, 130) * 0.64 + noise(t, 290, 3100) * 0.19
     m.add(
         "lift",
-        -LIFT + 0.035,
+        -0.365,
         brush * arc(t, 0, 0.152, 0.346),
         0.06,
         -0.16 + 0.32 * t / 0.346,
     )
     m.add(
         "lift",
-        -LIFT + 0.031,
+        -0.369,
         wave(130 + 164 * smooth(t, 0, 0.276)) * arc(t, 0, 0.14, 0.337),
         0.062,
     )

@@ -12,7 +12,7 @@ import { VEHICLE_ART, type TeleportationMethodId, type WarpOrigin } from './warp
 import { warpOrigin } from './warp/origin';
 import './ConfirmationPage.css';
 import { getConfirmationBackgroundColor } from '../lib/warp-loading-messages';
-import { primeWarpAudio } from '../lib/warp-audio';
+import { prepareWarpAudio, primeWarpAudio } from '../lib/warp-audio';
 import { useDeviceType } from '../hooks/use-mobile';
 import { Modal } from './Modal';
 import { ChevronLeft, Minus, Plus, X, Link2, Mail, MessageCircle, Linkedin, Twitter, Code2 } from 'lucide-react';
@@ -302,6 +302,8 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
   const setHideHeader = useSetHideHeader();
   useLayoutEffect(() => {
     if (phase !== 'confirmed') return;
+    // A skip can interrupt the fade at any opacity.
+    arrival.current?.style.removeProperty('opacity');
     setHideHeader(true);
     window.scrollTo({ top: 0, behavior: 'instant' });
     return () => setHideHeader(false);
@@ -315,6 +317,10 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
   useEffect(() => {
     if (!shouldReduceMotion) preloadRide(selectedTeleportation);
   }, [selectedTeleportation, shouldReduceMotion]);
+
+  useEffect(() => {
+    if (phase === 'checkout' && !shouldReduceMotion) return prepareWarpAudio();
+  }, [phase, shouldReduceMotion]);
 
   // Pre-warm listing hero image for instant BookingConfirmation card render
   useEffect(() => {
@@ -385,7 +391,6 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
   const confirmationTotal = `${selectedPaymentMethod.symbol}${pricing.totalBtc} total`;
   const eraOrDate = listing.date || '1734 CE';
 
-  const lifting = showWarpLoader && !shouldReduceMotion && !origin?.fromButton;
   const startBookingPersistence = async () => {
     const bookingData = {
       listing_id: listing.id,
@@ -511,14 +516,15 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
 
   return (
       <LayoutGroup id={`confirmation-flow-${listing.id}`}>
-        {showWarpLoader && (
+        {phase !== 'confirmed' && (
           <WarpDesignSpell
             key={`spell-${listing.id}-${selectedTeleportation}`}
+            active={showWarpLoader}
             method={selectedTeleportation}
             origin={origin}
             onArrival={() => setPhase('arriving')}
             listingTitle={listing.title}
-            onReveal={opacity => arrival.current?.style.setProperty('--reveal', String(opacity))}
+            onReveal={opacity => arrival.current?.style.setProperty('opacity', String(opacity))}
             reducedMotion={shouldReduceMotion}
             onComplete={() => setPhase('confirmed')}
           />
@@ -796,7 +802,6 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
                         <video
                           ref={(el) => { vehicleVideoRefs.current[method.id] = el; }}
                           src={method.video}
-                          hidden={lifting && isSelected}
                           poster={method.icon}
                           preload="metadata"
                           playsInline

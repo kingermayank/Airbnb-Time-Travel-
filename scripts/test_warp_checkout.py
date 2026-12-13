@@ -87,10 +87,11 @@ def check(browser, build, method, width, height, case="ride"):
       window.playback = []
       window.taps = []
       navigator.vibrate = ms => { taps.push(ms); return true }
-      // Measure before the tap hides the thumbnail and before the first RAF.
+      // Record both the particle-only opening and the handoff to the model.
       document.addEventListener('click', event => {
         const button = event.target.closest('.checkout-confirm')
         if (!button) return
+        window.confirmedAt = performance.now()
         const thumb = document.querySelector('.checkout-choice[aria-pressed=true] video')
         const expected = (innerWidth < 880 ? button : thumb).getBoundingClientRect()
         const pressed = button.getBoundingClientRect()
@@ -99,20 +100,29 @@ def check(browser, build, method, width, height, case="ride"):
         const observer = new MutationObserver(() => {
           const model = document.querySelector('.ride-model')
           if (!model) return
-          const first = new DOMMatrix(model.style.transform)
+          const first = new DOMMatrix(getComputedStyle(model).transform)
           window.originXY = [first.e,first.f,scrollY]
           const particles = document.querySelector('dialog .warp-particles[aria-hidden=true]')
           const box = particles?.getBoundingClientRect()
           window.buttonWipe = !!box && button.disabled &&
             Math.abs(box.x + box.width/2 - pressed.x - pressed.width/2) < 1 &&
             Math.abs(box.y + box.height/2 - pressed.y - pressed.height/2) < 1
+          window.particlesFirst = getComputedStyle(thumb).visibility === 'visible' &&
+            model.style.opacity === '0' && document.querySelector('.ride-glass').style.opacity === '0'
+          const lift = new MutationObserver(() => {
+            if (model.style.opacity === '0') return
+            window.firstLift = performance.now() - confirmedAt
+            window.thumbDuringLift = getComputedStyle(thumb).visibility
+            lift.disconnect()
+          })
+          lift.observe(model, {attributes:true, attributeFilter:['style']})
           observer.disconnect()
         })
         observer.observe(document.body, {subtree:true,childList:true})
       }, true)
       const start = AudioBufferSourceNode.prototype.start
       AudioBufferSourceNode.prototype.start = function(time, offset, duration) {
-        playback.push([offset, this.buffer.numberOfChannels, this.context.state])
+        playback.push([offset, this.buffer.numberOfChannels, this.context.state, performance.now()-confirmedAt])
         return start.apply(this, arguments)
       }
     """)
@@ -124,6 +134,10 @@ def check(browser, build, method, width, height, case="ride"):
     choice.press("Space")
     expect(choice).to_have_attribute("aria-pressed", "true")
     button = page.locator(".checkout-confirm")
+    if case == "ride":
+        expect(page.locator("dialog:not([open]) canvas.ride-film")).to_be_attached()
+        assert not page.evaluate("window.playback.length || window.taps.length")
+        assert not writes
     button.click()
     dialog = page.locator("dialog.warp-spell-stage[open]")
     expect(dialog).to_have_accessible_name(
@@ -134,6 +148,7 @@ def check(browser, build, method, width, height, case="ride"):
     expect(dialog).to_have_text("")
     if not reduced:
         assert page.evaluate("window.buttonWipe")
+        assert page.evaluate("window.particlesFirst")
         expected, origin = page.evaluate("[window.departure, window.originXY]")
         assert origin and all(abs(a - b) < 2 for a, b in zip(expected, origin)), (
             expected,
@@ -142,6 +157,12 @@ def check(browser, build, method, width, height, case="ride"):
     if reduced:
         expect(dialog.locator("canvas, img, .ride-glass")).to_have_count(0)
     elif case == "skip":
+        page.get_by_label("Skip warp transition").click()
+    elif case == "late-skip":
+        page.wait_for_function("""() => {
+              const arrival = document.querySelector('.arrival-reveal')
+              return arrival && arrival.style.opacity > 0 && arrival.style.opacity < 1
+            }""")
         page.get_by_label("Skip warp transition").click()
     elif case == "failure":
         page.keyboard.press("Escape")
@@ -165,7 +186,7 @@ def check(browser, build, method, width, height, case="ride"):
         )
         expect(dialog.locator(".warp-particles")).to_have_count(0)
         scale = dialog.locator(".ride-model").evaluate(
-            "model => new DOMMatrix(model.style.transform).a"
+            "model => new DOMMatrix(getComputedStyle(model).transform).a"
         )
         assert abs(scale - 0.7) < 0.001
         if method == 2:
@@ -179,6 +200,9 @@ def check(browser, build, method, width, height, case="ride"):
 
     expect(dialog).to_have_count(0, timeout=10000)
     expect(page.locator("h1")).to_be_focused()
+    assert page.locator(".booking-confirmation").evaluate(
+        "page => getComputedStyle(page.parentElement).opacity === '1'"
+    )
     status = page.get_by_role("status")
     if case == "failure":
         expect(status).to_contain_text("couldn't confirm")
@@ -204,13 +228,20 @@ def check(browser, build, method, width, height, case="ride"):
     assert page.evaluate("document.body.scrollWidth <= innerWidth && scrollY === 0")
     playback = page.evaluate("window.playback")
     taps = page.evaluate("window.taps")
-    if reduced or method == 1 or case != "ride":
+    if case == "late-skip":
+        # The car's ignition tap precedes the waitlist crossfade.
+        assert taps == [9]
+    elif reduced or method == 1 or case != "ride":
         assert not taps
     if reduced:
         assert not playback
     elif case == "ride":
-        assert len(playback) == 2 and playback[1][0] >= 0.4
-        assert playback[1][1:] == [2, "running"]
+        assert page.evaluate("window.firstLift >= 320")
+        if width >= 880:
+            assert page.evaluate("window.thumbDuringLift") == "hidden"
+        assert len(playback) == 2 and playback[1][0] >= 0.66
+        assert playback[1][1:3] == [2, "running"]
+        assert playback[1][3] >= 660
     assert len(writes) == 1 and writes[0]["listing_id"] == STAY["id"]
     assert not errors, errors
     print("Passed", VEHICLES[method], case, width, height, flush=True)
@@ -239,6 +270,7 @@ def main():
             check(browser, build, 2, 1440, 900)
             check(browser, build, 2, 360, 640, "reduced")
             check(browser, build, 0, 390, 844, "skip")
+            check(browser, build, 0, 390, 844, "late-skip")
             check(browser, build, 0, 1024, 768, "failure")
             browser.close()
 

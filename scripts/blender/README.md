@@ -1,14 +1,18 @@
 # WarpBnB checkout scenes
 
-When the guest presses **Confirm and Warp**, the button dissolves into particles as the first frame lifts out of the selected illustration. If the illustration is off screen, the model lifts from the button. A transparent layer blurs the live form while the listing card and booking status come into view underneath. Only the speaker and skip controls sit above the scene.
+When the guest presses **Confirm and Warp**, the button dissolves into particles. As the last particles drift away, the first frame lifts out of the selected illustration. If the illustration is off screen, the model lifts from the button. A transparent layer blurs the live form while the listing card and booking status come into view underneath. Only the speaker and skip controls sit above the scene.
 
-The three scenes share a 400 ms lift and a short arrival chime. Times below start at the button press with assets ready. On a cold load the first pose holds until the renderer is ready. The main sound cue waits with it.
+The 460 ms wipe leads. At 320 ms the selection starts a 340 ms lift, easing into the studio camera at 660 ms. The opening cue has a button click and a separate rising brush aligned to the lift. All three scenes share the same arrival chime.
+
+Checkout warms the selected renderer in advance and pauses it until the lift ends. If two post-compilation frames take over 100 ms together, the player uses the transparent 30 fps sequence instead. Reduced motion skips preparation, sound, particles and camera movement.
+
+Times below start at the button press with assets ready. On a cold load the first pose holds until the renderer is ready. The main sound cue waits with it.
 
 | Ride | Visual cue | Approximate time until interaction resumes |
 | --- | --- | --- |
-| DeLorean | The camera swings around the outside as the doors latch. Eight shutters open in pairs, the jets fire and the car accelerates away. | 3.21 s |
-| TARDIS | The box banks, swings close and spins on its own axis as it spirals away. The lamp leaves a faint trace along its path. | 3.13 s |
-| Time Stone | The iris opens. The gold setting recedes as a moving emerald rim brings the waitlist into focus through the centre of the stone. | 3.06 s |
+| DeLorean | The camera swings around the outside as the doors latch. Eight shutters open in pairs, the jets fire and the car accelerates away. | 3.47 s |
+| TARDIS | The box banks, swings close and spins on its own axis as it spirals away. The lamp leaves a faint trace along its path. | 3.39 s |
+| Time Stone | The iris opens. The gold setting recedes as a moving emerald rim brings the waitlist into focus through the centre of the stone. | 3.32 s |
 
 ## Changing the motion
 
