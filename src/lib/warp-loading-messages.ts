@@ -35,6 +35,17 @@ const LISTING_MESSAGE_SETS: LoadingMessageSet[] = [
     ],
   },
   {
+    keywords: ['monica'],
+    messages: [
+      'Setting the clock to 1995…',
+      'Turning onto Bedford Street…',
+      'Buzzing Apartment 20…',
+      'Checking the peephole for a yellow frame…',
+      'Putting a coaster under your coffee…',
+      'Saving you a seat at Central Perk…',
+    ],
+  },
+  {
     keywords: ['manhattan', '1990s', 'loft'],
     messages: [
       'Rewinding to dial-up internet speeds…',
@@ -215,7 +226,7 @@ export function getConfirmationBackgroundColor(listingTitle: string): string {
   // Ordered to match the homepage sort order for easy reference.
   const colorMap: { keywords: string[]; color: string }[] = [
     { keywords: ['lost atlantean', 'crystal villa'],              color: 'rgba(214, 233, 244, 1)' },  // 1.  deep ocean mist — cool submerged blue
-    { keywords: ['manhattan', '1990s', 'loft'],                   color: 'rgba(244, 235, 222, 1)' },  // 2.  90s brownstone — warm brick cream
+    { keywords: ['monica', 'manhattan', '1990s', 'loft'],         color: 'rgba(244, 235, 222, 1)' },  // 2.  90s brownstone — warm brick cream
     { keywords: ['alexander', 'campaign tent'],                   color: 'rgba(244, 233, 210, 1)' },  // 3.  Macedonian gold — warm desert sand
     { keywords: ['shah jahan', 'marble'],                         color: 'rgba(241, 230, 239, 1)' },  // 4.  blush marble — soft Mughal rose
     { keywords: ['spacex', 'mars', 'olympus'],                    color: 'rgba(242, 224, 214, 1)' },  // 5.  dusty Mars — terracotta pink

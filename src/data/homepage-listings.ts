@@ -1,3 +1,4 @@
+import { MANHATTAN_LOFT_ID, loftCard } from './manhattan-loft';
 import type { ListingCard } from '../types/database';
 
 const frequentlyRevisited = new Set([
@@ -24,12 +25,10 @@ const listingSnapshot = [
     era: 'origins',
   },
   {
-    id: 'ecd51b03-31c4-4ee6-8b82-b5e4d9ce9e93',
-    title: 'Manhattan Loft, New York',
+    id: MANHATTAN_LOFT_ID,
+    ...loftCard,
     host: { name: 'Monica Geller', portrait: '/images/hosts/monica.webp' },
-    image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/ecd51b03-31c4-4ee6-8b82-b5e4d9ce9e93/home/v3-cover-aabeb44683.webp',
     rating: '4.57',
-    date: '1990',
     theme: 'grandeur',
     era: 'recent-past',
   },

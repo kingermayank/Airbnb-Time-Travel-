@@ -1,3 +1,4 @@
+import { loftCard } from '../data/manhattan-loft';
 import type { ListingDetails } from '../types/database';
 
 /**
@@ -34,7 +35,7 @@ const HOSTING_DURATIONS: Record<string, { count: string; label: string }> = {
   'Floating Mountain Bungalow, Pandora':    { count: '8',      label: 'Years hosting' },
   'Nile Villa, Ancient Egypt':              { count: '4,676',  label: 'Years hosting' },
   "Alexander's Campaign Tent, Persia":      { count: '2,356',  label: 'Years hosting' },
-  'Manhattan Loft, New York':               { count: '31',     label: 'Years hosting' },
+  [loftCard.title]:                         { count: '31',     label: 'Years hosting' },
 
   // Phase 4 listings
   'Lunar Hilton Penthouse, Moon':           { count: '67',     label: 'Years hosting' },

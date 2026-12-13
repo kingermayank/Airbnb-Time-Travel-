@@ -2,6 +2,7 @@ import { supabase, isSupabaseConfigured } from './supabase';
 import { hasDedicatedAmenityIcon } from './amenity-icons';
 import { slugifyListingTitle } from './listing-slug';
 import { HOMEPAGE_LISTINGS, HOSTS_BY_LISTING_ID } from '../data/homepage-listings';
+import { MANHATTAN_LOFT_ID, apartmentDetails, loftCard, withApartmentCopy } from '../data/manhattan-loft';
 import type {
   Listing,
   ListingWithHost,
@@ -98,10 +99,12 @@ export async function fetchListings(options?: FetchListingsOptions): Promise<Lis
   // Transform to ListingCard format (no price on homepage)
   const transformed = filtered.map((listing) => ({
     id: listing.id,
-    title: listing.title,
-    image: listing.thumbnail_image || listing.main_image, // Use thumbnail for homepage, fallback to main_image
+    ...(listing.id === MANHATTAN_LOFT_ID ? loftCard : {
+      title: listing.title,
+      image: listing.thumbnail_image || listing.main_image,
+      date: listing.date || undefined,
+    }),
     rating: listing.overall_rating ? listing.overall_rating.toString() : undefined,
-    date: listing.date || undefined,
     // Only show frequently revisited pill for specific listings, regardless of database value
     isGuestFavorite: shouldShowFrequentlyRevisited(listing.title),
     theme: listing.theme ?? undefined,
@@ -111,7 +114,7 @@ export async function fetchListings(options?: FetchListingsOptions): Promise<Lis
   // Custom sort order for homepage display
   const SORT_ORDER_KEYWORDS = [
     'Crystal Villa', // 1. Crystal Villa, Atlantis
-    'Manhattan', // 2. Manhattan Loft, New York
+    loftCard.title, // 2. Monica’s apartment
     'Alexander', // 3. Alexander's Campaign Tent, Persia
     'Shah Jahan', // 4. Shah Jahan's Marble Suite, Agra
     'Mars Colony Pod', // 5. Mars Colony Pod, Olympus Mons
@@ -270,7 +273,7 @@ function getMockListingDetails(listingKey: string): ListingDetails | null {
   const base = mockData['mock-2'];
   const host = HOSTS_BY_LISTING_ID.get(snap.id);
   const hostId = `mock-host-${snap.id}`;
-  return {
+  const listing = {
     ...base,
     id: snap.id,
     host_id: hostId,
@@ -301,6 +304,11 @@ function getMockListingDetails(listingKey: string): ListingDetails | null {
       },
     ],
   };
+  // The demo data above inherits its descriptions and reviews from the Mars pod.
+  if (snap.id === MANHATTAN_LOFT_ID) {
+    return apartmentDetails({ ...listing, total_reviews: 6 }, []);
+  }
+  return listing;
 }
 
 /**
@@ -329,6 +337,12 @@ async function fetchListingDetailsById(listingId: string): Promise<ListingDetail
       hostData = Array.isArray(listingData.hosts)
         ? (listingData.hosts[0] as Host | null)
         : (listingData.hosts as Host);
+    }
+
+    if (listingId === MANHATTAN_LOFT_ID) {
+      // The apartment has a local gallery and amenities. Keep reviews live and optional.
+      const reviews = await fetchListingReviews(listingId).catch(() => []);
+      return apartmentDetails({ ...listingData, hosts: hostData }, reviews);
     }
 
     const [imagesResult, amenitiesResult, reviewsResult] = await Promise.all([
@@ -455,10 +469,7 @@ export async function fetchListingsWithHosts(): Promise<ListingWithHost[]> {
     throw error;
   }
 
-  return ((data || []) as ListingWithHost[]).map((item) => ({
-    ...item,
-    hosts: item.hosts as Host | null,
-  }));
+  return ((data || []) as ListingWithHost[]).map(withApartmentCopy);
 }
 
 /**
