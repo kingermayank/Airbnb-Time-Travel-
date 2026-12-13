@@ -3,6 +3,7 @@ import { hasDedicatedAmenityIcon } from './amenity-icons';
 import { slugifyListingTitle } from './listing-slug';
 import { HOMEPAGE_LISTINGS, HOSTS_BY_LISTING_ID } from '../data/homepage-listings';
 import { MANHATTAN_LOFT_ID, apartmentDetails, loftCard, withApartmentCopy } from '../data/manhattan-loft';
+import { galleryById, withGalleryCover } from '../data/listing-galleries';
 import type {
   Listing,
   ListingWithHost,
@@ -97,7 +98,7 @@ export async function fetchListings(options?: FetchListingsOptions): Promise<Lis
   };
 
   // Transform to ListingCard format (no price on homepage)
-  const transformed = filtered.map((listing) => ({
+  const transformed = filtered.map(withGalleryCover).map((listing) => ({
     id: listing.id,
     ...(listing.id === MANHATTAN_LOFT_ID ? loftCard : {
       title: listing.title,
@@ -308,6 +309,20 @@ function getMockListingDetails(listingKey: string): ListingDetails | null {
   if (snap.id === MANHATTAN_LOFT_ID) {
     return apartmentDetails({ ...listing, total_reviews: 6 }, []);
   }
+  const gallery = galleryById.get(snap.id);
+  if (gallery) {
+    return {
+      ...listing,
+      ...gallery.cover,
+      ...gallery.demo,
+      listing_images: gallery.images(listing.created_at),
+      sleeping_arrangements: [],
+      key_features: [],
+      amenities: [],
+      reviews: [],
+      total_reviews: 0,
+    };
+  }
   return listing;
 }
 
@@ -345,12 +360,16 @@ async function fetchListingDetailsById(listingId: string): Promise<ListingDetail
       return apartmentDetails({ ...listingData, hosts: hostData }, reviews);
     }
 
+    // Curated galleries ship with the app. Amenities and reviews stay live.
+    const gallery = galleryById.get(listingId);
     const [imagesResult, amenitiesResult, reviewsResult] = await Promise.all([
-      supabase
-        .from('listing_images')
-        .select('*')
-        .eq('listing_id', listingId)
-        .order('image_order', { ascending: true }),
+      gallery
+        ? { data: gallery.images(listingData.created_at), error: null }
+        : supabase
+            .from('listing_images')
+            .select('*')
+            .eq('listing_id', listingId)
+            .order('image_order', { ascending: true }),
       supabase
         .from('listing_amenities')
         .select(`
@@ -402,6 +421,7 @@ async function fetchListingDetailsById(listingId: string): Promise<ListingDetail
     const { hosts: _, ...listingDataWithoutHosts } = listingData as ListingDetails;
     return {
       ...listingDataWithoutHosts,
+      ...gallery?.cover,
       hosts: hostData,
       listing_images: (imagesData || []) as ListingImage[],
       amenities,
@@ -469,7 +489,7 @@ export async function fetchListingsWithHosts(): Promise<ListingWithHost[]> {
     throw error;
   }
 
-  return ((data || []) as ListingWithHost[]).map(withApartmentCopy);
+  return ((data || []) as ListingWithHost[]).map(withApartmentCopy).map(withGalleryCover);
 }
 
 /**

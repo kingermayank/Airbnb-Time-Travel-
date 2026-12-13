@@ -1,4 +1,5 @@
 import { MANHATTAN_LOFT_ID, loftCard } from './manhattan-loft';
+import { galleries, NILE_DATE } from './listing-galleries';
 import type { ListingCard } from '../types/database';
 
 const frequentlyRevisited = new Set([
@@ -15,10 +16,10 @@ type ListingSnapshot = Omit<ListingCard, 'isGuestFavorite'> & {
 
 const listingSnapshot = [
   {
-    id: 'cf84c7ff-aea0-49f3-ad12-3bc09a52326b',
+    id: galleries.atlantis.id,
     title: 'Crystal Villa, Atlantis',
     host: { name: 'Lord Poseidon', portrait: '/images/hosts/poseidon.webp' },
-    image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/cf84c7ff-aea0-49f3-ad12-3bc09a52326b/home/v3-cover-exterior-waterfront-a08f780a97.webp',
+    image: galleries.atlantis.cover.thumbnail_image,
     rating: '4.45',
     date: 'c. 9600 BCE',
     theme: 'myth',
@@ -33,10 +34,10 @@ const listingSnapshot = [
     era: 'recent-past',
   },
   {
-    id: '385e8c54-9458-4fc4-8482-4b2efe7efc2b',
+    id: galleries.alexander.id,
     title: "Alexander's Campaign Tent, Persia",
     host: { name: 'Alexander the Great', portrait: '/images/hosts/alexander.webp' },
-    image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/385e8c54-9458-4fc4-8482-4b2efe7efc2b/home/v3-cover-exterior-view-889ca6fe8b.webp',
+    image: galleries.alexander.cover.thumbnail_image,
     rating: '4.17',
     date: '330 BCE',
     theme: 'conflict',
@@ -73,22 +74,22 @@ const listingSnapshot = [
     era: 'recent-past',
   },
   {
-    id: '41f8401a-e8a8-42fa-9809-10604c91d274',
+    id: galleries.pandora.id,
     title: 'Floating Mountain Bungalow, Pandora',
     host: { name: "Neytiri te Tskaha Mo'at'ite", portrait: '/images/hosts/neytiri.webp' },
-    image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/41f8401a-e8a8-42fa-9809-10604c91d274/home/v3-cover-exterior-view-1b4969d798.webp',
+    image: galleries.pandora.cover.thumbnail_image,
     rating: '4.25',
     date: '2154 CE',
     theme: 'myth',
     era: 'future',
   },
   {
-    id: '32bb68c5-f89a-4a83-a8f3-90b712482575',
+    id: galleries.nile.id,
     title: 'Nile Villa, Ancient Egypt',
     host: { name: 'Imhotep', portrait: '/images/hosts/imhotep.webp' },
-    image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/32bb68c5-f89a-4a83-a8f3-90b712482575/home/v3-cover-a52f6c772c.webp',
+    image: galleries.nile.cover.thumbnail_image,
     rating: '4.45',
-    date: '330 BCE',
+    date: NILE_DATE,
     theme: 'grandeur',
     era: 'classical',
   },
@@ -123,20 +124,20 @@ const listingSnapshot = [
     era: 'recent-past',
   },
   {
-    id: 'a1b2c3d4-e5f6-7890-abcd-666666666666',
+    id: galleries.bermuda.id,
     title: 'Research Platform, Bermuda Triangle',
     host: { name: '[Signal Lost]', portrait: '/images/hosts/signal-lost.webp' },
-    image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/a1b2c3d4-e5f6-7890-abcd-666666666666/home/v3-cover-control-deck-847496ec28.webp',
+    image: galleries.bermuda.cover.thumbnail_image,
     rating: '4.58',
     date: '1953 CE (?)',
     theme: 'classified',
     era: 'recent-past',
   },
   {
-    id: 'a1b2c3d4-e5f6-7890-abcd-555555555555',
+    id: galleries.federation.id,
     title: 'Federation Ambassador Suite, Earth',
     host: { name: 'Admiral Chen', portrait: '/images/hosts/chen.webp' },
-    image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/a1b2c3d4-e5f6-7890-abcd-555555555555/home/cover-living-quarters-eeafc0687803.webp',
+    image: galleries.federation.cover.thumbnail_image,
     rating: '4.48',
     date: '2364 CE',
     theme: 'sci-fi',
@@ -153,10 +154,10 @@ const listingSnapshot = [
     era: 'origins',
   },
   {
-    id: '903e8b2c-dc8d-4d37-98f4-b98d1b250ae5',
+    id: galleries.berlin.id,
     title: 'Resistance Safehouse Loft, Berlin',
     host: { name: 'Hans & Sophie Hoffmann', portrait: '/images/hosts/hans-and-sophie.webp' },
-    image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/903e8b2c-dc8d-4d37-98f4-b98d1b250ae5/home/cover-b14169257cc8.webp',
+    image: galleries.berlin.cover.thumbnail_image,
     rating: '4.5',
     date: '1944',
     theme: 'conflict',
