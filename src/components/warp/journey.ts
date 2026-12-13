@@ -53,25 +53,27 @@ export const fit = (method: TeleportationMethodId, aspect: number, p: number) =>
 // Hold a rear three-quarter view through ignition. Then the car outruns the
 // trailing camera, pulling the vanishing point back to the centre.
 export function drive(p: number) {
-  const orbit = ease(p, 0.013, 0.606);
+  const orbit = ease(p, 0, 0.604);
   const side = Math.sin(Math.PI * orbit);
   const rear = ease(p, 0.303, 0.651);
   const ignition = ease(p, 0.563, 0.653);
-  const launch = ramp(p, 0.714, 0.886);
-  const away = ease(p, 0.717, 0.851);
-  const angle = 0.56 + 1.98 * orbit + (Math.PI - 2.54) * ease(p, 0.511, 0.741);
+  const launch = ramp(p, 0.7, 0.886);
+  const away = ease(p, 0.7, 0.865);
+  const angle = 0.56 + 1.98 * orbit + (Math.PI - 2.54) * ease(p, 0.489, 0.694);
   const radius = 10.83 - 6.15 * ease(p, 0.025, 0.635);
   const x = radius * Math.sin(angle);
   const y = 1.774 + 0.413 * side - 0.209 * rear - 0.026 * ignition;
-  const distance = 37 * launch ** 2.44;
+  // Align behind the vents before the chassis unloads. Ease the pull-away
+  // in screen space: doubling the distance already halves the image size.
+  const distance = (14 * launch ** 2) / (1 - 0.622 * launch);
   const z = radius * Math.cos(angle) - distance;
-  const focusX = -0.161 * ignition * (1 - ease(p, 0.638, 0.742));
+  const focusX = -0.161 * ignition * (1 - ease(p, 0.59, 0.677));
   const focusY = 0.655 - 0.171 * ease(p, 0.06, 0.33) + 0.037 * rear;
   const focusZ = -0.569 * rear;
   const yaw = Math.atan2(x - focusX, z - focusZ);
   const pitch = Math.atan2(focusY - y, Math.hypot(x - focusX, z - focusZ));
   const frameHeight =
-    2.9 - 0.197 * side - 0.598 * rear - 0.115 * ignition + 0.063 * ease(p, 0.595, 0.728);
+    2.9 - 0.197 * side - 0.598 * rear - 0.115 * ignition + 0.063 * ease(p, 0.595, 0.692);
   const fov = (360 / Math.PI) * Math.atan(frameHeight / (2 * radius)) + 8 * away;
   return { x, y, z, pitch, yaw, fov, ignition, distance };
 }
@@ -80,11 +82,15 @@ export function drive(p: number) {
 // near side and dives through its own spiral. Rotation is about the body,
 // independent of the orbit, so the lamp can lead and trail it in turn.
 export function flight(p: number) {
-  const lift = ease(p, 0.024, 0.214);
-  const turn = ramp(p, 0.17, 0.829);
+  const lift = ease(p, 0, 0.214);
+  // Borrow time from the far side for the close pass. Smoothstep joins
+  // preserve angular velocity at the boundaries and the total turn count.
+  // Keep the pan in warp_foley.py on the same path.
+  const t = ramp(p, 0.17, 0.829);
+  const turn = t + 0.026 * (ease(t, 0, 0.34) - 2 * ease(t, 0.39, 0.83) + ease(t, 0.83, 1));
   const phase = 2 * Math.PI * (1.13 * turn * (1 - Math.exp(-turn * 19)) + 1.021 * turn ** 2);
   const orbit = ease(p, 0.135, 0.302);
-  const near = Math.exp(-(((p - 0.573) / 0.085) ** 2));
+  const near = Math.exp(-(((p - 0.573) / 0.098) ** 2));
   const dive = ease(p, 0.576, 0.829);
   const radius = orbit * (0.831 - 0.356 * ease(p, 0.311, 0.506) + 0.146 * near) * (1 - dive);
   const x = radius * Math.cos(phase - 0.85);
@@ -101,9 +107,9 @@ export function flight(p: number) {
 }
 
 export function stoneCamera(p: number) {
-  const focus = ease(p, 0.143, 0.467);
+  const focus = ease(p, 0.121, 0.47);
   const portrait = 6.8 / (0.91 + 1.68 * focus + 0.48 * ease(p, 0.391, 0.65));
-  return mix(portrait, 0.431, ease(p, 0.527, 0.816));
+  return mix(portrait, 0.431, ease(p, 0.493, 0.839));
 }
 
 // Project the actual GLB girdle (radius .124, z .057 + .013 lift) through
@@ -127,6 +133,11 @@ export function stoneLength(n: number) {
 
 export function portalRadius(p: number) {
   if (p <= RIDES['time-stone'].reveal) return undefined;
-  const spread = ease(p, 0.712, 0.88);
-  return `calc(${stoneLength(aperture(p) * (1 - spread))} + ${72 * spread}dvmax)`;
+  // Hand off from perspective to screen space without a velocity jump.
+  // Decelerate the projected term to rest before the aperture clamps.
+  const start = 0.7;
+  const coast = ramp(p, start, 0.82);
+  const lensTime = Math.min(p, start) + 0.06 * coast * (2 - coast);
+  const spread = ease(p, start, 0.88);
+  return `calc(${stoneLength(aperture(lensTime) * (1 - spread))} + ${72 * spread}dvmax)`;
 }

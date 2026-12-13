@@ -1,136 +1,195 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
-import { drive, ease } from './journey';
+import { ease } from './journey';
 import type { VehicleAnimationState } from './VehicleModel3D';
 
-// The outer box bounds the emitting gas. Intersect the eye ray with this
-// volume so the plume foreshortens correctly as we swing in behind it.
-const plumeVertex = /* glsl */ `
-  varying vec3 localEye;
-  varying vec3 surface;
-  void main(){
-    localEye = (inverse(modelMatrix) * vec4(cameraPosition,1.)).xyz;
-    surface = position;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+type Props = { stateRef: MutableRefObject<VehicleAnimationState> };
+
+// Follow the paired flux carriers from the roof hoop to the lower clamp.
+// Coordinates include the GLB's 1.122 lateral scale and deck lift.
+function arcStrip(side: number) {
+  const path = new THREE.CatmullRomCurve3(
+    [
+      [0, 0.932, -0.47],
+      [0.33, 0.931, -0.47],
+      [0.46, 0.89, -0.48],
+      [0.55, 0.746, -0.5],
+      [0.613, 0.645, -0.56],
+      [0.657, 0.61, -0.71],
+      [0.661, 0.57, -0.95],
+      [0.649, 0.49, -1.093],
+      [0.635, 0.31, -1.116],
+      [0.58, 0.192, -1.18],
+      [0.45, 0.172, -1.215],
+      [0.25, 0.175, -1.225],
+    ].map(([x, y, z]) => new THREE.Vector3(x * side, y, z))
+  );
+  const steps = 96;
+  const strip = new THREE.PlaneGeometry(1, 1, steps, 1);
+  const tangents = new THREE.BufferAttribute(
+    new Float32Array(strip.attributes.position.count * 3),
+    3
+  );
+  for (let i = 0; i <= steps; i++) {
+    const point = path.getPointAt(i / steps);
+    const tangent = path.getTangentAt(i / steps);
+    for (const j of [i, i + steps + 1]) {
+      strip.attributes.position.setXYZ(j, point.x, point.y, point.z);
+      tangents.setXYZ(j, tangent.x, tangent.y, tangent.z);
+    }
+  }
+  strip.setAttribute('direction', tangents);
+  return strip;
+}
+
+// The spark is a narrow, depth-tested ribbon. Only its own pixels emit
+// cool light. No blue lighting is applied to the steel or the glass.
+const arcVertex = /* glsl */ `
+  attribute vec3 direction;
+  uniform float progress, side;
+  varying vec2 v;
+  float jitter(float x) {return fract(sin(x*32.321+side)*4571.31)-.5;}
+  void main() {
+    v = vec2(uv.x,2.*uv.y-1.);
+    vec4 pos = modelViewMatrix * vec4(position,1.);
+    vec3 tangent = mat3(modelViewMatrix)*direction;
+    vec2 normal = normalize(vec2(-tangent.y,tangent.x)+vec2(.00001));
+    float seed = floor(uv.x*96.+.5);
+    float phase = progress*34.;
+    float bend = mix(jitter(seed+floor(phase)),jitter(seed+floor(phase)+1.),fract(phase));
+    float edge = sin(uv.x*3.14159);
+    pos.xy += normal*(.057*v.y + edge*(.037*bend+.012*sin(seed*.58+phase)));
+    gl_Position = projectionMatrix*pos;
   }
 `;
-const plumeFragment = /* glsl */ `
-  varying vec3 localEye;
-  varying vec3 surface;
-  uniform float pressure;
-  uniform float time;
-  uniform float side;
+const arcFragment = /* glsl */ `
+  uniform float progress, side;
+  varying vec2 v;
   void main(){
-    if(pressure < .001) discard;
-    vec3 ray = normalize(localEye - surface);
-    vec3 edges = (sign(ray)*.5 - surface) / (ray + 1.e-6);
-    float span = min(min(edges.x,edges.y),edges.z);
-    float heat = 0.;
-    float halo = 0.;
-    for (int i=0; i<18; ++i) {
-      vec3 q = surface + ray * span * ((float(i)+.5)/18.);
-      float distance = .5-q.z;
-      float t = 42.*time + 2.1*side;
-      float wave = 22.*distance-t;
-      float vortex = sin(wave + 18.*q.y) * sin(33.*q.x - 2.*wave);
-      vec2 point = q.xy;
-      point.x -= side*distance*.251;
-      point.y -= .091*distance;
-      point += distance*(.027*vec2(vortex, sin(wave+.7)) + .018*vec2(cos(57.*q.y+t),vortex));
-      // Air leaves each slot individually. The jets mix just aft of the
-      // housing, then contract and expand into a short chain of hot cells.
-      float slots = (.5-.5*cos(54.*point.y))*(.72-.28*cos(32.4*point.x));
-      float jet = mix(.15+1.16*slots,1.,smoothstep(.02,.39,distance));
-      float r = length(point*vec2(6.1,4.36));
-      float cell = .5+.5*cos(31.*distance-1.86+.21*sin(t));
-      float width = .74-.467*distance + .15*vortex*distance-.16*cell;
-      float rn = r/max(width,.14);
-      float plume = exp(-pow(rn,2.71));
-      float spine = exp(-rn*rn*5.9);
-      float flow = .8 + .15*sin(wave+8.*r) + .13*vortex;
-      float fade = 1. - smoothstep(.19,1.,distance);
-      heat += jet*fade*(plume*flow+spine*(.35+1.4*cell));
-      halo += exp(-r*r*1.72)*fade;
-    }
-    heat *= pressure * .293 * (span+.37);
-    halo *= pressure * .079 * span;
-    float intensity = heat + halo*.51;
-    vec3 colour = mix(vec3(.98,.21,.022),vec3(1.,.69,.174),smoothstep(.125,.68,intensity));
-    colour = mix(colour,vec3(1.,.986,.79),smoothstep(.53,1.43,intensity));
-    colour = mix(colour,vec3(1.),smoothstep(1.35,2.73,intensity));
-    gl_FragColor = vec4(colour,1.-exp(-2.18*intensity));
+    float head = (progress-.49-side*.009)*4.9;
+    float d = v.x-head;
+    float pulse = exp(-d*d*22.)+.56*exp(-pow(abs(d+.38),2.)*47.);
+    float flash = exp(-pow(abs((progress-.705)*62.),2.));
+    float strength = (.89*pulse+.69*flash)*smoothstep(.45,.53,progress)
+                   *(1.-smoothstep(.704,.753,progress));
+    strength *= smoothstep(0.,.07,v.x)*(1.-smoothstep(.91,1.,v.x));
+    float core = 1.-smoothstep(.054,.17,abs(v.y));
+    float aura = exp(-v.y*v.y*4.);
+    gl_FragColor = vec4(mix(vec3(.39,.785,1.),vec3(.96,1.,1.),core),
+                        min(1.,strength*(.42*aura+core)));
   }
 `;
 
-function Thruster({
-  side,
-  stateRef,
-}: {
-  side: number;
-  stateRef: MutableRefObject<VehicleAnimationState>;
-}) {
-  const lamps = useRef<THREE.MeshBasicMaterial>(null);
+const vapourFragment = /* glsl */ `
+  varying vec2 v;
+  uniform float progress, side;
+  void main() {
+    float age = (progress-.545-side*.007)/.177;
+    vec2 q=v;
+    q.x -= .19*side*age;
+    q.y -= .49*age;
+    float curl = sin(11.*q.y+side*4.+4.*age)*sin(15.*q.x-5.*age);
+    float fog = exp(-dot(q*q,vec2(7.,5.)) / (.55+age*age));
+    float pulse = smoothstep(0.,.38,age)*(1.-smoothstep(.38,1.,age));
+    float edge = 1.-smoothstep(.68,1.,max(abs(v.x),abs(v.y)));
+    gl_FragColor = vec4(1.,.986,.952,pulse*fog*edge*(.43+.14*curl));
+  }
+`;
+
+function Vent({ side, stateRef }: Props & { side: number }) {
   const spill = useRef<THREE.PointLight>(null);
-  const exhaust = useRef<THREE.Mesh>(null);
-  const housing = useRef<THREE.Mesh>(null);
+  const strip = useMemo(() => arcStrip(side), [side]);
   const uniforms = useMemo(
-    () => ({ pressure: { value: 0 }, time: { value: 0 }, side: { value: side } }),
+    () => ({ progress: { value: 0 }, heat: { value: 0 }, side: { value: side } }),
     [side]
   );
   useFrame(() => {
     const p = stateRef.current.progress;
-    if (!housing.current || !lamps.current || !spill.current || !exhaust.current) return;
-    // Keep both point lights in the scene from the first frame. Removing
-    // a light during flight would recompile every lit material at ignition.
-    housing.current.visible = exhaust.current.visible = p >= 0.5 || p === 0;
-    const light = ease(p, 0.516 + side * 0.004, 0.62);
-    const surge = ease(p, 0.577, 0.658);
-    const fire = drive(p).ignition;
-    const flicker = 1 + 0.046 * Math.sin(p * 366 + side) + 0.027 * Math.sin(p * 625);
-    lamps.current.color.setRGB(1, 0.048 + 0.44 * light, 0.004 + 0.16 * fire);
-    lamps.current.opacity = light;
-    spill.current.intensity = 0.128 * light * flicker;
-    const length = 0.118 + surge * 1.31 + ease(p, 0.691, 0.821) * 2.54;
-    exhaust.current.scale.set(0.648, 0.89, length);
-    exhaust.current.position.z = -0.104 - length / 2;
-    uniforms.pressure.value = fire * flicker;
-    uniforms.time.value = p * 3;
+    uniforms.progress.value = p;
+    if (!spill.current) return;
+    const light = ease(p, 0.516 + side * 0.004, 0.615) * (1 - 0.85 * ease(p, 0.695, 0.797));
+    uniforms.heat.value = light;
+    spill.current.intensity = 0.042 * light;
   });
   return (
-    <group position={[side * 0.268 * 1.122, 0.772, -1.169]}>
-      {/* Set behind the cast louvers so the light starts inside each of the eight cells. */}
-      <mesh ref={housing} rotation={[0, Math.PI, 0]}>
-        <planeGeometry args={[0.25, 0.424]} />
-        <meshBasicMaterial ref={lamps} transparent toneMapped={false} depthWrite={false} />
-      </mesh>
-      <pointLight
-        ref={spill}
-        position={[0, 0, -0.22]}
-        color="#ff8b35"
-        intensity={0}
-        distance={0.79}
-      />
-      <mesh ref={exhaust} renderOrder={2}>
-        <boxGeometry />
+    <>
+      <mesh geometry={strip} renderOrder={4}>
         <shaderMaterial
-          vertexShader={plumeVertex}
-          fragmentShader={plumeFragment}
-          side={THREE.BackSide}
-          uniforms={uniforms}
+          vertexShader={arcVertex}
+          fragmentShader={arcFragment}
           transparent
           depthWrite={false}
+          side={THREE.DoubleSide}
+          forceSinglePass
+          uniforms={uniforms}
         />
       </mesh>
-    </group>
+      <group position={[side * 0.268 * 1.122, 0.772, -1.169]}>
+        <mesh rotation={[0, Math.PI, 0]}>
+          <planeGeometry args={[0.25, 0.424]} />
+          <shaderMaterial
+            transparent
+            depthWrite={false}
+            uniforms={uniforms}
+            vertexShader={`
+              varying vec2 v;
+              void main(){
+                v=uv;
+                gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+              }
+            `}
+            fragmentShader={`
+              varying vec2 v;
+              uniform float heat;
+              void main(){
+                // Four recessed rows split by the central web.
+                vec2 cell=fract(v*vec2(2.,4.))-.5;
+                float core=exp(-dot(cell*cell,vec2(4.,8.)));
+                float value=heat*(.43+.57*core)*(1.-.46*abs(2.*v.y-1.));
+                vec3 amber=mix(vec3(.95,.235,.046),vec3(1.,.817,.39),value);
+                gl_FragColor=vec4(amber,value);
+              }
+            `}
+          />
+        </mesh>
+        <pointLight
+          ref={spill}
+          position={[0, 0, -0.19]}
+          color="#ff933e"
+          intensity={0}
+          distance={0.46}
+        />
+        <mesh renderOrder={2}>
+          <planeGeometry args={[0.72, 0.79]} />
+          <shaderMaterial
+            transparent
+            depthWrite={false}
+            uniforms={uniforms}
+            vertexShader={`
+            uniform float progress;
+            varying vec2 v;
+            void main(){
+              v=uv*2.-1.;
+              float drift = smoothstep(.54,.73,progress);
+              vec4 centre = modelViewMatrix*vec4(0.,.04,-.17-.38*drift,1.);
+              centre.xy += position.xy*(.67+.51*drift);
+              gl_Position=projectionMatrix*centre;
+            }
+          `}
+            fragmentShader={vapourFragment}
+          />
+        </mesh>
+      </group>
+    </>
   );
 }
 
-export function RearThrusters({ stateRef }: { stateRef: MutableRefObject<VehicleAnimationState> }) {
+export function RearThrusters({ stateRef }: Props) {
   return (
     <>
-      <Thruster side={-1} stateRef={stateRef} />
-      <Thruster side={1} stateRef={stateRef} />
+      <Vent side={-1} stateRef={stateRef} />
+      <Vent side={1} stateRef={stateRef} />
     </>
   );
 }

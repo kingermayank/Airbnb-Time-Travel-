@@ -162,9 +162,9 @@ class Mix:
 def lift(m):
     # A soft detent at the button followed by a rising brush off the page.
     t = seconds(0.21)
-    click = (0.45 * noise(t, 750, 4600) + np.sin(TAU * 981 * t)) * pluck(t, 0.009)
+    click = (0.32 * noise(t, 710, 3900) + np.sin(TAU * 981 * t)) * pluck(t, 0.009)
     click += wave(83 + 165 * np.exp(-t / 0.014)) * pluck(t, 0.042)
-    m.add("lift", -LIFT + 0.005, click, 0.202)
+    m.add("lift", -LIFT + 0.005, click, 0.18)
     # Peak just as the thumbnail reaches maximum speed, after the wipe.
     t = seconds(0.346)
     f = 179 + 514 * smooth(t, 0, 0.27)
@@ -172,7 +172,7 @@ def lift(m):
     m.add(
         "lift",
         -0.365,
-        brush * arc(t, 0, 0.152, 0.346),
+        brush * arc(t, 0, 0.125, 0.346),
         0.06,
         -0.16 + 0.32 * t / 0.346,
     )
@@ -195,9 +195,9 @@ def resolve(m, at):
         )
         m.add(
             "arrival",
-            at + i * 0.094,
+            at + i * 0.077,
             body + 0.077 * onset,
-            0.132 - 0.021 * i,
+            0.12 - 0.025 * i,
             -0.17 + 0.34 * i,
         )
     t = seconds(0.57)
@@ -223,8 +223,8 @@ def latch(m, at, pan, f):
     hit = bell(
         t, f, 0.042, [(1, 0.83), (1.46, 0.5), (2.45, 0.2), (3.2, 0.27), (6.1, 0.19)]
     )
-    m.add("doors", at, hit + noise(t, 630, 2810) * pluck(t, 0.016), 0.148, pan)
-    m.add("doors", at + 0.031, noise(t, 1570, 7400) * pluck(t, 0.012), 0.117, pan)
+    m.add("doors", at, hit + noise(t, 630, 2810) * pluck(t, 0.016), 0.126, pan)
+    m.add("doors", at + 0.031, noise(t, 1570, 7400) * pluck(t, 0.012), 0.072, pan)
     m.add(
         "doors", at + 0.046, bell(t, f * 2.15, 0.013, [(1, 1), (2.8, 0.23)]), 0.12, pan
     )
@@ -283,7 +283,7 @@ def delorean(m):
     load = (
         0.2 * arc(t, 0.034, 0.48, 0.93)
         + 0.61 * arc(t, 0.585, 1.197, 1.77)
-        + 0.84 * arc(t, 1.244, 2.092, 2.531)
+        + 0.89 * arc(t, 1.244, 2.018, 2.459)
     )
     for side, order in [(-1, (0, 2, 5, 7)), (1, (1, 3, 4, 6))]:
         fired = sum(np.diff(np.floor(p / TAU - step / 8), prepend=0) for step in order)
@@ -297,7 +297,7 @@ def delorean(m):
             0.0006,
         )
         pipe = fftconvolve(fired, cabinet)[: len(t)]
-        grit = (0.27 * noise(t, 116, 350) + 0.213 * noise(t, 280, 1730)) * (
+        grit = (0.27 * noise(t, 116, 350) + 0.145 * noise(t, 280, 1730)) * (
             0.41 + abs(pipe)
         )
         out = np.tanh(pipe * 1.45 + grit) + 0.18 * np.sin(8 * p + 0.12 * side)
@@ -325,11 +325,11 @@ def delorean(m):
             )
             click = noise(t, 860, 4530) * pluck(t, 0.008, 0.00035)
             m.add(
-                "shutters", at, hinge + 0.67 * click, 0.155 - row * 0.012, 0.28 * side
+                "shutters", at, hinge + 0.67 * click, 0.112 - row * 0.009, 0.28 * side
             )
     t = seconds(0.477)
     valves = noise(t, 1100, 6560) * arc(t, 0, 0.18, 0.417)
-    m.add("shutters", 1.379, valves, 0.051, 0.23)
+    m.add("shutters", 1.379, valves, 0.035, 0.23)
     m.echo("shutters", 0.064, [0.14, 0.046])
 
     # The two turbines spool at slightly different rates. Their whistles
@@ -339,12 +339,12 @@ def delorean(m):
         f = curve(t, 0, 162, 0.312, 568, 0.562, 1060, 0.65, 1110, 0.858, 309, 1.1, 126)
         f *= 1.0 + 0.033 * pan + 0.0026 * noise(t, 4, 32)
         turbine = 0.68 * wave(f) + 0.22 * wave(f * 2.504) + 0.51 * formant(t, f, 94)
-        m.add("jets", 1.486, turbine * arc(t, 0, 0.489, 1.008), 0.052, pan)
+        m.add("jets", 1.486, turbine * arc(t, 0, 0.563, 0.948), 0.064, pan)
         blast = (
-            noise(t, 61, 209) + 0.54 * noise(t, 194, 1067) + 0.266 * noise(t, 668, 5620)
+            noise(t, 61, 209) + 0.54 * noise(t, 194, 1067) + 0.17 * noise(t, 668, 4530)
         )
         gust = 1 + 0.091 * np.sin(phase(31 + 59 * smooth(t, 0, 0.417)))
-        env = 0.52 * arc(t, 0, 0.232, 0.577) + 0.96 * arc(t, 0.142, 0.436, 0.919)
+        env = 0.52 * arc(t, 0, 0.232, 0.577) + 0.87 * arc(t, 0.142, 0.396, 0.821)
         m.add(
             "jets",
             1.71 + 0.012 * pan,
@@ -352,14 +352,32 @@ def delorean(m):
             0.119,
             pan * (1 - smooth(t, 0.38, 0.73)),
         )
+    # The electrical whine locks to the two turbines, then discharges
+    # as the car clears the camera. Let the engine fall away underneath.
+    t = seconds(0.68)
+    charge = 337 + 768 * smooth(t, 0, 0.45)
+    field = wave(charge) + 0.47 * wave(charge * 1.014)
+    m.add("charge", 1.648, field * arc(t, 0, 0.42, 0.486), 0.044)
+    t = seconds(0.228)
+    for i, delay in enumerate((0, 0.016, 0.041)):
+        arc_noise = formant(t, 510 + 2850 * np.exp(-t / 0.021), 238)
+        spark = arc_noise + 0.58 * noise(t, 700, 4230)
+        m.add(
+            "charge",
+            2.102 + delay,
+            spark * pluck(t, 0.034),
+            0.123 / (1 + i),
+            (i - 1) * 0.29,
+        )
+    m.echo("charge", 0.081, [0.19, 0.076])
     t = seconds(0.579)
     m.add(
         "launch",
-        2.105,
+        2.092,
         wave(47 + 104 * np.exp(-t / 0.062)) * pluck(t, 0.13, 0.023),
         0.331,
     )
-    m.add("launch", 2.134, noise(t, 934, 6370) * pluck(t, 0.093, 0.006), 0.085)
+    m.add("launch", 2.141, noise(t, 193, 1700) * pluck(t, 0.103, 0.009), 0.081)
     resolve(m, 2.573)
 
 
@@ -381,21 +399,25 @@ def tardis(m):
     # stroke and send the decaying repeats to the opposite side of the room.
     t = seconds(2.684)
     p = t / RIDE
-    turn = np.clip((p - 0.17) / 0.659, 0, 1)
+    # Mirror flight() in journey.ts, including its eased close pass.
+    u = np.clip((p - 0.17) / 0.659, 0, 1)
+    turn = u + 0.026 * (
+        smooth(u, 0, 0.34) - 2 * smooth(u, 0.39, 0.83) + smooth(u, 0.83, 1)
+    )
     azimuth = TAU * (1.13 * turn * (1 - np.exp(-turn * 19)) + 1.021 * turn**2)
-    near = np.exp(-(((p - 0.573) / 0.085) ** 2))
+    near = np.exp(-(((p - 0.573) / 0.098) ** 2))
     distance = smooth(p, 0.135, 0.302) * (1 - smooth(p, 0.576, 0.829))
-    pan = 0.71 * np.cos(azimuth - 0.85) * distance
+    pan = 0.6 * np.cos(azimuth - 0.85) * distance
     m.add("wind", 0, noise(t, 95, 347) * arc(t, 0.1, 1.16, 2.476), 0.048, pan)
     # A second, closer pass crosses the stereo field as the box rolls
     # toward the lens. The pitch turns with the depth of the spiral.
-    flyby = formant(t, 762 - 452 * smooth(p, 0.534, 0.625), 131)
-    m.add("wind", 0, near * (flyby + 0.39 * noise(t, 250, 2130)), 0.069, pan)
+    flyby = formant(t, 823 - 551 * smooth(p, 0.512, 0.647), 131)
+    m.add("wind", 0, near * (flyby + 0.39 * noise(t, 250, 2130)), 0.064, pan)
     wire_t = seconds(0.135)
     wire = bell(
         wire_t,
-        109,
-        0.027,
+        94,
+        0.037,
         [
             (1, 0.58),
             (2.006, 0.8),
@@ -412,9 +434,11 @@ def tardis(m):
         center = (-3.5 + np.sqrt(3.5**2 + 6.6 * peak)) / 3.3 * RIDE
         span = (0.761, 0.694, 0.608, 0.528)[i]
         u = (t - center) / span
-        env = arc(u, -0.485, -0.097, 0.072) * 0.63 + arc(u, -0.11, 0.046, 0.618)
+        pull = arc(u, -0.51, -0.095, 0.087)
+        release = arc(u, -0.117, 0.095, 0.605)
+        env = 0.74 * pull + release
         rate = (1.0 - 0.046 * i) * (
-            67 + 162 * arc(u, -0.51, -0.12, 0.29) + 87 * arc(u, 0.059, 0.25, 0.61)
+            53 + 193 * arc(u, -0.51, -0.092, 0.32) + 74 * arc(u, 0.077, 0.245, 0.61)
         )
         rate *= 1 + 0.0047 * noise(t, 1, 12) + 0.016 * noise(t, 9, 88)
         cycles = phase(rate) / TAU
@@ -422,11 +446,11 @@ def tardis(m):
         rasp = fftconvolve(ridges, wire)[: len(t)]
         rasp = np.tanh(rasp * 0.96) + 0.17 * noise(t, 94, 580)
         # A resonant cavity opening and closing around the rasp.
-        p = phase(rate)
+        winding_phase = phase(rate)
         spoke = (
-            np.sin(p + 0.76 * np.sin(p * 2.001))
-            + 0.49 * np.sin(1.507 * p)
-            + 0.37 * np.sin(2.003 * p)
+            np.sin(winding_phase + 0.76 * np.sin(winding_phase * 2.001))
+            + 0.49 * np.sin(1.507 * winding_phase)
+            + 0.37 * np.sin(2.003 * winding_phase)
         )
         belly = formant(t, rate * 1.59, 49) * 0.65 + formant(t, rate * 3.14, 93) * 0.32
         chiff = (
@@ -436,13 +460,13 @@ def tardis(m):
         # A quieter reversed strike leads each scrape, like a tape echo
         # running into the start of the next turn.
         reverse = fftconvolve(ridges[::-1], wire)[: len(t)][::-1]
-        voice = (
-            0.78 * rasp
-            + 0.24 * np.tanh(reverse)
-            + 0.28 * spoke
-            + 0.58 * belly
-            + 0.144 * chiff
-        )
+        # Reverse the resonant tail on the pull, then let the string
+        # decay forwards as the lamp falls. Alternate the bow direction.
+        bow = smooth(u, -0.14, 0.09)
+        if i % 2:
+            bow = 1 - bow
+        scrape = (1 - bow) * np.tanh(reverse) + bow * rasp
+        voice = 0.96 * scrape + 0.159 * spoke + 0.61 * belly + 0.128 * chiff
         volume = (0.225, 0.176, 0.188, 0.092)[i]
         m.add(
             "winding",
@@ -457,7 +481,7 @@ def tardis(m):
             "beacon",
             0,
             wave(rate * 0.56) * arc(u, -0.38, 0.013, 0.466),
-            0.57 * volume,
+            0.48 * volume,
             pan * 0.53,
         )
         # The lamp glass rings just at the crest of each pulse.
@@ -465,8 +489,8 @@ def tardis(m):
         ping = bell(
             w, 1107 - i * 21, 0.088, [(1, 1), (1.996, 0.2), (3.085, 0.074)], 0.017
         )
-        m.add("beacon", center - 0.035, ping, 0.048, np.interp(center, t, pan))
-    m.echo("winding", 0.139, [0.32, 0.139, 0.061, 0.027])
+        m.add("beacon", center - 0.035, ping, 0.019, np.interp(center, t, pan))
+    m.echo("winding", 0.148, [0.285, 0.132, 0.051, 0.021])
     m.echo("reversal", 0.165, [0.35, 0.145, 0.053])
     # Tail closes to a point instead of stopping the engine mid-stroke.
     t = seconds(0.62)
@@ -497,25 +521,25 @@ def stone(m):
         m.add("hinges", 0.222 + i * 0.031, tone, 0.055 / (1 + i), 0.21 - i * 0.22)
 
     # Two interleaved ratchets, speeding up through the middle of the iris travel.
-    for i in range(12):
+    for i in range(8):
         t = seconds(0.178)
-        u = (i + 0.5) / 12
+        u = (i + 0.5) / 8
         when = 0.694 + 0.994 * np.arccos(1 - 2 * u) / np.pi
         tooth = bell(t, rng.uniform(1110, 1450), 0.012, brass, 0.00048)
         tap = tooth + 0.73 * noise(t, 867, 3723) * pluck(t, 0.0075, 0.00039)
-        m.add("hinges", when, tap, 0.072 * (1 - 0.39 * (i % 2)), 0.48 * (-1) ** i)
-    for i, when in enumerate((0.902, 1.028, 1.441, 1.654)):
+        m.add("hinges", when, tap, 0.057 * (1 - 0.39 * (i % 2)), 0.48 * (-1) ** i)
+    for i, when in enumerate((0.902, 1.654)):
         t = seconds(0.33)
         bolt = bell(t, 371 + 64 * (i % 2), 0.052, brass) + 0.33 * noise(
             t, 200, 1629
         ) * pluck(t, 0.036)
-        m.add("hinges", when, bolt, 0.162, 0.32 * (-1) ** i)
+        m.add("hinges", when, bolt, 0.132, 0.32 * (-1) ** i)
     m.echo("hinges", 0.124, [0.14, 0.075])
 
     # The crystal sings in sympathetic partials. Ghost strikes play back
     # towards their attack as the two gold rings counter-rotate.
     t = seconds(2.92)
-    env = 0.335 * arc(t, 0.04, 0.69, 1.56) + arc(t, 0.68, 1.792, 2.327)
+    env = 0.335 * arc(t, 0.04, 0.69, 1.56) + arc(t, 0.68, 1.618, 2.253)
     for i, f in enumerate((146.83, 219.9, 293.66, 440.0, 659.25)):
         p = phase(f * (1 + 0.0027 * np.sin(t * 4.6 + i)))
         body = np.sin(p + np.cos(6 * t) * 0.21) + 0.39 * np.sin(2.002 * p + 0.8)
@@ -526,34 +550,47 @@ def stone(m):
             0.132 / (1 + 0.52 * i),
             0.5 * np.sin(i + t * 4.6),
         )
-    for i in range(36):
+    for i in range(24):
         t = seconds(rng.uniform(0.102, 0.376))
         f = rng.choice([587, 660, 880, 1174, 1320, 1760, 2349]) * rng.uniform(
             0.986, 1.014
         )
         hit = bell(t, f, 0.059, glass, 0.0032)
-        when = 0.242 + 1.651 * ((i + 1) / 36) ** 0.694
+        when = 0.242 + 1.244 * ((i + 1) / 24) ** 0.694
         m.add(
             "grains",
             when,
             hit[::-1] if i % 4 else hit,
-            0.026 + 0.018 * i / 36,
+            0.023 + 0.016 * i / 24,
             rng.uniform(-0.83, 0.83),
         )
     m.echo("grains", 0.14, [0.265, 0.123])
+    # Fold a glass strike backwards into its own attack as the iris
+    # unlocks. Its reflection contracts to mono at the first visible hole.
+    open_at = 0.564 * RIDE
+    t = seconds(0.493)
+    for side in (-1, 1):
+        ghost = bell(t, 440 + side * 1.3, 0.119, glass, 0.006)
+        m.add(
+            "crystal",
+            open_at - 0.493,
+            ghost[::-1] * smooth(t, 0, 0.04),
+            0.101,
+            side * 0.74 * (1 - smooth(t, 0, 0.493)),
+        )
     t = seconds(0.94)
-    m.add("crystal", 1.642, bell(t, 880, 0.215, glass, 0.007), 0.138, 0.04)
-    m.add("crystal", 1.649, bell(t, 881.83, 0.216, glass, 0.009), 0.074, -0.4)
+    m.add("crystal", open_at, bell(t, 880, 0.215, glass, 0.007), 0.138, 0.04)
+    m.add("crystal", open_at + 0.007, bell(t, 881.83, 0.216, glass, 0.009), 0.074, -0.4)
 
     # Rising air narrows to the optical centre. Leave a little negative
     # space after passing through the stone for the arrival chime.
     t = seconds(1.124)
-    swirl = arc(t, 0, 0.752, 0.964)
+    swirl = arc(t, 0, 0.819, 0.993)
     for side in (-1, 1):
         f = 164 + 1162 * smooth(t, 0, 0.835) ** 2
         air = (
             0.78 * formant(t, f, 117)
-            + 0.43 * noise(t, 530, 4950)
+            + 0.32 * noise(t, 530, 4260)
             + 0.82 * noise(t, 118, 328)
         )
         m.add(
@@ -565,8 +602,8 @@ def stone(m):
         )
     t = seconds(0.612)
     thump = wave(46 + 98 * (1 - smooth(t, 0, 0.223))) * pluck(t, 0.15, 0.045)
-    m.add("aperture", 2.087, thump, 0.362)
-    resolve(m, 2.352)
+    m.add("aperture", 2.192, thump, 0.33)
+    resolve(m, 2.442)
 
 
 if __name__ == "__main__":
@@ -576,8 +613,8 @@ if __name__ == "__main__":
     OUT.mkdir(exist_ok=True, parents=True)
     for name, design, level in [
         ("delorean", delorean, 0.83),
-        ("tardis", tardis, 0.99),
-        ("time-stone", stone, 1.0),
+        ("tardis", tardis, 0.95),
+        ("time-stone", stone, 0.93),
     ]:
         rng = np.random.default_rng(471)
         scene = Mix(RIDE + 0.405)
