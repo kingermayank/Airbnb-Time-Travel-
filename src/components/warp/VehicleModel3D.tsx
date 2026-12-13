@@ -546,7 +546,7 @@ const TimeStoneModel: React.FC<{
     rig.emeraldMats.forEach(m => {
       m.emissiveIntensity = 0.34 + 0.41 * bloomT + 0.105 * Math.sin(26 * p) * bloomT;
     });
-    if (emeraldLightRef.current) emeraldLightRef.current.intensity = 0.001 + 0.004 * bloomT;
+    if (emeraldLightRef.current) emeraldLightRef.current.intensity = 0.001 + 0.043 * bloomT ** 2;
     pivot.position.set(0, dropY + 1.08 + 0.81 * focus, 0);
     const twist = -0.154 * Math.sin(Math.PI * ease(p, 0.264, 0.723));
     pivot.rotation.set(0, faceCameraYaw, dampedSwing + twist);

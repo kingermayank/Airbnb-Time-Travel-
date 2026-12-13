@@ -8,10 +8,10 @@ export const ease = (p: number, a: number, b: number) => {
 };
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
-// The pressed pill clears at 62% of the wipe. Catch the last 140 ms of
+// The pressed pill clears at 62% of the wipe. Catch the last 40 ms of
 // drifting particles with the lift. Match the cue split in warp_foley.py.
 export const WIPE_MS = 460;
-export const LIFT_START_MS = 320;
+export const LIFT_START_MS = 420;
 export const LIFT_MS = 340;
 export const INTRO_MS = LIFT_START_MS + LIFT_MS;
 // Shared by the studio camera, transparent renders and checkout artwork.
@@ -28,7 +28,7 @@ export const STONE_ASPECT = 0.795;
 export const RIDES = {
   delorean: { ticks: 90, frames: 79, reveal: 0.705, settled: 0.936, tap: 0.222, overscan: 0.625 },
   tardis: { ticks: 90, frames: 76, reveal: 0.69, settled: 0.909, tap: 0.131, overscan: 1 },
-  'time-stone': { ticks: 90, frames: 72, reveal: 0.565, settled: 0.888, tap: 0.556, overscan: 0.4 },
+  'time-stone': { ticks: 90, frames: 72, reveal: 0.564, settled: 0.888, tap: 0.556, overscan: 0.4 },
 };
 export const durationMs = (method: TeleportationMethodId) => RIDES[method].ticks * (1000 / 30);
 export const modelExit = (method: TeleportationMethodId) =>
@@ -113,6 +113,20 @@ export function jewelRadius(p: number) {
 }
 
 export function aperture(p: number) {
-  const t = ramp(p, 0.564, 0.775);
+  const t = ramp(p, RIDES['time-stone'].reveal, 0.775);
   return jewelRadius(p) * (0.31 * ease(t, 0, 0.37) + 0.839 * t ** 1.86);
+}
+
+// The cutout in the stone, the edge light and the arrival page share one
+// projected radius. After the camera passes the bezel, finish at the
+// farthest viewport corner, including in portrait and ultrawide layouts.
+export function stoneLength(n: number) {
+  const height = n * 100 * MODEL_SCALE;
+  return `min(${height}dvh, ${height / STONE_ASPECT}vw)`;
+}
+
+export function portalRadius(p: number) {
+  if (p <= RIDES['time-stone'].reveal) return undefined;
+  const spread = ease(p, 0.712, 0.88);
+  return `calc(${stoneLength(aperture(p) * (1 - spread))} + ${72 * spread}dvmax)`;
 }

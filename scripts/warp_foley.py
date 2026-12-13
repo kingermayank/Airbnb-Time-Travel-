@@ -13,7 +13,7 @@ from scipy.io.wavfile import write
 from scipy.signal import butter, fftconvolve, sosfilt
 
 RATE = 48000
-LIFT = 0.66  # INTRO_MS in journey.ts
+LIFT = 0.76  # INTRO_MS in journey.ts
 RIDE = 3
 OUT = Path(__file__).resolve().parents[1] / "public" / "sounds" / "warp"
 TAU = np.pi * 2

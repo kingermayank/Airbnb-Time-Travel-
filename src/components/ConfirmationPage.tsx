@@ -304,6 +304,7 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
     if (phase !== 'confirmed') return;
     // A skip can interrupt the fade at any opacity.
     arrival.current?.style.removeProperty('opacity');
+    arrival.current?.style.removeProperty('clip-path');
     setHideHeader(true);
     window.scrollTo({ top: 0, behavior: 'instant' });
     return () => setHideHeader(false);
@@ -524,7 +525,11 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
             origin={origin}
             onArrival={() => setPhase('arriving')}
             listingTitle={listing.title}
-            onReveal={opacity => arrival.current?.style.setProperty('opacity', String(opacity))}
+            onReveal={(opacity, radius) => {
+              if (!arrival.current) return;
+              arrival.current.style.opacity = String(opacity);
+              arrival.current.style.clipPath = radius ? `circle(${radius} at 50% 50%)` : '';
+            }}
             reducedMotion={shouldReduceMotion}
             onComplete={() => setPhase('confirmed')}
           />

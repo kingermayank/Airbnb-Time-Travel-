@@ -181,3 +181,38 @@
   height: min(6vh, 7vw);
   background: radial-gradient(ellipse, #3926181c, transparent 70%);
 }
+
+/* A local spill on the setting, then a thin luminous edge that travels
+   with the aperture. The centre stays clear for the booking details. */
+.stone-bloom,
+.stone-rim {
+  pointer-events: none;
+  position: absolute;
+  z-index: 3;
+}
+.stone-bloom {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  aspect-ratio: 1;
+  background: radial-gradient(
+    circle closest-side,
+    #aaffcf24,
+    #33fc866b 38%,
+    #00e96566 46%,
+    #0de66820 68%,
+    transparent
+  );
+}
+.stone-rim {
+  inset: 0;
+  background: radial-gradient(
+    circle,
+    transparent calc(var(--radius) - 12px),
+    #41ed9740 calc(var(--radius) - 3px),
+    #b8ffdaed var(--radius),
+    #14ed83ac calc(var(--radius) + 3px),
+    #09df6845 calc(var(--radius) + 10px),
+    transparent calc(var(--radius) + 30px)
+  );
+}

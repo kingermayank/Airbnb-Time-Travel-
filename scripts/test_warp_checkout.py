@@ -173,15 +173,22 @@ def check(browser, build, method, width, height, case="ride"):
             page.get_by_label("Mute warp audio", exact=True).click()
             expect(page.get_by_label("Unmute warp audio", exact=True)).to_be_visible()
         page.wait_for_function(
-            """() => {
+            """stone => {
               const glass = document.querySelector('.ride-glass')
               const arrival = document.querySelector('.arrival-reveal')
               const form = document.querySelector('.checkout-confirm')
               if (!glass || !form?.disabled || !arrival?.inert) return false
               const {opacity,position} = getComputedStyle(arrival)
               const filter = getComputedStyle(glass).backdropFilter
-              return opacity > 0 && opacity < 1 && position === 'fixed' && filter.includes('blur(')
+              if (position !== 'fixed' || !filter.includes('blur(')) return false
+              if (stone) {
+                const clip = getComputedStyle(arrival).clipPath
+                return opacity === '1' && clip.startsWith('circle(') &&
+                  document.querySelector('.stone-rim') && getComputedStyle(glass).maskImage.includes('radial-gradient')
+              }
+              return opacity > 0 && opacity < 1
             }""",
+            arg=method == 2,
             timeout=7000,
         )
         expect(dialog.locator(".warp-particles")).to_have_count(0)
@@ -201,7 +208,7 @@ def check(browser, build, method, width, height, case="ride"):
     expect(dialog).to_have_count(0, timeout=10000)
     expect(page.locator("h1")).to_be_focused()
     assert page.locator(".booking-confirmation").evaluate(
-        "page => getComputedStyle(page.parentElement).opacity === '1'"
+        "page => getComputedStyle(page.parentElement).opacity === '1' && getComputedStyle(page.parentElement).clipPath === 'none'"
     )
     status = page.get_by_role("status")
     if case == "failure":
@@ -236,12 +243,12 @@ def check(browser, build, method, width, height, case="ride"):
     if reduced:
         assert not playback
     elif case == "ride":
-        assert page.evaluate("window.firstLift >= 320")
+        assert page.evaluate("window.firstLift >= 420")
         if width >= 880:
             assert page.evaluate("window.thumbDuringLift") == "hidden"
-        assert len(playback) == 2 and playback[1][0] >= 0.66
+        assert len(playback) == 2 and playback[1][0] >= 0.76
         assert playback[1][1:3] == [2, "running"]
-        assert playback[1][3] >= 660
+        assert playback[1][3] >= 760
     assert len(writes) == 1 and writes[0]["listing_id"] == STAY["id"]
     assert not errors, errors
     print("Passed", VEHICLES[method], case, width, height, flush=True)
@@ -268,6 +275,7 @@ def main():
             check(browser, build, 0, 1280, 820)
             check(browser, build, 1, 390, 844)
             check(browser, build, 2, 1440, 900)
+            check(browser, build, 2, 390, 844)
             check(browser, build, 2, 360, 640, "reduced")
             check(browser, build, 0, 390, 844, "skip")
             check(browser, build, 0, 390, 844, "late-skip")

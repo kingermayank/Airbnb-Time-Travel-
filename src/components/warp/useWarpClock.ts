@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getMuteState, toggleMute } from '../../lib/sound-effects';
 import { startWarpAudio } from '../../lib/warp-audio';
-import { durationMs, ease, INTRO_MS, LIFT_START_MS, WIPE_MS, ramp, RIDES } from './journey';
+import {
+  durationMs,
+  ease,
+  INTRO_MS,
+  LIFT_START_MS,
+  portalRadius,
+  WIPE_MS,
+  ramp,
+  RIDES,
+} from './journey';
 import { REDUCED_MOTION_DURATION_MS, type WarpDesignSpellProps } from './types';
 import type { VehicleAnimationState } from './VehicleModel3D';
 
@@ -26,12 +35,18 @@ export function useWarpClock(
   });
 
   const fallback = reducedMotion || renderer === 'still';
-  // Crossfade the actual pages underneath the glass without re-rendering the
+  // Reveal the actual pages underneath the glass without re-rendering the
   // checkout form and its videos on every frame.
-  const reveal = fallback ? ease(p, 0.12, 1) : ease(p, 0.317, RIDES[method].reveal);
+  const portal = !fallback && method === 'time-stone';
+  const radius = portal ? portalRadius(p) : undefined;
+  const reveal = fallback
+    ? ease(p, 0.12, 1)
+    : portal
+      ? ease(p, RIDES[method].reveal, 0.61)
+      : ease(p, 0.317, RIDES[method].reveal);
   useLayoutEffect(() => {
-    if (active) onReveal(reveal);
-  }, [active, onReveal, reveal]);
+    if (active) onReveal(reveal, radius);
+  }, [active, onReveal, radius, reveal]);
 
   const finish = useCallback(() => {
     if (done.current) return;
@@ -107,5 +122,5 @@ export function useWarpClock(
     setMuted(next);
     audio.current?.setMuted(next);
   };
-  return { lift, wipe, p, stateRef, modelRef, finish, muted, toggle };
+  return { lift, wipe, p, radius, stateRef, modelRef, finish, muted, toggle };
 }

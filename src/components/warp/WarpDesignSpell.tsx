@@ -18,41 +18,31 @@ import { VEHICLE_DISPLAY_NAMES, type WarpDesignSpellProps } from './types';
 import './WarpDesignSpell.css';
 import {
   modelExit,
-  aperture,
+  stoneLength,
   jewelRadius,
   ease,
   LIFT_START_MS,
   LIFT_MS,
   MODEL_SCALE,
   RIDES,
-  STONE_ASPECT,
 } from './journey';
 
-// Use the same fitted height as the stone lens. The first mask clears
-// the live page inside the gem. The second lets the metal and braid fall
-// away independently, before the lens could fill the screen with colour.
-function stoneMasks(p: number) {
-  const length = (n: number) => {
-    const height = n * 100 * MODEL_SCALE;
-    return `min(${height}dvh, ${height / STONE_ASPECT}vw)`;
-  };
-  const hole = aperture(p);
+// Soften the rim of the opening while keeping the checkout frosted outside.
+// The gold setting recedes separately before the camera crosses the crystal.
+function stoneMasks(p: number, radius?: string) {
   const rim = jewelRadius(p);
-  const feather = Math.min(hole * 0.4, 0.012 + hole ** 2 * 0.361);
-  const outer = 1 - ease(p, 0.535, 0.643);
-  const inside = 1 - ease(p, 0.603, 0.715);
-  const lensMask = (opacity: number) =>
-    hole > 0
-      ? `radial-gradient(circle, rgba(0,0,0,${opacity}) ${length(hole - feather)}, black ${length(hole + feather)})`
-      : undefined;
-  // Give the lens a few frames to focus before the type becomes readable.
-  const reveal = lensMask(0);
-  const focus = lensMask(inside);
+  const outer = 1 - ease(p, 0.559, 0.686);
   const bezel =
     outer < 1
-      ? `radial-gradient(circle, black ${length(rim * 0.847)}, rgba(0,0,0,${outer}) ${length(rim * 0.987)})`
+      ? `radial-gradient(circle, black ${stoneLength(rim * 0.87)}, rgba(0,0,0,${outer}) ${stoneLength(rim * 1.04)})`
       : undefined;
-  return { reveal, bezel, focus };
+  const lens = (alpha: number) =>
+    radius
+      ? `radial-gradient(circle, rgba(0,0,0,${alpha}) calc(${radius} - 5px), black calc(${radius} + 7px))`
+      : undefined;
+  // Rack focus as the opening grows, so a single letter never snaps
+  // into focus in the middle of a still glowing stone.
+  return { reveal: lens(0), focus: lens(1 - ease(p, 0.604, 0.701)), bezel };
 }
 
 export function WarpDesignSpell(props: WarpDesignSpellProps) {
@@ -63,7 +53,10 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
     setMode(current => (current === 'loading' ? (slow ? 'buffering' : 'live') : current));
   }, []);
   const film = useRef<Film | null>(null);
-  const { lift, wipe, p, stateRef, modelRef, finish, muted, toggle } = useWarpClock(props, mode);
+  const { lift, wipe, p, radius, stateRef, modelRef, finish, muted, toggle } = useWarpClock(
+    props,
+    mode
+  );
 
   useLayoutEffect(() => {
     if (!active) return;
@@ -136,8 +129,10 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
     : 1 - ease(p, car ? 0.789 : box ? 0.732 : 0.69, exit);
   const glass = reducedMotion
     ? 0
-    : ease(lift, 0.061, 0.84) * (1 - ease(p, fallback ? 0.081 : stone ? 0.645 : 0.712, end));
-  const { reveal, bezel, focus } = stone && p > 0.535 ? stoneMasks(p) : {};
+    : ease(lift, 0.061, 0.84) *
+      (stone ? 1 - 0.23 * ease(p, 0.58, 0.73) : 1 - ease(p, fallback ? 0.081 : 0.712, end));
+  const { reveal, focus, bezel } = stone && p > 0.559 ? stoneMasks(p, radius) : {};
+  const bloom = stone ? ease(p, 0.407, 0.56) * (1 - ease(p, 0.594, 0.716)) : 0;
   const controls = ease(lift, 0.38, 0.78) * (1 - ease(p, end - 0.21, end - 0.077));
 
   // Animate the poster on the compositor while the final particles are
@@ -235,6 +230,28 @@ export function WarpDesignSpell(props: WarpDesignSpellProps) {
           </>
         )}
       </div>
+      {bloom > 0 && (
+        <div
+          aria-hidden
+          className="stone-bloom"
+          style={{
+            width: stoneLength(jewelRadius(p) * 4.4),
+            opacity: bloom,
+          }}
+        />
+      )}
+      {radius && (
+        <div
+          aria-hidden
+          className="stone-rim"
+          style={
+            {
+              '--radius': radius,
+              opacity: ease(p, 0.59, 0.679) * (1 - ease(p, 0.767, 0.871)),
+            } as CSSProperties
+          }
+        />
+      )}
       {active && !reducedMotion && (
         <div
           className="warp-spell-controls"

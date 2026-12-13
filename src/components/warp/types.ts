@@ -22,7 +22,7 @@ export interface WarpDesignSpellProps {
   listingTitle: string;
   reducedMotion: boolean;
   onArrival: () => void;
-  onReveal: (opacity: number) => void;
+  onReveal: (opacity: number, radius?: string) => void;
   onComplete: () => void;
 }
 
