@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import { Share, Heart, ChevronLeft } from 'lucide-react';
-import { SpotlightOverlay } from '@/components/ui/image-reveal';
 import { useDeviceType } from '../hooks/use-mobile';
 import './PhotoViewer.css';
 
@@ -30,7 +29,7 @@ interface PhotoViewerProps {
   onClose: () => void;
   onShareClick?: () => void;
   layoutId?: string;
-  enableSpotlight?: boolean;
+  canUseGlare: boolean;
 }
 
 const PANEL_EASE: [number, number, number, number] = [0.25, 1, 0.4, 1];
@@ -110,7 +109,7 @@ export function PhotoViewer({
   onClose,
   onShareClick,
   layoutId,
-  enableSpotlight = false,
+  canUseGlare,
 }: PhotoViewerProps) {
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [isLiked, setIsLiked] = useState(false);
@@ -134,9 +133,6 @@ export function PhotoViewer({
   const next2Index = n > 2 ? wrapIndex(currentIndex + 2, n) : 0;
   const hasMultiple = n > 1;
   const hasDualPreview = n > 2;
-  const supportsHover =
-    typeof window !== 'undefined' && window.matchMedia?.('(hover: hover)').matches;
-  const canUseGlare = supportsHover && !shouldReduceMotion && !enableSpotlight;
   const isDesktopAnimating = !isMobile && desktopAnimation !== null;
   const desktopFrames =
     !isMobile && desktopSceneSize.width > 0 && desktopSceneSize.height > 0
@@ -388,7 +384,6 @@ export function PhotoViewer({
               transform: isCenter ? 'scale(1)' : 'scale(1.03)',
             }}
           />
-          {isCenter && options.interactive && <SpotlightOverlay enabled={enableSpotlight} />}
           {isCenter && options.interactive && (
             <div
               style={{
@@ -885,7 +880,6 @@ export function PhotoViewer({
                     objectPosition: 'center',
                   }}
                 />
-                <SpotlightOverlay enabled={enableSpotlight} />
                 <div
                   style={{
                     position: 'absolute',

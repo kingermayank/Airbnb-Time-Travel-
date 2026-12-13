@@ -200,19 +200,20 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
   const shouldReduceMotion = useReducedMotion();
   const supportsHover =
     typeof window !== 'undefined' && window.matchMedia?.('(hover: hover)').matches;
-  const enableHeroCursorGlare = supportsHover && !shouldReduceMotion;
+  const isArea51 = /classified barracks, area 51|area 51 classified barracks/i.test(listing?.title ?? '');
+  const canUseGlare = supportsHover && !shouldReduceMotion && !isArea51;
   const heroGlareBackground =
     'radial-gradient(circle 44px at var(--listing-glare-x, 50%) var(--listing-glare-y, 50%), hsla(2, 88%, 62%, 0.38) 0%, hsla(44, 95%, 62%, 0.34) 28%, hsla(190, 92%, 64%, 0.30) 56%, hsla(318, 92%, 66%, 0.32) 78%, hsla(318, 92%, 66%, 0) 100%)';
 
   const updateHeroGlare = useCallback((imageKey: string, e: React.MouseEvent<HTMLDivElement>) => {
-    if (!enableHeroCursorGlare) return;
+    if (!canUseGlare) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const relativeX = e.clientX - rect.left;
     const relativeY = e.clientY - rect.top;
     const percentX = Math.max(0, Math.min(100, (relativeX / rect.width) * 100));
     const percentY = Math.max(0, Math.min(100, (relativeY / rect.height) * 100));
     setHeroGlare({ key: imageKey, x: percentX, y: percentY, active: true });
-  }, [enableHeroCursorGlare]);
+  }, [canUseGlare]);
 
   const clearHeroGlare = useCallback((imageKey: string) => {
     setHeroGlare((prev) => (
@@ -545,7 +546,6 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
   const btcTotal = pricing.totalBtc;
   const shareUrl = getShareUrl();
   const shareTitle = listing.title;
-  const enableArea51Spotlight = /classified barracks, area 51|area 51 classified barracks/i.test(listing.title);
   const shareSummary = `${listing.property_type ?? 'Stay'} · ★${listing.overall_rating?.toFixed(2) ?? '—'} · ${listing.bedrooms} bedroom${listing.bedrooms !== 1 ? 's' : ''} · ${listing.beds} bed${listing.beds !== 1 ? 's' : ''} · ${listing.baths} bath${listing.baths !== 1 ? 's' : ''}`;
   const shareWarmIntro = `Check out this place I found on WarpBnB: ${shareTitle}`;
 
@@ -591,7 +591,7 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
         <PhotoViewer
           images={allImages}
           initialIndex={photoViewerIndex}
-          enableSpotlight={enableArea51Spotlight}
+          canUseGlare={canUseGlare}
           onShareClick={() => {
             setShowPhotoViewer(false);
             window.setTimeout(() => setShowShareModal(true), 0);
@@ -1059,7 +1059,7 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                 position: 'absolute',
                 inset: 0,
                 background: heroGlareBackground,
-                opacity: heroGlare.key === 'main' && heroGlare.active ? 0.5 : 0,
+                opacity: canUseGlare && heroGlare.key === 'main' && heroGlare.active ? 0.5 : 0,
                 transition: 'opacity 0.2s ease',
                 pointerEvents: 'none',
                 zIndex: 3,
@@ -1172,7 +1172,7 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                     position: 'absolute',
                     inset: 0,
                     background: heroGlareBackground,
-                    opacity: heroGlare.key === imageKey && heroGlare.active ? 0.5 : 0,
+                    opacity: canUseGlare && heroGlare.key === imageKey && heroGlare.active ? 0.5 : 0,
                     transition: 'opacity 0.2s ease',
                     pointerEvents: 'none',
                     zIndex: 3,
