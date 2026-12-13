@@ -13,6 +13,17 @@ export const INSURANCE_FEE_USD = 5;
 
 export type DurationMultiplier = 0.5 | 1 | 4 | 9;
 
+export interface TimeWindow {
+  label: string;
+  multiplier: DurationMultiplier;
+}
+export const TIME_WINDOWS: TimeWindow[] = [
+  { label: '2 hours', multiplier: 0.5 },
+  { label: '4 hours', multiplier: 1 },
+  { label: '1 day', multiplier: 4 },
+  { label: '3 days', multiplier: 9 },
+];
+
 export interface BookingPricingInput {
   listing: Pick<
     Listing,
@@ -42,7 +53,7 @@ export interface BookingPricingResult {
   totalBtc: string;
 }
 
-function usdToBtc(usd: number): string {
+export function usdToBtc(usd: number): string {
   return (usd * BTC_RATE).toFixed(6);
 }
 

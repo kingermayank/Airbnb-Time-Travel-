@@ -30,12 +30,14 @@ STAY = {
 VEHICLES = ["DeLorean DMC-12", "TARDIS Unit", "Eye of Agamotto"]
 
 
-def serve(route, build, writes, case):
+def serve(route, build, writes, case, stay=STAY):
     request = route.request
     url = urlparse(request.url)
     if url.hostname == "localhost":
         path = build / (
-            "index.html" if url.path == ROUTE else unquote(url.path).lstrip("/")
+            "index.html"
+            if url.path.startswith("/listing/")
+            else unquote(url.path).lstrip("/")
         )
         if path.is_file() and path.resolve().is_relative_to(build):
             return route.fulfill(path=path)
@@ -54,7 +56,7 @@ def serve(route, build, writes, case):
     if request.method != "OPTIONS":
         table = url.path.split("/")[-1]
         if table == "listings":
-            data = STAY if "id=eq." in url.query else [STAY]
+            data = stay if "id=eq." in url.query else [stay]
         if table == "bookings":
             if request.method == "POST":
                 writes.append(request.post_data_json)
@@ -256,6 +258,193 @@ def check(browser, build, method, width, height, case="ride"):
     page.close()
 
 
+def check_moments(browser, build, width, title, slug, kind, motion=True):
+    """Use the listing and Reserve route, including the real price summary."""
+    touch = width < 640
+    page = browser.new_page(
+        viewport={"width": width, "height": 800},
+        has_touch=touch,
+        reduced_motion="no-preference" if motion else "reduce",
+        service_workers="block",
+    )
+    page.set_default_timeout(9000)
+    listing_id, name, portrait = {
+        "atlantis": ("cf84c7ff-aea0-49f3-ad12-3bc09a52326b", "Lord Poseidon", "poseidon"),
+        "classified": ("a1b2c3d4-e5f6-7890-abcd-777777777777", "[REDACTED]", "redacted"),
+        "bermuda": ("a1b2c3d4-e5f6-7890-abcd-666666666666", "[Signal Lost]", "signal-lost"),
+    }[kind]
+    stay = {
+        **STAY,
+        "id": listing_id,
+        "title": title,
+        "hosts": {
+            "name": name, "join_date": "1953-12-05", "total_reviews": 2,
+            "profile_picture_url": "/previous-host.webp",
+        },
+    }
+    errors, writes = [], []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    page.route("**/*", lambda r: serve(r, build, writes, "ride", stay))
+    page.add_init_script("""
+      window.tones=[]
+      const start=AudioParam.prototype.setValueAtTime
+      AudioParam.prototype.setValueAtTime=function(...args){
+        if(args[0]>200) tones.push(args[0])
+        return start.apply(this,args)
+      }
+    """)
+    if touch:
+        page.add_init_script("sessionStorage.setItem('warpbnb-muted','true')")
+    page.goto("http://localhost/listing/" + slug)
+    card = page.locator(".stay-host")
+    expect(card).to_have_attribute("data-kind", kind)
+    if kind == "bermuda":
+        expect(card.locator("h3")).to_have_text("[Signal Lost]")
+    portraits = page.locator(".host-photo img")
+    expect(portraits).to_have_count(2)
+    for i, size in enumerate((56, 96)):
+        image = portraits.nth(i)
+        expect(image).to_have_attribute("src", f"/images/hosts/{portrait}.webp")
+        expect(image).to_have_attribute("alt", name)
+        image.evaluate("img => img.decode()")
+        assert image.evaluate("img => img.naturalWidth") >= size * 3
+    if touch:
+        card.tap()
+    else:
+        card.locator("button").press("Enter")
+    expect(card).to_have_attribute("data-playing", "true")
+    expect(card.locator("[role=status]")).not_to_be_empty()
+    expect(card).to_have_attribute("data-playing", "false")
+    trigger = page.locator(".time-compact" if touch else ".time-trigger")
+    if touch:
+        trigger.tap()
+    else:
+        trigger.click()
+    wheel = page.get_by_role("slider", name="Duration of stay")
+    expect(wheel).to_have_attribute("aria-valuetext", "2 hours")
+    # Check the stationary readout even during a press, when a transform
+    # can move text without registering a LayoutShift entry.
+    def readout():
+        slots = wheel.evaluate("""el => {
+            const {x, y, width} = el.getBoundingClientRect()
+            return ['.time-digit', '.time-unit'].map(selector => {
+                const box = el.querySelector(selector).getBoundingClientRect()
+                return [box.x + box.width/2 - x - width/2, box.y - y, box.width, box.height]
+            })
+        }""")
+        assert all(abs(row[0]) < 0.1 for row in slots), slots
+        return [[round(v, 1) for v in row[1:]] for row in slots]
+
+    initial = readout()
+    wheel.press("ArrowRight")
+    expect(wheel).to_have_attribute("aria-valuetext", "4 hours")
+    wheel.press("ArrowRight")
+    expect(wheel).to_have_attribute("aria-valuetext", "1 day")
+    assert readout() == initial
+    wheel.press("Home")
+    expect(wheel).to_have_attribute("aria-valuetext", "2 hours")
+    box = wheel.bounding_box()
+    if touch:
+        page.touchscreen.tap(
+            box["x"] + box["width"] * 0.84, box["y"] + box["height"] * 0.76
+        )
+    else:
+        for n, (x, y) in enumerate(
+            [
+                (0.18, 0.72),
+                (0.17, 0.46),
+                (0.28, 0.21),
+                (0.5, 0.21),
+                (0.76, 0.19),
+                (0.84, 0.48),
+                (0.86, 0.75),
+            ]
+        ):
+            page.mouse.move(box["x"] + x * box["width"], box["y"] + y * box["height"])
+            if n == 0:
+                page.mouse.down()
+        assert readout() == initial
+        page.mouse.up()
+    expect(wheel).to_have_attribute("aria-valuetext", "3 days")
+    expect(wheel.locator(".time-digit")).to_have_text("3")
+    expect(wheel.locator(".time-unit")).to_have_text("days")
+    assert readout() == initial
+    expect(page.locator(".time-actions")).to_contain_text("₿0.036720")
+    wheel.press("Escape")
+    expect(wheel).not_to_be_visible()
+    expect(trigger).to_be_focused()
+    page.get_by_role("button", name="Reserve", exact=True).last.click()
+    cover = page.locator(".extraction-cover")
+    checkbox = cover.get_by_role("checkbox")
+    expect(checkbox).not_to_be_checked()
+    expect(page.get_by_text("₿0.036720", exact=True)).to_be_visible()
+    art = cover.locator(".cover-island")
+    text_box = cover.locator(".cover-text").bounding_box()
+    art_box = art.bounding_box()
+    assert text_box["x"] + text_box["width"] <= art_box["x"]
+    assert art_box["width"] == (73 if touch else 90)
+    # Only the choice and the illustration can opt in to the paid add-on.
+    cover.locator(".cover-summary").click()
+    expect(checkbox).not_to_be_checked()
+    # Rapid reversals must not strand the glass halfway or ring three times.
+    art.click()
+    checkbox.press("Space")
+    checkbox.press("Space")
+    expect(checkbox).to_be_checked()
+    shelter = cover.locator(".cover-shelter")
+    expect(shelter).to_have_css("opacity", "1")
+    expect(cover.locator(".cover-art")).to_have_css("background-position", "80% 100%")
+    expect(page.get_by_text("₿0.044724", exact=True)).to_be_visible()
+    if touch:
+        assert not page.evaluate("tones.length")
+    elif motion:
+        assert (
+            page.evaluate("tones.filter(t=>Math.abs(t-523.25)<1).length") == 1
+        ), page.evaluate("tones")
+    checkbox.press("Space")
+    expect(cover.locator(".cover-art")).to_have_css("background-position", "0% 0%")
+    expect(shelter).to_have_css("opacity", "0")
+    expect(page.get_by_text("₿0.044664", exact=True)).to_be_visible()
+    assert page.evaluate("document.body.scrollWidth <= innerWidth")
+    assert not writes and not errors, errors
+    print(
+        "Passed booking interactions",
+        kind,
+        width,
+        "motion" if motion else "reduced",
+        flush=True,
+    )
+    page.close()
+
+
+def check_all_moments(browser, build):
+    check_moments(
+        browser,
+        build,
+        1360,
+        "Crystal Villa, Atlantis",
+        "crystal-villa-atlantis",
+        "atlantis",
+    )
+    check_moments(
+        browser,
+        build,
+        390,
+        "Classified Barracks, Area 51",
+        "classified-barracks-area-51",
+        "classified",
+    )
+    check_moments(
+        browser,
+        build,
+        320,
+        "Research Platform, Bermuda Triangle",
+        "research-platform-bermuda-triangle",
+        "bermuda",
+        False,
+    )
+
+
 def main():
     with TemporaryDirectory() as folder:
         build = Path(folder).resolve()
@@ -273,6 +462,7 @@ def main():
             browser = pw.chromium.launch(
                 executable_path=os.getenv("CHROMIUM"), args=["--disable-webgl"]
             )
+            check_all_moments(browser, build)
             check(browser, build, 0, 1280, 820)
             check(browser, build, 1, 390, 844)
             check(browser, build, 2, 1440, 900)

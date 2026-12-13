@@ -1,0 +1,320 @@
+.time-trigger,
+.time-compact,
+.time-popover,
+.time-done {
+  font-family: 'Figtree', sans-serif;
+  letter-spacing: normal;
+  font-weight: 500;
+  color: #222;
+}
+.time-trigger,
+.time-compact {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  gap: 8px;
+  background: none;
+  user-select: none;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.time-trigger {
+  width: 100%;
+  border: 1px solid #b0b0b0;
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  transition:
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+.time-trigger > span {
+  margin-right: auto;
+}
+.time-eyebrow {
+  display: block;
+  text-transform: uppercase;
+  font-size: 10px;
+  line-height: 1.4;
+  letter-spacing: 0.025em;
+}
+.time-trigger:hover,
+.time-trigger[data-state='open'] {
+  border-color: #222;
+}
+.time-trigger[data-state='open'] {
+  box-shadow: 0 0 0 3px #22222210;
+}
+.time-compact {
+  padding: 0;
+  min-height: 38px;
+  border: 0;
+  font-size: 15px;
+  gap: 4px;
+  width: min(100%, 11.75em);
+  line-height: 1.2;
+}
+.time-compact .time-chevron {
+  flex: none;
+  margin-inline-start: auto;
+}
+.time-compact > .time-fare {
+  font-weight: 600;
+}
+.time-chevron {
+  transition: transform 0.2s;
+}
+[data-state='open'] > .time-chevron {
+  transform: rotate(180deg);
+}
+.time-popover {
+  position: relative;
+  z-index: 200;
+  isolation: isolate;
+  width: min(322px, calc(100vw - 24px));
+  max-height: var(--radix-popover-content-available-height);
+  overflow: auto;
+  background: linear-gradient(150deg, #fff 0%, #fafafa 60%, #fff 95%);
+  padding: 17px 18px 15px;
+  border-radius: 24px;
+  border: 1px solid #00000010;
+  box-shadow:
+    0 14px 48px #231a1024,
+    0 2px 8px #231a1010;
+  animation: time-open 160ms ease-out;
+}
+.time-popover[data-state='closed'] {
+  animation: time-open 0.125s ease-in reverse;
+}
+.time-help {
+  text-align: center;
+  font-size: 14px;
+  line-height: 20px;
+  color: #606060;
+}
+.time-wheel {
+  position: relative;
+  isolation: isolate;
+  margin: 2px auto 0;
+  --diameter: min(100%, max(190px, calc(var(--radix-popover-content-available-height) - 135px)));
+  width: var(--diameter);
+  width: round(down, var(--diameter), 2px);
+  aspect-ratio: 1;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.time-wheel:active {
+  cursor: grabbing;
+}
+.time-wheel:focus-visible,
+.time-done:focus-visible {
+  outline: 2px solid #222;
+  outline-offset: 1px;
+  border-radius: 18px;
+}
+.time-wheel:focus-visible {
+  border-radius: 50%;
+}
+.time-wheel * {
+  pointer-events: none;
+}
+.time-graduations,
+.time-grip,
+.time-needle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+.time-graduations text {
+  font-size: 15px;
+  font-weight: 600;
+  fill: #515150;
+  transition: fill 0.13s;
+}
+.time-graduations .time-mark-selected {
+  fill: #dc0049;
+}
+/* A shallow, stationary recess holds the dial. Keep the lighting still
+   while the knurling and the pink index rotate under the finger. */
+.time-wheel::before {
+  content: '';
+  position: absolute;
+  inset: 11.5%;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #eeeff1, #f9f9fa 78%);
+  box-shadow:
+    inset 3px 4px 8px #363d5317,
+    inset -3px -4px 7px white,
+    1px 2px 3px white;
+}
+.time-rim {
+  position: absolute;
+  inset: 20.5%;
+  border-radius: 50%;
+  container-type: inline-size;
+  background: linear-gradient(145deg, #fff 12%, #f2f2f2 45%, #c8c8cc 84%);
+  box-shadow:
+    -6px -7px 13px #ffffffed,
+    8px 11px 17px -4px #30354940,
+    3px 5px 7px -2px #292e4038,
+    0 1px 2px #2728393d,
+    inset 1px 2px 2px white,
+    inset -1px -2px 2px #66667724;
+}
+.time-grip {
+  background: repeating-conic-gradient(#4747542e 0deg, #ffffff94 1.7deg, #4747542e 3.75deg);
+  inset: 1%;
+  width: 98%;
+  height: 98%;
+}
+.time-face {
+  position: absolute;
+  inset: 3%;
+  border-radius: 50%;
+  display: grid;
+  align-content: center;
+  text-align: center;
+  background: linear-gradient(142deg, #fff 16%, #f9f9f9 44%, #ebecee 80%, #d7d8dd);
+  box-shadow:
+    inset 2px 3px 4px white,
+    inset -2px -3px 4px #aaaab629,
+    1px 2px 4px #494b5938,
+    0 0 1px #5659674a;
+}
+.time-face::before {
+  content: '';
+  position: absolute;
+  inset: 15%;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #ededf0 2%, #f8f8f9 76%);
+  box-shadow:
+    inset 3px 4px 7px #47485c1b,
+    inset -2px -3px 5px white,
+    1px 1.5px 2px #ffffffdd;
+}
+.time-digit,
+.time-unit {
+  position: relative;
+  text-shadow: 0 1px 1px white;
+}
+.time-digit {
+  height: 1em;
+  font-size: 32cqw;
+  font-size: round(nearest, 32cqw, 1px);
+  line-height: 1;
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+/* Replace the whole value at the detent. Only the incoming numeral moves,
+   so a stale digit can never be paired with the next unit. */
+.time-glyph {
+  display: block;
+}
+.time-glyph[data-direction='-1'] {
+  --travel: -0.14em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .time-glyph:not([data-direction='0']) {
+    animation: time-step 205ms cubic-bezier(0.18, 0.82, 0.23, 1);
+  }
+}
+@keyframes time-step {
+  from {
+    opacity: 0.5;
+    transform: translateY(var(--travel, 0.14em));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Figtree's tabular 1 has an extra 0.067em of left sidebearing. */
+.time-glyph[data-amount='1'] {
+  text-indent: -0.067em;
+}
+.time-unit {
+  font-size: max(10px, 6.3cqw);
+  font-size: max(10px, round(nearest, 6.3cqw, 1px));
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #64635f;
+  letter-spacing: 0.12em;
+  /* Balance the trailing tracking included in the browser's text width. */
+  padding-inline-start: 0.12em;
+  line-height: 1.6;
+}
+.time-needle:before {
+  content: '';
+  position: absolute;
+  left: 48.05%;
+  width: 3.9%;
+  top: 5%;
+  height: 9.8%;
+  border-radius: 20px;
+  background: linear-gradient(110deg, #ff748e, #ff0257 54%, #d20245);
+  box-shadow:
+    inset 0 1px 2px #ffffff7d,
+    0 0 0 1.5px #dedee3,
+    0 0 6px #ff02572e;
+}
+.time-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid #eaeaea;
+  padding-top: 12px;
+  font-size: 18px;
+}
+.time-actions .time-eyebrow {
+  color: #717171;
+  font-weight: 600;
+  margin-bottom: 1px;
+}
+.time-done {
+  border: 0;
+  padding: 12px 22px;
+  border-radius: 999px;
+  background: #222;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: white;
+  cursor: pointer;
+  transition:
+    transform 0.15s,
+    background-color 0.15s;
+}
+.time-done:hover {
+  background: #000;
+}
+.time-done:active {
+  transform: scale(0.96);
+}
+.time-fare {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@keyframes time-open {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .time-popover,
+  .time-popover[data-state='closed'],
+  .time-graduations text,
+  .time-chevron,
+  .time-done {
+    animation: none;
+    transition: none;
+  }
+}

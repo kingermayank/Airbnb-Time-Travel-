@@ -11,6 +11,7 @@ import { WarpDesignSpell } from './warp/WarpDesignSpell';
 import { VEHICLE_ART, type TeleportationMethodId, type WarpOrigin } from './warp/types';
 import { warpOrigin } from './warp/origin';
 import './ConfirmationPage.css';
+import { ExtractionCover } from './booking/ExtractionCover';
 import { getConfirmationBackgroundColor } from '../lib/warp-loading-messages';
 import { prepareWarpAudio, primeWarpAudio } from '../lib/warp-audio';
 import { useDeviceType } from '../hooks/use-mobile';
@@ -130,7 +131,6 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
   const [insuranceSelected, setInsuranceSelected] = useState(false);
   const [hoveredCardId, setHoveredCardId] = useState<string | null>(null);
 
-  const [insuranceCheckboxHovered, setInsuranceCheckboxHovered] = useState(false);
   const [adultsCount, setAdultsCount] = useState(1);
   const [childrenCount, setChildrenCount] = useState(0);
   const [durationMultiplier, setDurationMultiplier] = useState<number>(1);
@@ -901,114 +901,12 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
               </motion.div>
             </motion.div>
 
-            {/* Emergency Extraction Insurance */}
-            <motion.div variants={stagedItem} style={{
-              borderRadius: '24px',
-              padding: '24px',
-              width: '100%',
-              backgroundColor: 'rgba(247, 247, 247, 1)'
-            }}>
-              <div style={{
-                fontFamily: 'var(--ds-font-family)',
-                fontWeight: 500,
-                fontSize: '16px',
-                lineHeight: '24px',
-                letterSpacing: '-0.32px',
-                color: 'rgba(0, 0, 0, 1)',
-                marginBottom: '8px'
-              }}>
-                Add emergency extraction insurance?
-              </div>
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                width: '100%',
-                marginBottom: '8px'
-              }}>
-                <div style={{
-                  fontFamily: 'var(--ds-font-family)',
-                  fontWeight: 500,
-                  fontSize: '14px',
-                  lineHeight: '20px',
-                  letterSpacing: '-0.28px',
-                  color: 'rgba(34, 34, 34, 1)'
-                }}>
-                  Yes, add peace of mind for 40{selectedPaymentMethod.symbol}.
-                </div>
-                <motion.div
-                  onClick={() => setInsuranceSelected(!insuranceSelected)}
-                  onMouseEnter={() => setInsuranceCheckboxHovered(true)}
-                  onMouseLeave={() => setInsuranceCheckboxHovered(false)}
-                  animate={{
-                    borderColor: insuranceSelected ? 'rgba(34, 34, 34, 1)' : (insuranceCheckboxHovered ? 'rgba(34, 34, 34, 1)' : 'rgba(140, 140, 140, 1)'),
-                  }}
-                  whileTap={shouldReduceMotion ? undefined : { scale: 0.88 }}
-                  transition={{
-                    type: shouldReduceMotion ? 'tween' : 'spring',
-                    duration: shouldReduceMotion ? 0.01 : undefined,
-                    stiffness: 500,
-                    damping: 30,
-                  }}
-                  style={{
-                    width: '24px',
-                    height: '24px',
-                    borderRadius: '6px',
-                    borderWidth: insuranceSelected ? 2 : 1,
-                    borderStyle: 'solid',
-                    backgroundColor: insuranceSelected ? 'rgba(34, 34, 34, 1)' : 'white',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  {insuranceSelected && (
-                    <motion.svg
-                      width="16"
-                      height="16"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      initial={shouldReduceMotion ? false : { scale: 0 }}
-                      animate={{ scale: 1 }}
-                      transition={{
-                        type: shouldReduceMotion ? 'tween' : 'spring',
-                        duration: shouldReduceMotion ? 0.01 : undefined,
-                        stiffness: 500,
-                        damping: 25,
-                      }}
-                    >
-                      <path d="M13 4L6 11L3 8" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                    </motion.svg>
-                  )}
-                </motion.div>
-              </div>
-              <div style={{
-                fontFamily: 'var(--ds-font-family)',
-                fontSize: '14px',
-                lineHeight: '20px',
-                letterSpacing: '-0.28px',
-                color: 'rgba(34, 34, 34, 1)',
-                marginBottom: '16px'
-              }}>
-                Covers paradoxes, hostile timelines, and butterfly effects.
-              </div>
-              <div style={{
-                height: '1px',
-                width: '100%',
-                backgroundColor: 'rgba(217, 217, 217, 1)',
-                marginBottom: '16px'
-              }} />
-              <div style={{
-                fontFamily: 'var(--ds-font-family)',
-                fontSize: '14px',
-                lineHeight: '20px',
-                letterSpacing: '-0.28px',
-                color: 'rgba(34, 34, 34, 1)'
-              }}>
-                Automatic recall if you exceed safe roaming distance or cause timeline instability. Includes medical bio-scan, memory stabilization, and priority return support.
-              </div>
+            <motion.div variants={stagedItem} style={{ width: '100%' }}>
+              <ExtractionCover
+                checked={insuranceSelected}
+                onChange={setInsuranceSelected}
+                symbol={selectedPaymentMethod.symbol}
+              />
             </motion.div>
           </motion.div>
 

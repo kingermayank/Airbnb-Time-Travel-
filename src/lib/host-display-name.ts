@@ -46,6 +46,8 @@ function extractSingleDisplayName(name: string): string {
  */
 export function getHostDisplayName(fullName: string): string {
   if (!fullName) return '';
+  // A bracketed alias like [Signal Lost] is one display name.
+  if (fullName.startsWith('[') && fullName.endsWith(']')) return fullName;
 
   if (fullName.includes(' & ')) {
     return fullName

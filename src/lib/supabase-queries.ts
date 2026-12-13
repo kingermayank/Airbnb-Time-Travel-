@@ -1,7 +1,7 @@
 import { supabase, isSupabaseConfigured } from './supabase';
 import { hasDedicatedAmenityIcon } from './amenity-icons';
 import { slugifyListingTitle } from './listing-slug';
-import { HOMEPAGE_LISTINGS } from '../data/homepage-listings';
+import { HOMEPAGE_LISTINGS, HOSTS_BY_LISTING_ID } from '../data/homepage-listings';
 import type {
   Listing,
   ListingWithHost,
@@ -203,7 +203,7 @@ function getMockListingDetails(listingKey: string): ListingDetails | null {
       hosts: {
         id: 'mock-host-1',
         name: "Elon Musk",
-        profile_picture_url: "https://storage.googleapis.com/storage.magicpath.ai/user/331391857395396608/figma-assets/7e511fa2-8f7a-4b6f-82d0-e82efff3c406.jpg",
+        profile_picture_url: '/images/hosts/elon.webp',
         join_date: "2020-01-01",
         response_rate: 100,
         response_time: "Usually responds within an hour",
@@ -268,9 +268,19 @@ function getMockListingDetails(listingKey: string): ListingDetails | null {
   if (!snap) return null;
 
   const base = mockData['mock-2'];
+  const host = HOSTS_BY_LISTING_ID.get(snap.id);
+  const hostId = `mock-host-${snap.id}`;
   return {
     ...base,
     id: snap.id,
+    host_id: hostId,
+    hosts: host && base.hosts ? {
+      ...base.hosts,
+      id: hostId,
+      name: host.name,
+      profile_picture_url: host.portrait,
+      description: null,
+    } : null,
     title: snap.title,
     main_image: snap.image,
     date: snap.date ?? '2050 CE',

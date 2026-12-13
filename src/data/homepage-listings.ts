@@ -8,10 +8,15 @@ const frequentlyRevisited = new Set([
   'Neo-Showa Capsule Pod, Parallel Tokyo',
 ]);
 
+type ListingSnapshot = Omit<ListingCard, 'isGuestFavorite'> & {
+  host: { name: string; portrait: string };
+};
+
 const listingSnapshot = [
   {
     id: 'cf84c7ff-aea0-49f3-ad12-3bc09a52326b',
     title: 'Crystal Villa, Atlantis',
+    host: { name: 'Lord Poseidon', portrait: '/images/hosts/poseidon.webp' },
     image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/cf84c7ff-aea0-49f3-ad12-3bc09a52326b/home/v3-cover-exterior-waterfront-a08f780a97.webp',
     rating: '4.45',
     date: 'c. 9600 BCE',
@@ -21,6 +26,7 @@ const listingSnapshot = [
   {
     id: 'ecd51b03-31c4-4ee6-8b82-b5e4d9ce9e93',
     title: 'Manhattan Loft, New York',
+    host: { name: 'Monica Geller', portrait: '/images/hosts/monica.webp' },
     image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/ecd51b03-31c4-4ee6-8b82-b5e4d9ce9e93/home/v3-cover-aabeb44683.webp',
     rating: '4.57',
     date: '1990',
@@ -30,6 +36,7 @@ const listingSnapshot = [
   {
     id: '385e8c54-9458-4fc4-8482-4b2efe7efc2b',
     title: "Alexander's Campaign Tent, Persia",
+    host: { name: 'Alexander the Great', portrait: '/images/hosts/alexander.webp' },
     image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/385e8c54-9458-4fc4-8482-4b2efe7efc2b/home/v3-cover-exterior-view-889ca6fe8b.webp',
     rating: '4.17',
     date: '330 BCE',
@@ -39,6 +46,7 @@ const listingSnapshot = [
   {
     id: 'bdf429ac-9274-44e1-9986-b43dcffe87e9',
     title: "Shah Jahan's Marble Suite, Agra",
+    host: { name: 'Emperor Shah Jahan', portrait: '/images/hosts/shah-jahan.webp' },
     image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/bdf429ac-9274-44e1-9986-b43dcffe87e9/home/v3-cover-lawn-0a5d7f5a45.webp',
     rating: '4.48',
     date: '1650 CE',
@@ -48,6 +56,7 @@ const listingSnapshot = [
   {
     id: '10b2efa4-819b-4a10-99a0-1f5dc580b080',
     title: 'Mars Colony Pod, Olympus Mons',
+    host: { name: 'Elon Musk', portrait: '/images/hosts/elon.webp' },
     image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/10b2efa4-819b-4a10-99a0-1f5dc580b080/home/v3-cover-fb7daeab28.webp',
     rating: '4.83',
     date: '2050 CE',
@@ -57,6 +66,7 @@ const listingSnapshot = [
   {
     id: '0580d737-156f-49ea-abcb-621797f493cf',
     title: 'First-Class Suite, RMS Titanic',
+    host: { name: 'Captain Edward Smith', portrait: '/images/hosts/edward.webp' },
     image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/0580d737-156f-49ea-abcb-621797f493cf/home/v3-cover-exterior-view-61d92086f9.webp',
     rating: '4.57',
     date: 'April 1912',
@@ -66,6 +76,7 @@ const listingSnapshot = [
   {
     id: '41f8401a-e8a8-42fa-9809-10604c91d274',
     title: 'Floating Mountain Bungalow, Pandora',
+    host: { name: "Neytiri te Tskaha Mo'at'ite", portrait: '/images/hosts/neytiri.webp' },
     image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/41f8401a-e8a8-42fa-9809-10604c91d274/home/v3-cover-exterior-view-1b4969d798.webp',
     rating: '4.25',
     date: '2154 CE',
@@ -75,6 +86,7 @@ const listingSnapshot = [
   {
     id: '32bb68c5-f89a-4a83-a8f3-90b712482575',
     title: 'Nile Villa, Ancient Egypt',
+    host: { name: 'Imhotep', portrait: '/images/hosts/imhotep.webp' },
     image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/32bb68c5-f89a-4a83-a8f3-90b712482575/home/v3-cover-a52f6c772c.webp',
     rating: '4.45',
     date: '330 BCE',
@@ -84,6 +96,7 @@ const listingSnapshot = [
   {
     id: 'a1b2c3d4-e5f6-7890-abcd-333333333333',
     title: 'Lunar Hilton Penthouse, Moon',
+    host: { name: 'Charlotte Hilton-Musk VIII', portrait: '/images/hosts/charlotte.webp' },
     image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/a1b2c3d4-e5f6-7890-abcd-333333333333/home/v3-cover-exterior-view-1afcf22dbe.webp',
     rating: '4.76',
     date: '2156 CE',
@@ -93,6 +106,7 @@ const listingSnapshot = [
   {
     id: 'a7c3e8f1-5b2d-4a9e-8c6f-3d1e7b4a2c5f',
     title: 'Neo-Showa Capsule Pod, Parallel Tokyo',
+    host: { name: 'Tanaka-san', portrait: '/images/hosts/tanaka.webp' },
     image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/a7c3e8f1-5b2d-4a9e-8c6f-3d1e7b4a2c5f/home/cover-living-room-eed0b46f831d.webp',
     rating: '4.8',
     date: '2087 CE (Parallel)',
@@ -102,6 +116,7 @@ const listingSnapshot = [
   {
     id: 'a1b2c3d4-e5f6-7890-abcd-777777777777',
     title: 'Classified Barracks, Area 51',
+    host: { name: '[REDACTED]', portrait: '/images/hosts/redacted.webp' },
     image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/a1b2c3d4-e5f6-7890-abcd-777777777777/home/v3-cover-exterior-view-e9404d4295.webp',
     rating: '4.5',
     date: '1962 CE',
@@ -111,6 +126,7 @@ const listingSnapshot = [
   {
     id: 'a1b2c3d4-e5f6-7890-abcd-666666666666',
     title: 'Research Platform, Bermuda Triangle',
+    host: { name: '[Signal Lost]', portrait: '/images/hosts/signal-lost.webp' },
     image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/a1b2c3d4-e5f6-7890-abcd-666666666666/home/v3-cover-control-deck-847496ec28.webp',
     rating: '4.58',
     date: '1953 CE (?)',
@@ -120,6 +136,7 @@ const listingSnapshot = [
   {
     id: 'a1b2c3d4-e5f6-7890-abcd-555555555555',
     title: 'Federation Ambassador Suite, Earth',
+    host: { name: 'Admiral Chen', portrait: '/images/hosts/chen.webp' },
     image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/a1b2c3d4-e5f6-7890-abcd-555555555555/home/cover-living-quarters-eeafc0687803.webp',
     rating: '4.48',
     date: '2364 CE',
@@ -129,6 +146,7 @@ const listingSnapshot = [
   {
     id: 'a1b2c3d4-e5f6-7890-abcd-888888888888',
     title: 'Cave Dwelling, Lascaux',
+    host: { name: 'Grok of the River Clan', portrait: '/images/hosts/grok.webp' },
     image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/a1b2c3d4-e5f6-7890-abcd-888888888888/home/v3-cover-cave-entrance-2ffa5c134b.webp',
     rating: '4.66',
     date: '15,000 BCE',
@@ -138,15 +156,18 @@ const listingSnapshot = [
   {
     id: '903e8b2c-dc8d-4d37-98f4-b98d1b250ae5',
     title: 'Resistance Safehouse Loft, Berlin',
+    host: { name: 'Hans & Sophie Hoffmann', portrait: '/images/hosts/hans-and-sophie.webp' },
     image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/903e8b2c-dc8d-4d37-98f4-b98d1b250ae5/home/cover-b14169257cc8.webp',
     rating: '4.5',
     date: '1944',
     theme: 'conflict',
     era: 'recent-past',
   },
-] satisfies Omit<ListingCard, 'isGuestFavorite'>[];
+] satisfies ListingSnapshot[];
 
-export const HOMEPAGE_LISTINGS: ListingCard[] = listingSnapshot.map((listing) => ({
+export const HOSTS_BY_LISTING_ID = new Map(listingSnapshot.map(({ id, host }) => [id, host]));
+
+export const HOMEPAGE_LISTINGS: ListingCard[] = listingSnapshot.map(({ host, ...listing }) => ({
   ...listing,
   isGuestFavorite: frequentlyRevisited.has(listing.title),
 }));

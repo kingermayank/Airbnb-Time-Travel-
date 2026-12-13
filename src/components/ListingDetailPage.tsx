@@ -2,26 +2,18 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { fetchListingDetails } from '../lib/supabase-queries';
 import { getListingPath } from '../lib/listing-slug';
-import { computeBookingPricing } from '../lib/booking-pricing';
+import { computeBookingPricing, TIME_WINDOWS } from '../lib/booking-pricing';
 import { formatEraAppropriateDuration } from '../lib/era-time-measurements';
-import { getHostDisplayName } from '../lib/host-display-name';
 import type {
   ListingDetails,
   Amenity,
   ThingsToKnow,
 } from '../types/database';
 
-// Time window options for teleportation
-const DURATION_OPTIONS: { value: number; label: string; multiplier: number; disabled?: boolean }[] = [
-  { value: 2, label: '2 hours', multiplier: 0.5 },
-  { value: 4, label: '4 hours', multiplier: 1 },
-  { value: 24, label: '1 day', multiplier: 4 },
-  { value: 72, label: '3 days', multiplier: 9 },
-  { value: -1, label: 'Extended timeline axis (not available)', multiplier: 0, disabled: true },
-];
+import { HostCard, HostPortrait } from './booking/HostCard';
+import { TimeWindowDial } from './booking/TimeWindowDial';
 
 function formatTimelineAccessLabel(label: string): string {
-  if (label.includes('not available')) return label;
   const hyphenated = label.replace(/\s+/, '-').replace(/s$/, '');
   return `${hyphenated} timeline access`;
 }
@@ -170,13 +162,11 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
   const [error, setError] = useState<string | null>(null);
   const [showPhotoViewer, setShowPhotoViewer] = useState(false);
   const [photoViewerIndex, setPhotoViewerIndex] = useState(0);
-  const [selectedDuration, setSelectedDuration] = useState(DURATION_OPTIONS[0]);
+  const [selectedDuration, setSelectedDuration] = useState(TIME_WINDOWS[0]);
   const [adultCount, setAdultCount] = useState(1);
   const [childrenCount, setChildrenCount] = useState(0);
   const totalGuests = adultCount + childrenCount;
   const [showGuestDropdown, setShowGuestDropdown] = useState(false);
-  const [showDurationDropdown, setShowDurationDropdown] = useState(false);
-  const [hoveredDurationValue, setHoveredDurationValue] = useState<number | null>(null);
   const [isBooking, setIsBooking] = useState(false);
   const [showDescriptionModal, setShowDescriptionModal] = useState(false);
   const [showAmenitiesModal, setShowAmenitiesModal] = useState(false);
@@ -198,10 +188,7 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
   const [isBookingCardStuck, setIsBookingCardStuck] = useState(false);
   const [hasEnteredBookingCard, setHasEnteredBookingCard] = useState(false);
   const [visibleReviewCount, setVisibleReviewCount] = useState(6);
-  const [isHostCardHovered, setIsHostCardHovered] = useState(false);
-  const [hostCardTilt, setHostCardTilt] = useState({ x: 0, y: 0 });
   const guestDropdownRef = useRef<HTMLDivElement>(null);
-  const durationDropdownRef = useRef<HTMLDivElement>(null);
   const bookingCardRef = useRef<HTMLDivElement>(null);
   const appliedInitialGuestCountRef = useRef(false);
   const mobileTouchStartXRef = useRef<number | null>(null);
@@ -289,9 +276,6 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
     function handleClickOutside(event: MouseEvent) {
       if (guestDropdownRef.current && !guestDropdownRef.current.contains(event.target as Node)) {
         setShowGuestDropdown(false);
-      }
-      if (durationDropdownRef.current && !durationDropdownRef.current.contains(event.target as Node)) {
-        setShowDurationDropdown(false);
       }
     }
 
@@ -1337,35 +1321,7 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                 borderBottom: '1px solid #EBEBEB',
                 marginBottom: '24px',
               }}>
-                <div style={{
-                  width: '56px',
-                  height: '56px',
-                  borderRadius: '50%',
-                  overflow: 'hidden',
-                  flexShrink: 0,
-                }}>
-                  {listing.hosts.profile_picture_url ? (
-                    <img
-                      src={listing.hosts.profile_picture_url}
-                      alt={listing.hosts.name}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                    />
-                  ) : (
-                    <div style={{
-                      width: '100%',
-                      height: '100%',
-                      backgroundColor: '#222',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: 'white',
-                      fontSize: '20px',
-                      fontWeight: 500,
-                    }}>
-                      {listing.hosts.name.charAt(0)}
-                    </div>
-                  )}
-                </div>
+                <HostPortrait listingId={listing.id} host={listing.hosts} size={56} />
                 <div>
                   <div style={{
                     fontFamily: '"Figtree", sans-serif',
@@ -2059,6 +2015,7 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                   fontSize: '22px',
                   fontWeight: 500,
                   color: '#222',
+                  fontVariantNumeric: 'tabular-nums',
                 }}>
                   ₿{btcBase}
                 </span>
@@ -2071,112 +2028,7 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                 </span>
               </div>
 
-              {/* Time window selector — same pattern as Guest Selector */}
-              <div ref={durationDropdownRef} style={{ marginBottom: '16px', position: 'relative' }}>
-                <div
-                  onClick={() => setShowDurationDropdown(!showDurationDropdown)}
-                  style={{
-                    padding: '12px',
-                    border: showDurationDropdown ? '1px solid #222' : '1px solid #B0B0B0',
-                    borderRadius: '8px',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    transition: 'border-color 0.18s ease, box-shadow 0.18s ease',
-                    boxShadow: showDurationDropdown ? '0 0 0 3px rgba(34,34,34,0.08)' : 'none',
-                    userSelect: 'none',
-                    WebkitUserSelect: 'none',
-                  }}
-                >
-                  <div>
-                    <div style={{
-                      fontFamily: '"Figtree", sans-serif',
-                      fontSize: '10px',
-                      fontWeight: 500,
-                      color: '#222',
-                      textTransform: 'uppercase',
-                    }}>
-                      Time window
-                    </div>
-                    <div style={{
-                      fontFamily: '"Figtree", sans-serif',
-                      fontSize: '14px',
-                      fontWeight: 500,
-                      color: '#222',
-                    }}>
-                      {selectedDuration.label}
-                    </div>
-                  </div>
-                  <motion.svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    animate={{ rotate: showDurationDropdown ? 180 : 0 }}
-                    transition={dropdownTransition}
-                  >
-                    <path d="M4 6L8 10L12 6" stroke="#222" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                  </motion.svg>
-                </div>
-
-                <AnimatePresence>
-                  {showDurationDropdown && (
-                  <motion.div
-                    initial={shouldReduceMotion ? false : { opacity: 0, y: -6, scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.98 }}
-                    transition={dropdownTransition}
-                    style={{
-                      position: 'absolute',
-                      top: '100%',
-                      left: 0,
-                      right: 0,
-                      backgroundColor: 'white',
-                      border: '1px solid #DDDDDD',
-                      borderRadius: '8px',
-                      boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-                      zIndex: 10,
-                      marginTop: '4px',
-                      padding: '6px 0',
-                      userSelect: 'none',
-                      WebkitUserSelect: 'none',
-                    }}
-                    onMouseLeave={() => setHoveredDurationValue(null)}
-                  >
-                    {DURATION_OPTIONS.map((option) => {
-                      const isDisabled = option.disabled === true;
-                      const isSelected = !isDisabled && selectedDuration.value === option.value;
-                      const isHovered = !isDisabled && hoveredDurationValue === option.value;
-                      return (
-                        <div
-                          key={option.value}
-                          onClick={() => {
-                            if (isDisabled) return;
-                            setSelectedDuration(option);
-                            setShowDurationDropdown(false);
-                          }}
-                          onMouseEnter={() => !isDisabled && setHoveredDurationValue(option.value)}
-                          style={{
-                            padding: '12px 16px',
-                            cursor: isDisabled ? 'not-allowed' : 'pointer',
-                            backgroundColor: isHovered ? '#E5E5E5' : isSelected ? '#F7F7F7' : 'white',
-                            fontFamily: '"Figtree", sans-serif',
-                            fontSize: '14px',
-                            fontWeight: 500,
-                            color: isDisabled ? '#717171' : '#222',
-                            userSelect: 'none',
-                            WebkitUserSelect: 'none',
-                          }}
-                        >
-                          {option.label}
-                        </div>
-                      );
-                    })}
-                  </motion.div>
-                )}
-                </AnimatePresence>
-              </div>
+              <TimeWindowDial value={selectedDuration} onChange={setSelectedDuration} price={btcBase} />
 
               {/* Guest Selector */}
               <div ref={guestDropdownRef} style={{ marginBottom: '16px', position: 'relative' }}>
@@ -2611,199 +2463,7 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                   alignItems: 'flex-start',
                   flexDirection: isCompactLayout ? 'column' : 'row',
                 }}>
-                  <motion.div
-                  onHoverStart={() => setIsHostCardHovered(true)}
-                  onHoverEnd={() => {
-                    setIsHostCardHovered(false);
-                    setHostCardTilt({ x: 0, y: 0 });
-                  }}
-                  onMouseMove={(e) => {
-                    if (isCompactLayout || shouldReduceMotion || !supportsHover) return;
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    const cx = rect.width / 2;
-                    const cy = rect.height / 2;
-                    const dx = (e.clientX - rect.left - cx) / cx;
-                    const dy = (e.clientY - rect.top - cy) / cy;
-                    setHostCardTilt({ x: -dy * 4, y: dx * 5 });
-                  }}
-                  whileHover={shouldReduceMotion ? undefined : { y: -2 }}
-                  transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                  style={{
-                  width: isCompactLayout ? '100%' : '400px',
-                  flexShrink: 0,
-                  padding: isCompactLayout ? '20px' : '24px',
-                  backgroundColor: '#FFFFFF',
-                  borderRadius: '24px',
-                  boxShadow: '0 6px 20px rgba(0,0,0,0.12)',
-                  display: 'flex',
-                  flexDirection: 'row',
-                  alignItems: 'stretch',
-                  transform: isCompactLayout || shouldReduceMotion || !supportsHover
-                    ? undefined
-                    : `perspective(900px) rotateX(${hostCardTilt.x}deg) rotateY(${hostCardTilt.y}deg) translateZ(0)`,
-                  willChange: isCompactLayout || shouldReduceMotion || !supportsHover ? undefined : 'transform',
-                }}>
-                    {/* Left: avatar, name, Host — 65% on mobile, fixed width on desktop */}
-                    <div style={{
-                      width: isCompactLayout ? undefined : '218px',
-                      flex: isCompactLayout ? 0.65 : undefined,
-                      flexShrink: 0,
-                      minWidth: 0,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      textAlign: 'center',
-                    }}>
-                      <div style={{
-                        width: '96px',
-                        height: '96px',
-                        borderRadius: '50%',
-                        overflow: 'hidden',
-                        marginBottom: '12px',
-                      }}>
-                        {listing.hosts.profile_picture_url ? (
-                          <img
-                            src={listing.hosts.profile_picture_url}
-                            alt={listing.hosts.name}
-                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                          />
-                        ) : (
-                          <div style={{
-                            width: '100%',
-                            height: '100%',
-                            backgroundColor: '#222',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: 'white',
-                            fontSize: '32px',
-                            fontWeight: 500,
-                          }}>
-                            {listing.hosts.name.charAt(0)}
-                          </div>
-                        )}
-                      </div>
-                      <h3 style={{
-                        fontFamily: '"Figtree", sans-serif',
-                        fontSize: '22px',
-                        fontWeight: 500,
-                        color: '#222',
-                        marginBottom: '4px',
-                        lineHeight: '28px',
-                      }}>
-                        {getHostDisplayName(listing.hosts.name)}
-                      </h3>
-                      <span style={{
-                        fontFamily: '"Figtree", sans-serif',
-                        fontSize: '14px',
-                        color: '#717171',
-                        fontWeight: 400,
-                      }}>
-                        Host
-                      </span>
-                    </div>
-
-                    {/* Right: Reviews, Rating, Years hosting (stacked) — 35% on mobile, fixed width on desktop */}
-                    <div style={{
-                      width: isCompactLayout ? undefined : '134px',
-                      flex: isCompactLayout ? 0.35 : undefined,
-                      flexShrink: 0,
-                      minWidth: 0,
-                      display: 'flex',
-                      flexDirection: 'column',
-                    }}>
-                      <div style={{
-                        flex: 1,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'center',
-                        paddingLeft: isCompactLayout ? '16px' : '24px',
-                        paddingRight: '0',
-                        paddingTop: '12px',
-                        borderTop: 'none',
-                      }}>
-                        <div style={{
-                          paddingBottom: '12px',
-                        }}>
-                          <div style={{
-                            fontFamily: '"Figtree", sans-serif',
-                            fontSize: '18px',
-                            fontWeight: 500,
-                            color: '#222',
-                          }}>
-                            {listing.hosts.total_reviews ?? 0}
-                          </div>
-                          <div style={{
-                            fontFamily: '"Figtree", sans-serif',
-                            fontSize: '12px',
-                            color: '#717171',
-                            fontWeight: 400,
-                          }}>
-                            Reviews
-                          </div>
-                        </div>
-                        <div style={{
-                          paddingTop: '12px',
-                          paddingBottom: '12px',
-                          borderTop: '1px solid #EBEBEB',
-                        }}>
-                          <div style={{
-                            fontFamily: '"Figtree", sans-serif',
-                            fontSize: '18px',
-                            fontWeight: 500,
-                            color: '#222',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                          }}>
-                            {listing.overall_rating?.toFixed(2) ?? '—'}
-                            <Star size={14} fill="#222" color="#222" />
-                          </div>
-                          <div style={{
-                            fontFamily: '"Figtree", sans-serif',
-                            fontSize: '12px',
-                            color: '#717171',
-                            fontWeight: 400,
-                          }}>
-                            Rating
-                          </div>
-                        </div>
-                        <div style={{
-                          paddingTop: '12px',
-                          paddingBottom: '12px',
-                          borderTop: '1px solid #EBEBEB',
-                        }}>
-                          {(() => {
-                            const duration = formatEraAppropriateDuration(listing.hosts.join_date, listing);
-                            return (
-                              <>
-                                <div style={{
-                                  fontFamily: '"Figtree", sans-serif',
-                                  fontSize: '18px',
-                                  fontWeight: 500,
-                                  color: '#222',
-                                }}>
-                                  {duration.count}
-                                </div>
-                                <div style={{
-                                  fontFamily: '"Figtree", sans-serif',
-                                  fontSize: '12px',
-                                  color: '#717171',
-                                  fontWeight: 400,
-                                  wordBreak: 'break-word',
-                                  overflowWrap: 'break-word',
-                                  lineHeight: 1.4,
-                                }}>
-                                  {duration.text}
-                                </div>
-                              </>
-                            );
-                          })()}
-                        </div>
-                      </div>
-                    </div>
-                  </motion.div>
+                  <HostCard key={listing.id} listing={listing} host={listing.hosts} compact={isCompactLayout} />
 
                   <div style={{ flex: 1, paddingTop: '8px' }}>
                     {listing.hosts.description ? (
@@ -2977,17 +2637,7 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
               }}
             >
               <div style={{ minWidth: 0 }}>
-                <div
-                  style={{
-                    fontFamily: '"Figtree", sans-serif',
-                    fontSize: '16px',
-                    fontWeight: 500,
-                    color: '#222',
-                  }}
-                >
-                  ₿{btcBase}
-                  <span style={{ fontWeight: 400 }}> / {formatTimelineAccessLabel(selectedDuration.label)}</span>
-                </div>
+                <TimeWindowDial compact value={selectedDuration} onChange={setSelectedDuration} price={btcBase} />
                 <div
                   style={{
                     fontFamily: '"Figtree", sans-serif',
