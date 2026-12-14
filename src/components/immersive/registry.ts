@@ -107,6 +107,28 @@ const scenes: ImmersiveSceneDef[] = [
     ],
     load: () => import('./scenes/alexander'),
   },
+  {
+    listingId: '41f8401a-e8a8-42fa-9809-10604c91d274',
+    caption: 'Hallelujah Mountains, Pandora · 2154 CE',
+    loadingColor: '#141a33',
+    views: [
+      { label: 'Platform', position: [1.5, 1.6, 3.6], look: [-1, 1, -3] },
+      { label: 'Hammock', position: [-0.6, 1.5, -1.6], look: [-40, -4, -70] },
+      { label: 'Bridge', position: [3.6, 1.2, 15], look: [0, 1.2, 0] },
+    ],
+    load: () => import('./scenes/pandora'),
+  },
+  {
+    listingId: '32bb68c5-f89a-4a83-a8f3-90b712482575',
+    caption: 'West bank of the Nile · c. 2560 BCE',
+    loadingColor: '#3a2c1c',
+    views: [
+      { label: 'Shaded terrace', position: [2.4, 1.6, 1.5], look: [-3, 1.8, -6.5] },
+      { label: 'Garden', position: [0.5, 1.6, 7.5], look: [-4.5, 0.6, 3] },
+      { label: 'River view', position: [1, 1.7, 10], look: [-140, 45, 560], fov: 52 },
+    ],
+    load: () => import('./scenes/nile'),
+  },
 ];
 
 const byId = new Map(scenes.map((s) => [s.listingId, s]));
