@@ -63,6 +63,28 @@ const scenes: ImmersiveSceneDef[] = [
     ],
     load: () => import('./scenes/tokyo'),
   },
+  {
+    listingId: 'a1b2c3d4-e5f6-7890-abcd-777777777777',
+    caption: 'Groom Lake, Nevada · 1962 CE',
+    loadingColor: '#2b2418',
+    views: [
+      { label: 'Bunk room', position: [1.8, 1.6, 1.4], look: [-1.8, 0.8, -1.4] },
+      { label: 'Radio desk', position: [-0.6, 1.55, 0.9], look: [1.2, 1.0, -2.1] },
+      { label: 'The yard', position: [7, 1.7, 12], look: [-2, 2, 0], fov: 60 },
+    ],
+    load: () => import('./scenes/area51'),
+  },
+  {
+    listingId: '903e8b2c-dc8d-4d37-98f4-b98d1b250ae5',
+    caption: 'Above a bookshop, Berlin · 1944',
+    loadingColor: '#1f1814',
+    views: [
+      { label: 'Loft', position: [2.4, 1.6, 0.8], look: [-1.5, 1.0, -1.2] },
+      { label: 'Stove corner', position: [0.6, 1.5, 0.6], look: [-3.2, 1.2, -2.2] },
+      { label: 'Window', position: [2.2, 1.6, 0.1], look: [40, -4, 6] },
+    ],
+    load: () => import('./scenes/berlin'),
+  },
 ];
 
 const byId = new Map(scenes.map((s) => [s.listingId, s]));
