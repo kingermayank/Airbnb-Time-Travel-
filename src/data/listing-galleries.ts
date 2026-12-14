@@ -79,6 +79,17 @@ export const galleries = {
     property_type: 'Entire riverside villa', bedrooms: 3, beds: 4, baths: 2,
     full_description: 'Watch the Great Pyramid take shape from the riverbank. The sleeping chambers open onto a shaded garden where the household gathers for fresh bread in the morning.',
   }, NILE_DATE),
+  lunar: gallery('a1b2c3d4-e5f6-7890-abcd-333333333333', 'lunar-hilton', [
+    ['salon', 'A curved sofa and leather chairs facing Earth through the penthouse windows'],
+    ['hotel', 'The Lunar Hilton built into a ridge with a six-wheeled rover by the entrance'],
+    ['bedroom', 'A king bed with a burgundy throw overlooking the Sea of Tranquility'],
+    ['bath', 'A stone soaking tub below a narrow window with a view of the lunar hills'],
+    ['breakfast', 'The robot butler serving breakfast beside the dining nook and kitchen'],
+    ['balcony', 'A telescope and two champagne glasses on the observation balcony facing Earth'],
+  ], {
+    property_type: 'Entire penthouse suite', bedrooms: 3, beds: 4, baths: 2,
+    full_description: 'Wake up to a view of Earth from the top floor of the Lunar Hilton. After the robot butler brings breakfast, take the hotel’s original 2089 rover out across the Sea of Tranquility.',
+  }),
   berlin: gallery('903e8b2c-dc8d-4d37-98f4-b98d1b250ae5', 'berlin-safehouse', [
     ['loft', 'A wireless radio and a green tiled stove in the attic above the bookshop'],
     ['sleeping', 'The bed and folded cots tucked under the sloping roof'],

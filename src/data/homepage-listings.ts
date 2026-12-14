@@ -94,10 +94,10 @@ const listingSnapshot = [
     era: 'classical',
   },
   {
-    id: 'a1b2c3d4-e5f6-7890-abcd-333333333333',
+    id: galleries.lunar.id,
     title: 'Lunar Hilton Penthouse, Moon',
     host: { name: 'Charlotte Hilton-Musk VIII', portrait: '/images/hosts/charlotte.webp' },
-    image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/a1b2c3d4-e5f6-7890-abcd-333333333333/home/v3-cover-exterior-view-1afcf22dbe.webp',
+    image: galleries.lunar.cover.thumbnail_image,
     rating: '4.76',
     date: '2156 CE',
     theme: 'sci-fi',
