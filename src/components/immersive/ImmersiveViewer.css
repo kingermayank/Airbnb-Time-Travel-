@@ -1,7 +1,7 @@
 .immersive-viewer {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: 10000;
   overflow: hidden;
   color: #fff;
   font-family: 'Figtree', sans-serif;
@@ -285,4 +285,11 @@
   .immersive-viewer__spinner {
     animation: none;
   }
+}
+
+.immersive-viewer__fallback-detail {
+  margin: -4px 0 8px;
+  max-width: 420px;
+  font-size: 12px;
+  opacity: 0.5;
 }

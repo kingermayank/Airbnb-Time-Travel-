@@ -51,6 +51,7 @@ export default function ImmersiveViewer({ listingId, title, onClose, onShowPhoto
   const [viewIndex, setViewIndex] = useState(0);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [failReason, setFailReason] = useState('');
   const [touched, setTouched] = useState(false);
   const [supported] = useState(hasWebGL);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -152,7 +153,10 @@ export default function ImmersiveViewer({ listingId, title, onClose, onShowPhoto
           onPointerCancel={onPointerUp}
           onWheel={onWheel}
         >
-          <WebGLErrorBoundary fallback={null} onError={() => setFailed(true)}>
+          <WebGLErrorBoundary fallback={null} onError={(err) => {
+              setFailReason(err instanceof Error ? err.message : String(err));
+              setFailed(true);
+            }}>
             <Canvas
               shadows={!lite}
               dpr={lite ? [1, 1.5] : [1, 2]}
@@ -184,6 +188,7 @@ export default function ImmersiveViewer({ listingId, title, onClose, onShowPhoto
         <div className="immersive-viewer__fallback">
           <p className="immersive-viewer__fallback-title">This device can’t open the 3D view</p>
           <p className="immersive-viewer__fallback-body">Your browser has 3D graphics turned off or unavailable. The photos show every room.</p>
+          <p className="immersive-viewer__fallback-detail">{!supported ? 'WebGL is not available in this browser.' : failReason}</p>
           {onShowPhotos && (
             <button type="button" className="immersive-viewer__pill is-light" onClick={onShowPhotos}>
               View photos

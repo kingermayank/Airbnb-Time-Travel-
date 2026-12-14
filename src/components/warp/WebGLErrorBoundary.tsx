@@ -2,7 +2,7 @@ import React from 'react';
 
 interface WebGLErrorBoundaryProps {
   fallback: React.ReactNode;
-  onError?: () => void;
+  onError?: (error: unknown) => void;
   children: React.ReactNode;
 }
 
@@ -24,7 +24,7 @@ export class WebGLErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: unknown) {
-    this.props.onError?.();
+    this.props.onError?.(error);
     console.warn('[WarpBnB 3D] Falling back gracefully:', error);
   }
 
