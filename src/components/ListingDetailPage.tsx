@@ -1,5 +1,5 @@
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback, lazy, Suspense } from 'react';
 import { fetchListingDetails } from '../lib/supabase-queries';
 import { getListingPath } from '../lib/listing-slug';
 import { computeBookingPricing, TIME_WINDOWS } from '../lib/booking-pricing';
@@ -22,6 +22,8 @@ import { Header, Button, Footer } from '../design-system';
 import { PORTAL_ICON_URL, MINDSCAPES_ICON_URL } from '../design-system/patterns/Header/header-nav-assets';
 import { HeaderRightSlotWithUserMenu } from './HeaderRightSlotWithUserMenu';
 import { PhotoViewer } from './PhotoViewer';
+import { hasImmersiveScene } from './immersive/registry';
+import { Rotate3d } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { ListingDetailSkeleton } from './ListingDetailSkeleton';
 import { TransactionLoader } from './TransactionLoader';
@@ -153,6 +155,9 @@ function formatHostingDuration(joinDate: string | null, listing: ListingDetails)
 // MAIN COMPONENT
 // ============================================================================
 
+const loadImmersiveViewer = () => import('./immersive/ImmersiveViewer');
+const ImmersiveViewer = lazy(loadImmersiveViewer);
+
 export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean }) {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
@@ -162,6 +167,7 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
   const [error, setError] = useState<string | null>(null);
   const [showPhotoViewer, setShowPhotoViewer] = useState(false);
   const [photoViewerIndex, setPhotoViewerIndex] = useState(0);
+  const [showImmersive, setShowImmersive] = useState(false);
   const [selectedDuration, setSelectedDuration] = useState(TIME_WINDOWS[0]);
   const [adultCount, setAdultCount] = useState(1);
   const [childrenCount, setChildrenCount] = useState(0);
@@ -600,6 +606,22 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
         />
       )}
 
+      {/* Immersive 3D view (loaded only when opened) */}
+      {showImmersive && listing && (
+        <Suspense fallback={null}>
+          <ImmersiveViewer
+            listingId={listing.id}
+            title={listing.title}
+            onClose={() => setShowImmersive(false)}
+            onShowPhotos={() => {
+              setShowImmersive(false);
+              setPhotoViewerIndex(0);
+              setShowPhotoViewer(true);
+            }}
+          />
+        </Suspense>
+      )}
+
       <motion.div
         initial={false}
         style={{
@@ -946,6 +968,35 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                 </button>
               </>
             )}
+            {hasImmersiveScene(listing.id) && (
+              <button
+                type="button"
+                onClick={() => setShowImmersive(true)}
+                onTouchStart={loadImmersiveViewer}
+                style={{
+                  position: 'absolute',
+                  bottom: 52,
+                  left: 12,
+                  zIndex: 5,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '7px 12px',
+                  borderRadius: 999,
+                  border: 'none',
+                  background: 'rgba(255,255,255,0.94)',
+                  color: '#222',
+                  fontFamily: '"Figtree", sans-serif',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
+                  cursor: 'pointer',
+                }}
+              >
+                <Rotate3d size={15} strokeWidth={2.2} />
+                3D view
+              </button>
+            )}
             {/* Photo counter: e.g. "1 / 6" (above the white rounded bar) */}
             <div
               aria-live="polite"
@@ -1196,6 +1247,37 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
               </div>
             );
           })}
+          {hasImmersiveScene(listing?.id) && (
+            <button
+              type="button"
+              className="listing-immersive-button"
+              onClick={() => setShowImmersive(true)}
+              onMouseEnter={loadImmersiveViewer}
+              onFocus={loadImmersiveViewer}
+              style={{
+                position: 'absolute',
+                left: 16,
+                bottom: 16,
+                zIndex: 4,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                border: '1px solid #DDDDDD',
+                background: 'rgba(255,255,255,0.95)',
+                borderRadius: 10,
+                padding: '10px 14px',
+                fontFamily: '"Figtree", sans-serif',
+                fontSize: 14,
+                fontWeight: 500,
+                color: '#222',
+                cursor: 'pointer',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.12)',
+              }}
+            >
+              <Rotate3d size={16} strokeWidth={2} />
+              Step inside in 3D
+            </button>
+          )}
           <button
             type="button"
             onClick={() => handleImageClick(0)}
