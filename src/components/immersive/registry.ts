@@ -30,6 +30,17 @@ const scenes: ImmersiveSceneDef[] = [
     ],
     load: () => import('./scenes/agra'),
   },
+  {
+    listingId: '0580d737-156f-49ea-abcb-621797f493cf',
+    caption: 'B-Deck, North Atlantic · April 1912',
+    loadingColor: '#2a2420',
+    views: [
+      { label: 'Sitting room', position: [-2.4, 1.6, 0.6], look: [1.2, 1.1, 2.4] },
+      { label: 'Bedroom', position: [2.2, 1.6, 1.4], look: [-1.4, 0.9, -1.8] },
+      { label: 'Promenade', position: [-6, 1.65, 4.6], look: [8, 1.2, 7.5] },
+    ],
+    load: () => import('./scenes/titanic'),
+  },
 ];
 
 const byId = new Map(scenes.map((s) => [s.listingId, s]));
