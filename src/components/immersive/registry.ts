@@ -41,6 +41,28 @@ const scenes: ImmersiveSceneDef[] = [
     ],
     load: () => import('./scenes/titanic'),
   },
+  {
+    listingId: 'a1b2c3d4-e5f6-7890-abcd-333333333333',
+    caption: 'Sea of Tranquility · 2156 CE',
+    loadingColor: '#05070c',
+    views: [
+      { label: 'Salon', position: [-1.2, 13.55, 2.6], look: [-60, 60, -620] },
+      { label: 'Balcony', position: [0.5, 13.6, -4.6], look: [3, 12.4, -6] },
+      { label: 'Dining nook', position: [1.5, 13.6, 2.2], look: [-3.6, 12.6, -0.6] },
+    ],
+    load: () => import('./scenes/lunar'),
+  },
+  {
+    listingId: 'a7c3e8f1-5b2d-4a9e-8c6f-3d1e7b4a2c5f',
+    caption: 'Neo-Shinjuku · 2087 CE (Parallel)',
+    loadingColor: '#0b1218',
+    views: [
+      { label: 'Living room', position: [0.5, 1.5, 2.0], look: [-0.3, 1.2, -6] },
+      { label: 'Window', position: [0, 1.55, -1.5], look: [-4, 1, -40] },
+      { label: 'Sleeping nook', position: [0.9, 1.3, 0.8], look: [-3.5, 0.9, 0.2] },
+    ],
+    load: () => import('./scenes/tokyo'),
+  },
 ];
 
 const byId = new Map(scenes.map((s) => [s.listingId, s]));
