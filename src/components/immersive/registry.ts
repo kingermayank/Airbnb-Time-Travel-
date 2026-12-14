@@ -11,7 +11,7 @@ const scenes: ImmersiveSceneDef[] = [
     caption: 'Olympus Mons Base · 2050 CE',
     loadingColor: '#3a1d12',
     views: [
-      { label: 'Lounge', position: [-0.6, 1.55, -0.75], look: [1.5, 1.35, 10] },
+      { label: 'Lounge', position: [0.8, 1.55, -0.6], look: [-2.6, 1.3, 10] },
       { label: 'Kitchen', position: [-1.6, 1.6, 0.9], look: [-4.8, 1.1, -1.6] },
       { label: 'Bedroom', position: [2.7, 1.6, 1.05], look: [5.6, 1.1, -1.0] },
       { label: 'Outside', position: [11, 1.7, 14], look: [-2, 1.4, 0], fov: 58 },
@@ -161,6 +161,17 @@ const scenes: ImmersiveSceneDef[] = [
       { label: 'Painted chamber', position: [0, 1.5, -13.2], look: [-2.2, 1.5, -19] },
     ],
     load: () => import('./scenes/lascaux'),
+  },
+  {
+    listingId: 'ecd51b03-31c4-4ee6-8b82-b5e4d9ce9e93',
+    caption: 'Greenwich Village, New York · 1995',
+    loadingColor: '#2a2236',
+    views: [
+      { label: 'Living room', position: [-0.2, 1.6, 2.7], look: [-3, 1, -1.2] },
+      { label: 'Kitchen', position: [0, 1.6, 1.4], look: [4, 1.2, -1.8] },
+      { label: 'Balcony', position: [1, 1.6, 4.5], look: [0, 6, 24] },
+    ],
+    load: () => import('./scenes/manhattan'),
   },
 ];
 

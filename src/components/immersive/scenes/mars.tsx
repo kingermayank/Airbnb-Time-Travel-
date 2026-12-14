@@ -424,7 +424,7 @@ export default function MarsScene({ lite }: SceneProps) {
           <boxGeometry args={[1.5, 0.72, 0.06]} />
         </mesh>
         {[-0.35, 0.35].map((dx) => (
-          <group key={dx} position={[0.9 + dx, 1.08, 1.72]} rotation-y={Math.PI + dx * 0.4}>
+          <group key={dx} position={[0.9 + dx, 1.08, 1.72]} rotation-y={-dx * 0.4}>
             <mesh material={m.dark} castShadow>
               <boxGeometry args={[0.62, 0.38, 0.03]} />
             </mesh>
