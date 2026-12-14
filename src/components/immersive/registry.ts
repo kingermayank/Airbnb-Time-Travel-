@@ -85,6 +85,28 @@ const scenes: ImmersiveSceneDef[] = [
     ],
     load: () => import('./scenes/berlin'),
   },
+  {
+    listingId: 'cf84c7ff-aea0-49f3-ad12-3bc09a52326b',
+    caption: 'The harbour of Atlantis · c. 9600 BCE',
+    loadingColor: '#123a44',
+    views: [
+      { label: 'Courtyard', position: [3, 5.6, 5], look: [-2, 5.5, -8] },
+      { label: 'Loggia', position: [-3.5, 5.2, -10.4], look: [60, 20, 420] },
+      { label: 'Landing', position: [1.5, 1.7, 14.6], look: [0, 6, -4] },
+    ],
+    load: () => import('./scenes/atlantis'),
+  },
+  {
+    listingId: '385e8c54-9458-4fc4-8482-4b2efe7efc2b',
+    caption: 'The Persian hills · 330 BCE',
+    loadingColor: '#3a2a1a',
+    views: [
+      { label: 'Map table', position: [1.3, 1.6, 2.1], look: [-1, 0.7, -0.6] },
+      { label: 'Valley view', position: [0.4, 1.6, 2.6], look: [12, -5, 60] },
+      { label: 'Campfire', position: [-0.6, 1.6, 9.5], look: [0, 1.3, -1] },
+    ],
+    load: () => import('./scenes/alexander'),
+  },
 ];
 
 const byId = new Map(scenes.map((s) => [s.listingId, s]));
