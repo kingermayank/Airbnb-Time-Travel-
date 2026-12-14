@@ -151,6 +151,17 @@ const scenes: ImmersiveSceneDef[] = [
     ],
     load: () => import('./scenes/federation'),
   },
+  {
+    listingId: 'a1b2c3d4-e5f6-7890-abcd-888888888888',
+    caption: 'Vézère valley, Lascaux · 15,000 BCE',
+    loadingColor: '#1c140d',
+    views: [
+      { label: 'Fireside', position: [-1.6, 1.3, -1.4], look: [4, -3, 40] },
+      { label: 'Shelter', position: [1, 1.6, 6.5], look: [0, 1.6, -6] },
+      { label: 'Painted chamber', position: [0, 1.5, -13.2], look: [-2.2, 1.5, -19] },
+    ],
+    load: () => import('./scenes/lascaux'),
+  },
 ];
 
 const byId = new Map(scenes.map((s) => [s.listingId, s]));
