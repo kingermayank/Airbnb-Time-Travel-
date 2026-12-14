@@ -129,6 +129,28 @@ const scenes: ImmersiveSceneDef[] = [
     ],
     load: () => import('./scenes/nile'),
   },
+  {
+    listingId: 'a1b2c3d4-e5f6-7890-abcd-666666666666',
+    caption: 'Open Atlantic, Bermuda Triangle · 1953 CE (?)',
+    loadingColor: '#141c22',
+    views: [
+      { label: 'Radio desk', position: [-0.3, 11.5, 0.1], look: [-0.2, 11.1, 2.2] },
+      { label: 'Bunks and lab', position: [1.9, 11.6, 1.3], look: [-1.5, 11.0, -1.4] },
+      { label: 'Deck', position: [9, 11.7, 9], look: [-6, 10.6, -2] },
+    ],
+    load: () => import('./scenes/bermuda'),
+  },
+  {
+    listingId: 'a1b2c3d4-e5f6-7890-abcd-555555555555',
+    caption: 'Starfleet Academy, San Francisco · 2364 CE',
+    loadingColor: '#1d2a33',
+    views: [
+      { label: 'Salon', position: [-1.5, 1.4, 2.6], look: [-500, 60, -1500] },
+      { label: 'Council room', position: [0.6, 1.6, 2.8], look: [3.2, 0.8, -0.6] },
+      { label: 'Terrace', position: [2, 1.6, -5.5], look: [-500, 80, -1500], fov: 50 },
+    ],
+    load: () => import('./scenes/federation'),
+  },
 ];
 
 const byId = new Map(scenes.map((s) => [s.listingId, s]));

@@ -15,9 +15,15 @@ export interface Opening {
   h: number;
   /** Round the top into an arch. */
   arch?: boolean;
+  /** A round porthole (diameter w) centred in the w × h box. */
+  round?: boolean;
 }
 
-export function wallShape(length: number, height: number, holes: { u: number; y: number; w: number; h: number; arch?: boolean }[]) {
+export function wallShape(
+  length: number,
+  height: number,
+  holes: { u: number; y: number; w: number; h: number; arch?: boolean; round?: boolean }[],
+) {
   const s = new THREE.Shape();
   s.moveTo(-length / 2, 0);
   s.lineTo(length / 2, 0);
@@ -28,7 +34,9 @@ export function wallShape(length: number, height: number, holes: { u: number; y:
     const p = new THREE.Path();
     const x0 = o.u - o.w / 2;
     const x1 = o.u + o.w / 2;
-    if (o.arch) {
+    if (o.round) {
+      p.absarc(o.u, o.y + o.h / 2, o.w / 2, 0, Math.PI * 2, true);
+    } else if (o.arch) {
       const r = o.w / 2;
       const spring = o.y + o.h - r;
       p.moveTo(x0, o.y);
@@ -124,7 +132,7 @@ export function Room({
             <mesh geometry={wl.outer} material={outside} position={[0, 0, -thickness]} rotation-y={Math.PI} castShadow />
           )}
           {outside &&
-            wl.jambs.map((o, i) => (
+            wl.jambs.filter((o) => !o.round).map((o, i) => (
               <group key={i}>
                 <mesh position={[o.u - o.w / 2, o.y + o.h / 2, -thickness / 2]} material={wall}>
                   <boxGeometry args={[0.01, o.h, thickness]} />
