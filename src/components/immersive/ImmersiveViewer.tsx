@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import { X, Images, Move } from 'lucide-react';
@@ -142,7 +143,7 @@ export default function ImmersiveViewer({ listingId, title, onClose, onShowPhoto
   const loadingColor = scene?.def.loadingColor ?? '#111';
   const showFallback = !scene || !supported || failed;
 
-  return (
+  return createPortal(
     <div className="immersive-viewer" role="dialog" aria-modal="true" aria-label={`3D view of ${title}`} style={{ background: loadingColor }}>
       {!showFallback && scene && (
         <div
@@ -242,6 +243,7 @@ export default function ImmersiveViewer({ listingId, title, onClose, onShowPhoto
           )}
         </div>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -5,6 +5,7 @@ import { Container, Theme } from './settings/types';
 import { AirbnbUi } from './components/generated/Component';
 import { ListingDetailPage } from './components/ListingDetailPage';
 import { ConfirmationPage } from './components/ConfirmationPage';
+import { ImmersivePage } from './components/immersive/ImmersivePage';
 import { FaqPage } from './components/FaqPage';
 import { FeedbackPage } from './components/FeedbackPage';
 import { SupportPage } from './components/SupportPage';
@@ -43,6 +44,7 @@ function App() {
           <Route path="/" element={generatedComponent} />
           <Route path="/listing/:slug" element={<ListingDetailPage hideHeader />} />
           <Route path="/listing/:slug/confirm" element={<ConfirmationPage />} />
+          <Route path="/listing/:slug/3d" element={<ImmersivePage />} />
           <Route path="/faq" element={<FaqPage hideHeader />} />
           <Route path="/feedback" element={<FeedbackPage hideHeader />} />
           <Route path="/support" element={<SupportPage hideHeader />} />

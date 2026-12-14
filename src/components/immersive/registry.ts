@@ -18,6 +18,18 @@ const scenes: ImmersiveSceneDef[] = [
     ],
     load: () => import('./scenes/mars'),
   },
+  {
+    listingId: 'bdf429ac-9274-44e1-9986-b43dcffe87e9',
+    caption: 'Agra · 1650 CE',
+    loadingColor: '#3b2a1c',
+    views: [
+      { label: 'Courtyard', position: [0, 1.6, 6], look: [0, 1.8, -8] },
+      { label: 'Pavilion', position: [0.4, 1.25, -8.6], look: [0, 1.2, 6] },
+      { label: 'Terrace', position: [3.5, 1.6, 9.2], look: [-60, 14, 330], fov: 50 },
+      { label: 'Arcade', position: [-9.4, 1.6, -4], look: [0, 1.2, 2] },
+    ],
+    load: () => import('./scenes/agra'),
+  },
 ];
 
 const byId = new Map(scenes.map((s) => [s.listingId, s]));
