@@ -445,7 +445,7 @@ input::-webkit-search-cancel-button {
     color 0.18s,
     transform 0.16s var(--ease);
 }
-#layer[aria-pressed='true'] {
+#layer[aria-expanded='true'] {
   color: white;
   background: #222;
 }
@@ -656,7 +656,7 @@ input::-webkit-search-cancel-button {
   #tools button:hover:not(:disabled),
   #clear:hover,
   #close:hover,
-  #layer:hover:not([aria-pressed='true']) {
+  #layer:hover:not([aria-expanded='true']) {
     background: #f7f7f7;
   }
 }
@@ -901,5 +901,156 @@ input::-webkit-search-cancel-button {
   #large #map:has(#detail:not([hidden])) #tools {
     right: 6px;
     --control: 36px;
+  }
+}
+
+.overview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 22px;
+  gap: 10px;
+}
+.overview #place {
+  margin: 11px 0 0;
+}
+#levels {
+  display: flex;
+  padding: 4px;
+  background: #f3f3f3;
+  border-radius: 30px;
+  gap: 2px;
+}
+#levels button {
+  color: #666;
+  font-size: 14px;
+  font-weight: 580;
+  letter-spacing: -0.01em;
+  border-radius: 28px;
+  padding: 9px 17px;
+  line-height: 19px;
+  transition: color 0.2s;
+}
+#levels button[aria-pressed='true'] {
+  color: #222;
+  background: #fff;
+  box-shadow:
+    0 1px 4px #0002,
+    0 0 0 1px #00000005;
+}
+#levels button:hover {
+  color: #222;
+}
+#choices {
+  position: absolute;
+  bottom: calc(var(--gap) + 48px);
+  left: var(--gap);
+  min-width: 198px;
+  max-width: calc(100% - 68px);
+  border-radius: 17px;
+  background: #fff;
+  padding: 6px;
+  box-shadow: var(--float);
+  z-index: 4;
+}
+#choices button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 10px;
+  border-radius: 11px;
+  text-align: left;
+  width: 100%;
+}
+#choices button:hover {
+  background: #f6f6f6;
+}
+#choices strong {
+  font-size: 14px;
+  font-weight: 560;
+}
+#choices i {
+  width: 18px;
+  height: 18px;
+}
+#choices .selectedmark {
+  margin-left: auto;
+  width: 16px;
+  height: 16px;
+}
+#choices [aria-pressed='false'] .selectedmark {
+  visibility: hidden;
+}
+.pin.local .spot {
+  width: 23px;
+  height: 23px;
+  background: #ffffffed;
+  color: var(--ink);
+  box-shadow:
+    0 1px 3px #1113,
+    0 0 0 1px #00000009;
+}
+.pin.local .spot i {
+  width: 15px;
+  height: 15px;
+}
+.pin.local .name {
+  font-size: 13px;
+  font-weight: 560;
+  line-height: 18px;
+  color: #293937;
+}
+.pin.local[data-active='true'] .spot {
+  background: var(--ink);
+  color: white;
+}
+.pin.local[data-active='true'] .name {
+  color: var(--ink);
+  font-weight: 700;
+}
+#explore {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 610;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#explore i {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 760px) {
+  .overview {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 16px;
+    margin-bottom: 15px;
+  }
+  #levels {
+    width: 100%;
+  }
+  #levels button {
+    flex: 1;
+    padding: 8px 3px;
+    font-size: 14px;
+  }
+  #explore {
+    margin-top: 7px;
+  }
+}
+@media (max-width: 570px) {
+  #anchor #map:has(#detail:not([hidden])) #find {
+    display: none;
+  }
+  #anchor #map:has(#detail:not([hidden])) .stepper {
+    display: none;
+  }
+  #anchor #map:has(#detail:not([hidden])) #reset {
+    display: none;
   }
 }

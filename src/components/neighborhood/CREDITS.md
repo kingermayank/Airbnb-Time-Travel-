@@ -1,8 +1,10 @@
 # Neighborhood maps
 
-The New York linework in `village.json` uses [TIGER/Line streets](https://github.com/fillerwriter/nyc-streets) and [NYC borough boundaries](https://github.com/dwillis/nyc-maps). It is projected around Bedford and Grove, with four metres per local unit. Parks, period landmarks, routes, and journey times are illustrative.
+The New York linework in `village.json` uses [TIGER/Line streets](https://github.com/fillerwriter/nyc-streets) and [NYC borough boundaries](https://github.com/dwillis/nyc-maps). It is projected around Bedford and Grove, with four metres per local unit. The street labels use the same segments, with abbreviated and ordinal variants combined. The townhouse patterns are illustrative, as are parks, period landmarks, routes and travel times.
 
-The other locations use original generated terrain art. Coordinates share a 760 by 506⅔ reference plane. Terrain images contain no labels. The map positions text and interactive markers separately.
+Each listing has a top-down vector plan in `plans/`. The 14 other locations are imagined interpretations of their settings and eras. They are unsuitable for navigation. Geometry, pins and routes share a 760 by 506⅔ reference plane. The renderer places text and interactive markers in screen pixels at each zoom level.
+
+The two generated texture sheets in `public/images/neighborhoods/` supply repeatable surface samples. The plans assign water, forest, grass, sand, stone, tile, teak and regolith to specific areas. Base colours and contour lines remain visible if the sheets cannot load.
 
 ## Phosphor icons
 

@@ -2441,7 +2441,7 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
               </div>
             )}
 
-            <ListingNeighborhood key={listing.id} listingId={listing.id} />
+            <ListingNeighborhood key={listing.id} listingId={listing.id} cover={listing.main_image} />
 
             {/* Meet your host - Card Style */}
             {listing.hosts && (

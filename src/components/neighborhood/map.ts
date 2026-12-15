@@ -1,31 +1,22 @@
+import { loadPlan } from './atlas';
 import { curveLinear, curveCatmullRom, line } from 'd3-shape';
 import { neighborhoods, type MapId, type Label, type Place } from './places';
 import icons from './icons.json';
 import styles from './map.css?inline';
 import template from './controls.html?raw';
 
-async function villagePaths() {
-  const { default: data } = await import('./village.json');
-  return {
-    coast: new Path2D(data.coast),
-    parks: new Path2D(data.parks),
-    streets: new Path2D(data.streets),
-    lanes: new Path2D(data.lanes),
-    avenues: new Path2D(data.avenues),
-  };
-}
-
 // Keep styles, controls and pointer listeners local to one listing. Only the
 // chosen terrain or the Village street geometry is fetched as the map nears view.
-export async function mountMap(container: HTMLElement, key: MapId, signal: AbortSignal) {
+export async function mountMap(
+  container: HTMLElement,
+  key: MapId,
+  signal: AbortSignal,
+  cover: string
+) {
   const world = neighborhoods.find(w => w.id === key)!;
-  const city = key === 'nyc' ? await villagePaths() : null;
-  const terrain = city ? null : new Image();
-  if (terrain) {
-    terrain.src = '/images/neighborhoods/' + key + '.webp';
-    await terrain.decode();
-  }
-  if (signal.aborted) return;
+  const plan = await loadPlan(key, signal);
+  if (!plan || signal.aborted) return;
+  const { terrain, streetLabels } = plan;
   const shadow = container.shadowRoot ?? container.attachShadow({ mode: 'open' });
   // All template, copy, icons and URLs are bundled with the app, never supplied by guests.
   shadow.innerHTML = '<style>' + styles + '</style>' + template;
@@ -73,6 +64,27 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
     anim = 0,
     routeAnim = 0,
     routeProgress = 1;
+  let hideLabels = false,
+    lastTier = 0,
+    savedCamera: (typeof cam & { relative: number }) | null = null;
+  const scaleStops = [1, 1.65, 2.85];
+  const levelButtons = [...shadow.querySelectorAll<HTMLButtonElement>('#levels button')];
+  const menuModes = [...shadow.querySelectorAll<HTMLButtonElement>('[data-mode]')];
+  function jumpTo(tier: number) {
+    if (selected !== null) clearDetail();
+    dismiss();
+    moveTo(tier === 0 ? initial() : { ...cam, s: initialZoom() * scaleStops[tier] }, 430);
+  }
+  levelButtons.forEach((button, i) => (button.onclick = () => jumpTo(i)));
+  function setTier(z: number) {
+    const active = z < 1.32 ? 0 : z < 2.14 ? 1 : 2;
+    if (lastTier !== active) {
+      levelButtons.forEach((button, i) =>
+        button.setAttribute('aria-pressed', String(i === active))
+      );
+      lastTier = active;
+    }
+  }
   function pixel(x: number, y: number): [number, number] {
     return [width / 2 + (x - cam.x) * cam.s, height / 2 + (y - cam.y) * cam.s];
   }
@@ -100,10 +112,16 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
     function step(t: number) {
       const p = clamp((t - t0) / ms, 0, 1),
         f = 1 - Math.pow(1 - p, 3.4);
+      // Interpolate inverse scale for the centre so the point beneath the cursor stays fixed.
+      const scale = start.s * Math.pow(end.s / start.s, f);
+      const offset =
+        Math.abs(end.s - start.s) < 0.001
+          ? f
+          : (1 / start.s - 1 / scale) / (1 / start.s - 1 / end.s);
       cam = within({
-        x: start.x + (end.x - start.x) * f,
-        y: start.y + (end.y - start.y) * f,
-        s: start.s + (end.s - start.s) * f,
+        x: start.x + (end.x - start.x) * offset,
+        y: start.y + (end.y - start.y) * offset,
+        s: scale,
       });
       render();
       if (p < 1) anim = requestAnimationFrame(step);
@@ -137,7 +155,7 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     lower = Math.max(width / SIZE, height / H);
-    upper = Math.max(2.65, lower * 3);
+    upper = Math.max(3.45, initialZoom() * (world.id === 'nyc' ? 5.6 : 3.1));
     if (reset) cam = initial();
     else cam = within({ ...cam, s: (cam.s * initialZoom()) / old });
     if (selected !== null) cam = targetFor(selected);
@@ -147,39 +165,10 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
   function initialZoom() {
     return Math.max(width / 675, height / 425);
   }
-  function nycMap() {
-    const s = cam.s;
-    if (!city) return;
-    ctx.fillStyle = '#bfe3f6';
-    ctx.fillRect(0, 0, width, height);
-    ctx.save();
-    ctx.translate(width / 2 - cam.x * s, height / 2 - cam.y * s);
-    ctx.scale(s, s);
-    function area(geometry: Path2D, fill: string | null, stroke?: string, size = 1) {
-      if (fill) {
-        ctx.fillStyle = fill;
-        ctx.fill(geometry, 'evenodd');
-      }
-      if (stroke) {
-        ctx.strokeStyle = stroke;
-        ctx.lineWidth = size;
-        ctx.stroke(geometry);
-      }
-    }
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    area(city.coast, '#eeece9', '#aed9ed', 0.55);
-    area(city.parks, '#d4edc2');
-    const r = Math.pow(1.6 / s, 0.24);
-    area(city.streets, null, '#dfdcd7', 3.7 * r);
-    area(city.avenues, null, '#d9d6ce', 6.2 * r);
-    area(city.lanes, null, '#fefefd', 1.4 * r);
-    area(city.streets, null, '#fff', 3.1 * r);
-    area(city.avenues, null, '#fffefa', 5.35 * r);
-    ctx.restore();
-  }
   function track(p: Place) {
-    const curve = world.id === 'nyc' ? curveLinear : curveCatmullRom.alpha(0.45);
+    const curve = ['titanic', 'nyc', 'tokyo', 'berlin'].includes(world.id)
+      ? curveLinear
+      : curveCatmullRom.alpha(0.45);
     const points = [world.home, ...p.via, [p.x, p.y]].map(([x, y]) => pixel(x, y));
     return new Path2D(line().curve(curve)(points) || '');
   }
@@ -190,7 +179,7 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
     ink.lineCap = 'round';
     ink.lineJoin = 'round';
     world.points.forEach((p, j) => {
-      if (!allRoutes && selected !== j) return;
+      if (p.minZoom || (!allRoutes && selected !== j)) return;
       const active = selected === j,
         line = track(p);
       const length =
@@ -206,7 +195,20 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
       ink.stroke(line);
       ink.strokeStyle = world.trail;
       ink.lineWidth = active ? 3.45 : 2.5;
-      if (routeProgress === 1 && ['pandora', 'nyc', 'nile'].includes(world.id))
+      if (
+        routeProgress === 1 &&
+        [
+          'pandora',
+          'nyc',
+          'nile',
+          'persia',
+          'titanic',
+          'lascaux',
+          'atlantis',
+          'agra',
+          'berlin',
+        ].includes(world.id)
+      )
         ink.setLineDash(world.id === 'nyc' ? [1, 5] : [6, 5]);
       ink.stroke(line);
     });
@@ -240,6 +242,8 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
       });
   }
   function layout() {
+    const ratio = cam.s / initialZoom();
+    setTier(ratio);
     const [hx, hy] = pixel(...world.home);
     const m = innerWidth <= 650 ? 22 : 24;
     const shift = (el: HTMLElement, x: number, y: number) =>
@@ -273,12 +277,24 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
       const pt = world.points[j],
         { el, name } = pins[j],
         [x, y] = pixel(pt.x, pt.y);
-      const b = box(x, y, 29, 29, 3);
+      const minScale =
+        pt.minZoom === 1.28 && width < 510 && ['titanic', 'atlantis', 'berlin'].includes(world.id)
+          ? 0.95
+          : pt.minZoom || 0;
+      if ((hideLabels || ratio < minScale) && selected !== j) {
+        if (el.style.visibility !== 'hidden') el.style.visibility = 'hidden';
+        continue;
+      }
+      const b = box(x, y, pt.minZoom ? 24 : 29, pt.minZoom ? 24 : 29, 3);
       if (!available(b)) {
         el.style.visibility = 'hidden';
         continue;
       }
-      el.style.visibility = 'visible';
+      if (el.style.visibility !== 'visible') {
+        el.style.visibility = 'visible';
+        if (pt.minZoom && !reduce.matches)
+          el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 190 });
+      }
       shift(el, x - 20, y - 20);
       taken.push(b);
       draw.push({ j, el, name, x, y, pt });
@@ -305,7 +321,12 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
         [x, y] = pixel(px, py),
         a = Math.abs((angle * Math.PI) / 180);
       const b = box(x, y, w * Math.cos(a) + 15 * Math.sin(a), w * Math.sin(a) + 15 * Math.cos(a));
-      const show = cam.s / initialZoom() >= limit && available(b);
+      const show =
+        !hideLabels &&
+        !(world.id === 'nyc' && spec[3] === 'road' && ratio > 1.23) &&
+        ratio >= limit &&
+        !(ratio > 2.1 && spec[3] === 'area') &&
+        available(b);
       node.style.visibility = show ? 'visible' : 'hidden';
       if (show) {
         node.style.transform =
@@ -319,23 +340,55 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
         taken.push(b);
       }
     }
+    // Label the actual street segments in the viewport, in screen pixels.
+    if (streetLabels && ratio > 1.23 && !hideLabels) {
+      ctx.save();
+      ctx.font = (ratio > 2 ? '540 12px' : '520 11px') + ' Figtree, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 2.8;
+      ctx.strokeStyle = 'rgba(255,255,255,.93)';
+      ctx.fillStyle = '#6b6762';
+      for (const [name, segments] of Object.entries(streetLabels)) {
+        let placed: { x: number; y: number; a: number; b: number[] } | undefined,
+          score = -Infinity;
+        for (const [u, v, degrees, len] of segments) {
+          const [x, y] = pixel(u, v);
+          if (x < 19 || x > width - 19 || y < 16 || y > height - 16) continue;
+          const rank = len * 0.31 - Math.hypot(x - width / 2, y - height / 2) * 0.04;
+          if (rank < score) continue;
+          const a = (degrees * Math.PI) / 180,
+            w = ctx.measureText(name).width,
+            c = Math.abs(Math.cos(a)),
+            s = Math.abs(Math.sin(a));
+          const b = box(x, y, w * c + 12 * s, w * s + 12 * c, 4);
+          if (!available(b)) continue;
+          score = rank;
+          placed = { b, x, y, a };
+        }
+        if (placed) {
+          const { x, y, a, b } = placed;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(a);
+          ctx.strokeText(name, 0, 0);
+          ctx.fillText(name, 0, 0);
+          ctx.restore();
+          taken.push(b);
+        }
+      }
+      ctx.restore();
+    }
   }
   function render() {
-    if (terrain) {
-      ctx.drawImage(
-        terrain,
-        width / 2 - cam.x * cam.s,
-        height / 2 - cam.y * cam.s,
-        SIZE * cam.s,
-        H * cam.s
-      );
-    } else nycMap();
+    terrain(ctx, cam, width, height, dpr, layout);
     drawRoutes();
     $<HTMLButtonElement>('minus').disabled = cam.s <= lower + 0.0001;
     $<HTMLButtonElement>('plus').disabled = cam.s >= upper - 0.0001;
     const unit = world.meters / cam.s;
-    const length = [10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000].reduce((a, b) =>
-      Math.abs(b / unit - 62) < Math.abs(a / unit - 62) ? b : a
+    const length = [0.5, 1, 2, 3, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000].reduce(
+      (a, b) => (Math.abs(b / unit - 62) < Math.abs(a / unit - 62) ? b : a)
     );
     $('scale').textContent = length >= 1000 ? length / 1000 + ' km' : length + ' m';
     $('scale').style.width = Math.max(36, length / unit) + 'px';
@@ -352,7 +405,7 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
     pins.push(
       ...world.points.map((pt, j) => {
         const el = document.createElement('button');
-        el.className = 'pin';
+        el.className = pt.minZoom ? 'pin local' : 'pin';
         el.setAttribute('aria-label', pt.name + ', ' + pt.ride);
         el.setAttribute('aria-pressed', 'false');
         el.dataset.side = pt.side;
@@ -382,13 +435,29 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
     indexLabels();
   }
   function targetFor(j: number) {
+    const p = world.points[j];
+    if (p?.minZoom) {
+      const s = Math.max(
+        cam.s,
+        initialZoom() * Math.max(p.minZoom + 0.13, 2.14),
+        52 / Math.max(Math.abs(p.x - world.home[0]), Math.abs(p.y - world.home[1]))
+      );
+      let xx = width < 600 ? 17 : 0;
+      const panel = $('detail');
+      if (panel.offsetTop < height && (H - p.y) * s < height - panel.offsetTop + 42) {
+        xx = Math.min(xx, width / 2 - panel.offsetLeft - panel.offsetWidth - 42);
+      }
+      return within({ s, x: p.x + xx / s, y: p.y - 10 / s });
+    }
     const [x, y] = world.home;
     const [tx, ty] = j < 0 ? world.home : [world.points[j].x, world.points[j].y];
     const obstaclesHere = obstacles();
     const body = $('detail'),
       mini = innerWidth <= 650;
     const right = $('tools').offsetWidth + 20;
-    const desired = clamp(initialZoom() * (j < 0 ? 1.12 : 1.52), lower, upper);
+    const minimum =
+      j < 0 ? lower : Math.max(lower, 52 / Math.max(Math.abs(tx - x), Math.abs(ty - y)));
+    const desired = clamp(initialZoom() * (j < 0 ? 1.12 : 1.52), minimum, upper);
     const bottom = mini ? 0 : Math.max(0, height - body.offsetTop);
     const fx = (width - right) / 2,
       fy = (height - bottom + ($('find').offsetHeight ? 56 : 0)) / 2;
@@ -403,7 +472,7 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
       return (edge < r ? 10000 + 300 * (r - edge) : 0) + Math.max(0, r + 13 - edge) ** 2;
     }
     const steps = [0, -5, 5, -12, 12, -26, 26, -46, 46, -68, 68, -96, 96, -132, 132, -172, 172];
-    const scales = Array.from({ length: 19 }, (_, i) => desired - ((desired - lower) * i) / 18);
+    const scales = Array.from({ length: 19 }, (_, i) => desired - ((desired - minimum) * i) / 18);
     for (const s of scales) {
       const shrink = (desired - s) / desired;
       const cost = shrink * shrink * 15600;
@@ -438,7 +507,7 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
     nearby.replaceChildren();
     if (selected !== null) {
       for (const [i, entry] of world.points.entries()) {
-        if (i === selected) continue;
+        if (entry.minZoom || i === selected) continue;
         const button = document.createElement('button');
         button.className = 'row';
         content(button, summary(entry) + symbol('caret-right'));
@@ -460,13 +529,15 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
       .querySelectorAll('button')
       .forEach((b, j) => b.setAttribute('aria-pressed', String(selected === j)));
     $('layer').hidden = selected !== null;
-    $('layer').setAttribute('aria-pressed', String(allRoutes));
+    redrawLayer();
     $('detail').hidden = selected === null;
   }
   function select(j: number, fromBelow = false) {
     dismiss();
     field.blur();
+    if (selected === null) savedCamera = { ...cam, relative: cam.s / initialZoom() };
     allRoutes = false;
+    hideLabels = false;
     if (j === selected && !fromBelow) {
       clearDetail(true);
       return;
@@ -476,9 +547,7 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
     if (j < 0) {
       content(
         $('fact'),
-        '<div class="stay"><img src="' +
-          world.cover +
-          '" alt=""><div><strong>' +
+        '<div class="stay"><img alt=""><div><strong>' +
           world.title +
           '</strong><p>' +
           world.location +
@@ -486,11 +555,19 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
           world.year +
           '</p></div></div>'
       );
+      const photo = $('fact').querySelector('img')!;
+      photo.onerror = () => {
+        photo.hidden = true;
+      };
+      photo.src = world.cover || cover;
     } else {
-      const mode =
-        point.ride.includes('foot') || point.ride.includes('walk')
-          ? 'person-simple-walk'
-          : world.transport;
+      const mode = point.minZoom
+        ? point.icon
+        : point.ride.includes('by boat')
+          ? 'boat'
+          : point.ride.includes('foot') || point.ride.includes('walk')
+            ? 'person-simple-walk'
+            : world.transport;
       content(
         $('fact'),
         '<strong>' +
@@ -498,10 +575,21 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
           '</strong><div class="travel">' +
           symbol(mode) +
           point.ride +
-          ' from your stay</div><p>' +
+          (point.minZoom ? '' : ' from your stay') +
+          '</div><p>' +
           point.note +
-          '</p>'
+          '</p>' +
+          (point.minZoom
+            ? ''
+            : '<button id="explore">' +
+              symbol('magnifying-glass-plus') +
+              'Explore this area</button>')
       );
+      if (!point.minZoom)
+        $('explore').onclick = () => {
+          clearDetail();
+          moveTo({ x: point.x, y: point.y, s: initialZoom() * 2.64 }, 530);
+        };
     }
     syncSelection();
     if (height !== view.clientHeight) measure();
@@ -516,24 +604,60 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
     selected = null;
     syncSelection();
     if (height !== view.clientHeight) measure();
-    if (reset) moveTo(initial());
+    if (reset)
+      moveTo(savedCamera ? { ...savedCamera, s: savedCamera.relative * initialZoom() } : initial());
     else render();
+    savedCamera = null;
   }
   function resetView() {
     dismiss();
     allRoutes = false;
+    hideLabels = false;
+    savedCamera = null;
     clearDetail(true);
     $('feedback').textContent = 'Centered on ' + world.title;
   }
-  function toggleLayer() {
-    dismiss();
-    allRoutes = !allRoutes;
-    clearDetail(true);
-    if (allRoutes) animateRoutes();
-    else drawRoutes();
-    $('feedback').textContent = world.layer + (allRoutes ? ' shown' : ' hidden');
+  function redrawLayer() {
+    const mode = hideLabels ? 'terrain' : allRoutes ? 'routes' : 'places';
+    const title = hideLabels ? terrainWord() : allRoutes ? world.layer : 'Map layers';
+    if ($('layer').textContent !== title)
+      content($('layer'), symbol(allRoutes ? 'path' : 'stack') + title);
+    for (const button of menuModes)
+      button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+    $('choices').querySelector('[data-mode="routes"] strong')!.textContent = world.layer;
+    $('choices').querySelector('[data-mode="terrain"] strong')!.textContent = terrainWord();
   }
+  function terrainWord() {
+    return world.id === 'titanic'
+      ? 'Deck plan'
+      : world.id === 'nyc'
+        ? 'Streets'
+        : world.id === 'bermuda'
+          ? 'Depth chart'
+          : 'Terrain';
+  }
+  function modeChoice(m: string | undefined) {
+    dismiss();
+    allRoutes = m === 'routes';
+    hideLabels = m === 'terrain';
+    if (allRoutes) animateRoutes();
+    redrawLayer();
+    render();
+    $('feedback').textContent =
+      (allRoutes ? world.layer : hideLabels ? terrainWord() : 'Places') + ' shown';
+  }
+
+  menuModes.forEach(btn => {
+    btn.insertAdjacentHTML('beforeend', symbol('check'));
+    btn.lastElementChild!.className = 'selectedmark';
+    btn.onclick = () => {
+      modeChoice(btn.dataset.mode);
+      $('layer').focus({ preventScroll: true });
+    };
+  });
   function dismiss() {
+    $('choices').hidden = true;
+    $('layer').setAttribute('aria-expanded', 'false');
     results.hidden = true;
     field.value = '';
     $('clear').hidden = true;
@@ -617,7 +741,12 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
     $('source').hidden = !open;
     $('credit').setAttribute('aria-expanded', String(open));
   };
-  $('layer').onclick = toggleLayer;
+  $('layer').onclick = () => {
+    const open = $('choices').hidden;
+    dismiss();
+    $('choices').hidden = !open;
+    $('layer').setAttribute('aria-expanded', String(open));
+  };
   home.onclick = () => select(-1);
   $('close').onclick = () => {
     clearDetail(true);
@@ -663,19 +792,22 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
   mapEl.addEventListener('keydown', ev => {
     if (ev.key !== 'Escape') return;
     ev.preventDefault();
-    if (!results.hidden || !$('source').hidden) {
+    if (!results.hidden || !$('source').hidden || !$('choices').hidden) {
+      const layers = !$('choices').hidden;
       dismiss();
       field.blur();
+      if (layers) $('layer').focus({ preventScroll: true });
     } else if (selected !== null) {
       clearDetail(true);
       view.focus({ preventScroll: true });
     } else if (dialog.open) expand();
-    else if (allRoutes) toggleLayer();
+    else if (allRoutes || hideLabels) modeChoice('places');
   });
   document.addEventListener(
     'pointerdown',
     e => {
-      if (!(e.composedPath()[0] as Element).closest('#find,#source,#credit')) dismiss();
+      if (!(e.composedPath()[0] as Element).closest('#find,#source,#credit,#choices,#layer'))
+        dismiss();
     },
     { signal }
   );
@@ -698,7 +830,10 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
   // Use an anchor under the fingers so pinch and wheel zoom don't jump to the middle.
   const pointers = new Map<number, [number, number]>();
   let gesture: ReturnType<typeof touchState>,
-    moved = false;
+    moved = false,
+    lastMove = 0,
+    speedX = 0,
+    speedY = 0;
   function local(e: MouseEvent): [number, number] {
     const r = view.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top];
@@ -720,6 +855,9 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
     moved = pointers.size === 2;
     gesture = touchState();
     view.classList.add('drag');
+    speedX = 0;
+    speedY = 0;
+    lastMove = performance.now();
   });
   view.addEventListener('pointermove', ev => {
     if (!pointers.has(ev.pointerId)) return;
@@ -729,11 +867,19 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
     if (Math.hypot(p.x - g.x, p.y - g.y) > 3) moved = true;
     if (!moved) return;
     const anchor = anchorZoom(g.start, g.d ? (g.start.s * p.d) / g.d : g.start.s, g.x, g.y);
+    const now = performance.now(),
+      dt = Math.max(8, now - lastMove),
+      prev = cam;
     cam = within({
       x: anchor.x - (p.x - g.x) / anchor.s,
       y: anchor.y - (p.y - g.y) / anchor.s,
       s: anchor.s,
     });
+    if (pointers.size === 1) {
+      speedX = 0.54 * speedX + (0.46 * (cam.x - prev.x)) / dt;
+      speedY = 0.54 * speedY + (0.46 * (cam.y - prev.y)) / dt;
+    }
+    lastMove = now;
     render();
   });
   function endTouch(ev: PointerEvent) {
@@ -741,8 +887,18 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
     if (pointers.size) {
       gesture = touchState();
       moved = true;
+      speedX = speedY = 0;
     } else {
       view.classList.remove('drag');
+      if (moved && performance.now() - lastMove < 63 && !reduce.matches && ev.type === 'pointerup')
+        moveTo(
+          {
+            ...cam,
+            x: cam.x + clamp(speedX * 110, -120 / cam.s, 120 / cam.s),
+            y: cam.y + clamp(speedY * 110, -120 / cam.s, 120 / cam.s),
+          },
+          310
+        );
       if (!moved && ev.type === 'pointerup' && selected !== null) clearDetail(true);
     }
   }
@@ -754,9 +910,11 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
   view.addEventListener(
     'wheel',
     ev => {
+      if (!results.hidden || !$('choices').hidden || !$('source').hidden) return;
       if (!dialog.open && !ev.ctrlKey && !ev.metaKey) return;
       ev.preventDefault();
-      zoom(Math.exp(-clamp(ev.deltaY, -150, 150) * 0.0035), ...local(ev), 0);
+      const delta = clamp(ev.deltaY * (ev.deltaMode === 1 ? 16 : 1), -120, 120);
+      zoom(Math.exp(-delta * (ev.ctrlKey ? 0.009 : 0.0031)), ...local(ev), 0);
     },
     { passive: false }
   );
@@ -766,10 +924,10 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
   $('place').innerHTML =
     world.location + '<span class="year"><span class="dot">·</span>' + world.year + '</span>';
   $('intro').textContent = world.intro;
-  $('credit').textContent = key === 'nyc' ? 'Map data' : 'Illustrated map';
+  $('credit').textContent = key === 'nyc' ? 'Map data' : 'Map info';
   $('source').innerHTML =
     key === 'nyc'
-      ? '<strong>Greenwich Village, 1995</strong>Street geometry from <a href="https://github.com/fillerwriter/nyc-streets" target="_blank" rel="noopener">US Census TIGER/Line</a> and <a href="https://github.com/dwillis/nyc-maps" target="_blank" rel="noopener">NYC borough boundaries</a>. The 1995 places, parks and walks are illustrative. Central Perk is fictional.'
+      ? '<strong>Greenwich Village, 1995</strong>Street geometry from <a href="https://github.com/fillerwriter/nyc-streets" target="_blank" rel="noopener">US Census TIGER/Line</a> and <a href="https://github.com/dwillis/nyc-maps" target="_blank" rel="noopener">NYC borough boundaries</a>. Building patterns, parks, 1995 places and walks are illustrative. Central Perk is fictional.'
       : '<strong>About this map</strong>' +
         {
           nile: 'An artistic reconstruction of Giza in the Old Kingdom.',
@@ -777,9 +935,19 @@ export async function mountMap(container: HTMLElement, key: MapId, signal: Abort
           moon: 'An imagined neighborhood around the Lunar Hilton.',
           mars: 'An imagined settlement on the slopes of Olympus Mons.',
           pandora: 'An imagined route through Pandora’s floating mountains.',
+          area: 'An imaginary desert village for guests, with fictional roads and buildings.',
+          berlin: 'A fictional neighborhood in wartime Berlin.',
+          lascaux: 'An interpretation of the Vézère valley in the Paleolithic.',
+          tokyo: 'A parallel Tokyo where the Shōwa era continued.',
+          agra: 'A garden plan inspired by Mughal Agra.',
+          persia: 'An imagined encampment in the Persian hills.',
+          bermuda:
+            'A fictional depth chart around the research platform. Unsuitable for navigation.',
+          titanic: 'An imagined arrangement of first-class spaces across several decks.',
+          atlantis: 'An imagined city of canals before the island disappeared.',
         }[key] +
         ' Distances and travel times are illustrative.';
-  content($('layer'), symbol('path') + world.layer);
+  redrawLayer();
   content(
     $('highlights'),
     world.points

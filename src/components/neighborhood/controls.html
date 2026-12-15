@@ -1,6 +1,14 @@
 <section aria-labelledby="heading">
-  <h2 id="heading">Where you’ll be</h2>
-  <p id="place" aria-live="polite"></p>
+  <div class="overview">
+    <div>
+      <h2 id="heading">Where you’ll be</h2>
+      <p id="place" aria-live="polite"></p>
+    </div>
+    <div id="levels" role="group" aria-label="Zoom to detail">
+      <button aria-pressed="true">Overview</button><button aria-pressed="false">Nearby</button
+      ><button aria-pressed="false">Close-up</button>
+    </div>
+  </div>
   <div id="anchor">
     <div id="map" aria-label="Neighborhood map" role="region">
       <div
@@ -46,7 +54,12 @@
           <i data-icon="crosshair-simple"></i>
         </button>
       </div>
-      <button id="layer" aria-pressed="false"></button>
+      <button id="layer" aria-expanded="false" aria-controls="choices"></button>
+      <div id="choices" hidden role="group" aria-label="Map layers">
+        <button data-mode="places"><i data-icon="map-pin"></i><strong>Places</strong></button>
+        <button data-mode="routes"><i data-icon="path"></i><strong>Routes</strong></button>
+        <button data-mode="terrain"><i data-icon="mountains"></i><strong>Terrain</strong></button>
+      </div>
       <div id="key">
         <button id="credit" aria-label="About this map" aria-expanded="false"></button
         ><span id="scale"></span>
