@@ -1,4 +1,4 @@
-import { loadPlan } from './atlas';
+import { loadImagery, orbitalViews } from './imagery';
 import { curveLinear, curveCatmullRom, line } from 'd3-shape';
 import { neighborhoods, type MapId, type Label, type Place } from './places';
 import icons from './icons.json';
@@ -6,7 +6,7 @@ import styles from './map.css?inline';
 import template from './controls.html?raw';
 
 // Keep styles, controls and pointer listeners local to one listing. Only the
-// chosen terrain or the Village street geometry is fetched as the map nears view.
+// chosen image and its label data are fetched as the map nears view.
 export async function mountMap(
   container: HTMLElement,
   key: MapId,
@@ -14,9 +14,9 @@ export async function mountMap(
   cover: string
 ) {
   const world = neighborhoods.find(w => w.id === key)!;
-  const plan = await loadPlan(key, signal);
+  const plan = await loadImagery(key, signal);
   if (!plan || signal.aborted) return;
-  const { terrain, streetLabels } = plan;
+  const { image, streetLabels } = plan;
   const shadow = container.shadowRoot ?? container.attachShadow({ mode: 'open' });
   // All template, copy, icons and URLs are bundled with the app, never supplied by guests.
   shadow.innerHTML = '<style>' + styles + '</style>' + template;
@@ -67,13 +67,17 @@ export async function mountMap(
   let hideLabels = false,
     lastTier = 0,
     savedCamera: (typeof cam & { relative: number }) | null = null;
-  const scaleStops = [1, 1.65, 2.85];
+  const scaleStops = [1, 1.6, 2.4];
   const levelButtons = [...shadow.querySelectorAll<HTMLButtonElement>('#levels button')];
   const menuModes = [...shadow.querySelectorAll<HTMLButtonElement>('[data-mode]')];
   function jumpTo(tier: number) {
+    closeOrbit();
     if (selected !== null) clearDetail();
     dismiss();
-    moveTo(tier === 0 ? initial() : { ...cam, s: initialZoom() * scaleStops[tier] }, 430);
+    const start = initial();
+    const centered = Math.hypot(cam.x - start.x, cam.y - start.y, cam.s - start.s) < 0.001;
+    const [x, y] = centered ? world.home : [cam.x, cam.y];
+    moveTo(tier === 0 ? initial() : { x, y, s: initialZoom() * scaleStops[tier] }, 430);
   }
   levelButtons.forEach((button, i) => (button.onclick = () => jumpTo(i)));
   function setTier(z: number) {
@@ -95,9 +99,27 @@ export async function mountMap(
     return { x: clamp(c.x, dx, SIZE - dx), y: clamp(c.y, dy, H - dy), s };
   }
   function initial() {
-    const [x, y] = world.home;
-    const s = Math.max(width / 675, height / 425);
-    return within({ x, y, s });
+    // Frame each neighborhood as a whole. In wide maps the stay may
+    // sit north or south of the features people are looking for.
+    const centerY: Partial<Record<MapId, number>> = {
+      mars: 257,
+      nile: 245,
+      atlantis: 236,
+      berlin: 203,
+      bay: 224,
+      tokyo: 248,
+      lascaux: 284,
+      bermuda: 245,
+      pandora: 251,
+    };
+    const portrait = width < height * 1.2;
+    // Allow for the zoom controls to the right of the launch pad on phones.
+    const x =
+      portrait && key === 'mars'
+        ? clamp(604 - (width / 2 - 86) / initialZoom(), world.home[0], 505)
+        : world.home[0];
+    const y = portrait ? world.home[1] : (centerY[key] ?? world.home[1]);
+    return within({ x, y, s: initialZoom() });
   }
   function moveTo(target: typeof cam, ms = 440) {
     cancelAnimationFrame(anim);
@@ -155,7 +177,7 @@ export async function mountMap(
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     lower = Math.max(width / SIZE, height / H);
-    upper = Math.max(3.45, initialZoom() * (world.id === 'nyc' ? 5.6 : 3.1));
+    upper = Math.max(3.45, initialZoom() * 2.85);
     if (reset) cam = initial();
     else cam = within({ ...cam, s: (cam.s * initialZoom()) / old });
     if (selected !== null) cam = targetFor(selected);
@@ -163,7 +185,7 @@ export async function mountMap(
     render();
   }
   function initialZoom() {
-    return Math.max(width / 675, height / 425);
+    return Math.max(width / (key === 'mars' ? SIZE : 734), height / 488);
   }
   function track(p: Place) {
     const curve = ['titanic', 'nyc', 'tokyo', 'berlin'].includes(world.id)
@@ -232,7 +254,7 @@ export async function mountMap(
   }
   // Keep selectable markers away from the actual control and card bounds.
   function obstacles() {
-    const nodes = [$('field'), $('tools'), $('key'), $('layer'), $('detail')];
+    const nodes = [$('field'), $('tools'), $('key'), $('modes'), $('detail')];
     return nodes
       .filter(n => n.offsetHeight > 0 && n.offsetTop < height)
       .map(n => {
@@ -245,10 +267,13 @@ export async function mountMap(
     const ratio = cam.s / initialZoom();
     setTier(ratio);
     const [hx, hy] = pixel(...world.home);
-    const m = innerWidth <= 650 ? 22 : 24;
+    // Keep the end of the pin on the roof, with the icon floating above it.
+    const m = 21;
+    const lift = 32;
+    home.hidden = hideLabels;
     const shift = (el: HTMLElement, x: number, y: number) =>
       (el.style.translate = Math.round(x) + 'px ' + Math.round(y) + 'px');
-    shift(home, hx - m, hy - m);
+    shift(home, hx - m, hy - m - lift);
     const taken: number[][] = [];
     const box = (x: number, y: number, w: number, h: number, p = 3) => [
       x - w / 2 - p,
@@ -262,7 +287,8 @@ export async function mountMap(
       b[1] >= 3 &&
       b[3] < height - 3 &&
       !taken.some(a => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]);
-    taken.push(box(hx, hy, m * 2, m * 2, 6), ...obstacles());
+    taken.push(...obstacles());
+    if (!hideLabels) taken.push(box(hx, hy - lift + 6, m * 2, m * 2 + 12, 5));
     const order = pins.map((pin, j) => j);
     if (selected !== null && selected >= 0) order.unshift(...order.splice(selected, 1));
     const draw: {
@@ -276,9 +302,12 @@ export async function mountMap(
     for (const j of order) {
       const pt = world.points[j],
         { el, name } = pins[j],
-        [x, y] = pixel(pt.x, pt.y);
+        [x, anchor] = pixel(pt.x, pt.y),
+        y = anchor - 21;
       const minScale =
-        pt.minZoom === 1.28 && width < 510 && ['titanic', 'atlantis', 'berlin'].includes(world.id)
+        pt.minZoom === 1.28 &&
+        width < 510 &&
+        ['titanic', 'atlantis', 'berlin', 'agra', 'moon'].includes(world.id)
           ? 0.95
           : pt.minZoom || 0;
       if ((hideLabels || ratio < minScale) && selected !== j) {
@@ -302,12 +331,12 @@ export async function mountMap(
     for (const { j, el, name, x, y, pt } of draw) {
       const l = pins[j].w;
       const options: Record<string, [number, number]> = {
-        bottom: [x, y + 26],
+        bottom: [x, y + 29],
         top: [x, y - 26],
         left: [x - 19 - l / 2, y],
         right: [x + 19 + l / 2, y],
       };
-      const side = [pt.side, 'bottom', 'top', 'left', 'right'].find(d =>
+      const side = [pt.side, 'top', 'left', 'right', 'bottom'].find(d =>
         available(box(options[d][0], options[d][1], l, 15, 1))
       );
       if (side) {
@@ -348,8 +377,8 @@ export async function mountMap(
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
       ctx.lineWidth = 2.8;
-      ctx.strokeStyle = 'rgba(255,255,255,.93)';
-      ctx.fillStyle = '#6b6762';
+      ctx.strokeStyle = 'rgba(12,18,22,.74)';
+      ctx.fillStyle = '#fcfcfc';
       for (const [name, segments] of Object.entries(streetLabels)) {
         let placed: { x: number; y: number; a: number; b: number[] } | undefined,
           score = -Infinity;
@@ -382,7 +411,8 @@ export async function mountMap(
     }
   }
   function render() {
-    terrain(ctx, cam, width, height, dpr, layout);
+    const [left, top] = pixel(0, 0);
+    ctx.drawImage(image, left, top, SIZE * cam.s, H * cam.s);
     drawRoutes();
     $<HTMLButtonElement>('minus').disabled = cam.s <= lower + 0.0001;
     $<HTMLButtonElement>('plus').disabled = cam.s >= upper - 0.0001;
@@ -434,20 +464,27 @@ export async function mountMap(
     );
     indexLabels();
   }
+  // Pin heads sit above their anchors. Leave room for the full height of
+  // the home pin when the destination is directly north of the stay.
+  function pinSeparation(x: number, y: number) {
+    const dx = Math.abs(x - world.home[0]);
+    const dy = Math.abs(y - world.home[1]);
+    return Math.min(52 / dx, (y < world.home[1] ? 58 : 52) / dy);
+  }
   function targetFor(j: number) {
     const p = world.points[j];
     if (p?.minZoom) {
       const s = Math.max(
         cam.s,
         initialZoom() * Math.max(p.minZoom + 0.13, 2.14),
-        52 / Math.max(Math.abs(p.x - world.home[0]), Math.abs(p.y - world.home[1]))
+        pinSeparation(p.x, p.y)
       );
       let xx = width < 600 ? 17 : 0;
       const panel = $('detail');
       if (panel.offsetTop < height && (H - p.y) * s < height - panel.offsetTop + 42) {
         xx = Math.min(xx, width / 2 - panel.offsetLeft - panel.offsetWidth - 42);
       }
-      return within({ s, x: p.x + xx / s, y: p.y - 10 / s });
+      return within({ s, x: p.x + xx / s, y: p.y - 20 / s });
     }
     const [x, y] = world.home;
     const [tx, ty] = j < 0 ? world.home : [world.points[j].x, world.points[j].y];
@@ -455,12 +492,11 @@ export async function mountMap(
     const body = $('detail'),
       mini = innerWidth <= 650;
     const right = $('tools').offsetWidth + 20;
-    const minimum =
-      j < 0 ? lower : Math.max(lower, 52 / Math.max(Math.abs(tx - x), Math.abs(ty - y)));
+    const minimum = j < 0 ? lower : Math.max(lower, pinSeparation(tx, ty));
     const desired = clamp(initialZoom() * (j < 0 ? 1.12 : 1.52), minimum, upper);
     const bottom = mini ? 0 : Math.max(0, height - body.offsetTop);
     const fx = (width - right) / 2,
-      fy = (height - bottom + ($('find').offsetHeight ? 56 : 0)) / 2;
+      fy = (height - bottom + 44 + ($('find').offsetHeight ? 56 : 0)) / 2;
     // Test placements nearest the visual center. A full route is preferable
     // to a closer crop. Keep the destination visible on tall portrait maps.
     let best = Infinity,
@@ -491,8 +527,8 @@ export async function mountMap(
           const score =
             cost +
             ((xx + dx / 2 - fx) ** 2 + (yy + dy / 2 - fy) ** 2) * 0.12 +
-            penalty(xx, yy, 27) +
-            penalty(xx + dx, yy + dy, 23) * 4;
+            penalty(xx, yy - 32, 27) +
+            penalty(xx + dx, yy + dy - 21, 23) * 4;
           if (score < best) {
             best = score;
             result = c;
@@ -528,11 +564,12 @@ export async function mountMap(
     $('highlights')
       .querySelectorAll('button')
       .forEach((b, j) => b.setAttribute('aria-pressed', String(selected === j)));
-    $('layer').hidden = selected !== null;
+    $('modes').hidden = selected !== null;
     redrawLayer();
     $('detail').hidden = selected === null;
   }
   function select(j: number, fromBelow = false) {
+    closeOrbit();
     dismiss();
     field.blur();
     if (selected === null) savedCamera = { ...cam, relative: cam.s / initialZoom() };
@@ -588,7 +625,7 @@ export async function mountMap(
       if (!point.minZoom)
         $('explore').onclick = () => {
           clearDetail();
-          moveTo({ x: point.x, y: point.y, s: initialZoom() * 2.64 }, 530);
+          moveTo({ x: point.x, y: point.y, s: initialZoom() * scaleStops[2] }, 530);
         };
     }
     syncSelection();
@@ -617,24 +654,16 @@ export async function mountMap(
     clearDetail(true);
     $('feedback').textContent = 'Centered on ' + world.title;
   }
+  const imageryTitle = 'Imagery only';
   function redrawLayer() {
     const mode = hideLabels ? 'terrain' : allRoutes ? 'routes' : 'places';
-    const title = hideLabels ? terrainWord() : allRoutes ? world.layer : 'Map layers';
+    const title = hideLabels ? imageryTitle : allRoutes ? world.layer : 'Map layers';
     if ($('layer').textContent !== title)
       content($('layer'), symbol(allRoutes ? 'path' : 'stack') + title);
     for (const button of menuModes)
       button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
     $('choices').querySelector('[data-mode="routes"] strong')!.textContent = world.layer;
-    $('choices').querySelector('[data-mode="terrain"] strong')!.textContent = terrainWord();
-  }
-  function terrainWord() {
-    return world.id === 'titanic'
-      ? 'Deck plan'
-      : world.id === 'nyc'
-        ? 'Streets'
-        : world.id === 'bermuda'
-          ? 'Depth chart'
-          : 'Terrain';
+    $('choices').querySelector('[data-mode="terrain"] strong')!.textContent = imageryTitle;
   }
   function modeChoice(m: string | undefined) {
     dismiss();
@@ -644,7 +673,7 @@ export async function mountMap(
     redrawLayer();
     render();
     $('feedback').textContent =
-      (allRoutes ? world.layer : hideLabels ? terrainWord() : 'Places') + ' shown';
+      (allRoutes ? world.layer : hideLabels ? imageryTitle : 'Places') + ' shown';
   }
 
   menuModes.forEach(btn => {
@@ -747,6 +776,50 @@ export async function mountMap(
     $('choices').hidden = !open;
     $('layer').setAttribute('aria-expanded', String(open));
   };
+  // The regional photograph is a different scale from the local map. Keep
+  // the local camera intact when the guest travels to orbit and back.
+  const region = $('region');
+  const orbit = $('orbit');
+  const localPanels = [view, $('find'), $('tools'), $('modes'), $('key')];
+  function closeOrbit() {
+    if (region.hidden) return;
+    region.hidden = true;
+    orbit.setAttribute('aria-expanded', 'false');
+    for (const panel of localPanels) panel.inert = false;
+    orbit.focus({ preventScroll: true });
+  }
+  if (key === 'mars' || key === 'moon') {
+    const info = orbitalViews[key];
+    const photo = $<HTMLImageElement>('orbitalPhoto');
+    const site = $('returnToSite');
+    const credit = $<HTMLAnchorElement>('attribution');
+    const globe = $('globe');
+    orbit.hidden = false;
+    orbit.title = 'View ' + info.title + ' from orbit';
+    $('regionTitle').textContent = info.title;
+    $('planet').textContent = info.location;
+    $('description').textContent = info.description;
+    credit.textContent = info.credit;
+    credit.href = info.href;
+    region.dataset.body = key;
+    photo.alt = info.title + ' as seen from orbit';
+    photo.onerror = () => {
+      globe.hidden = true;
+    };
+    site.style.left = info.x + '%';
+    site.style.top = info.y + '%';
+    site.textContent = info.site;
+    site.setAttribute('aria-label', 'Return to ' + info.site);
+    site.onclick = $('exitOrbit').onclick = closeOrbit;
+    orbit.onclick = () => {
+      dismiss();
+      if (!photo.src) photo.src = '/images/neighborhoods/satellite/' + key + '-orbit.jpg';
+      region.hidden = false;
+      orbit.setAttribute('aria-expanded', 'true');
+      for (const panel of localPanels) panel.inert = true;
+      $('exitOrbit').focus({ preventScroll: true });
+    };
+  }
   home.onclick = () => select(-1);
   $('close').onclick = () => {
     clearDetail(true);
@@ -792,7 +865,8 @@ export async function mountMap(
   mapEl.addEventListener('keydown', ev => {
     if (ev.key !== 'Escape') return;
     ev.preventDefault();
-    if (!results.hidden || !$('source').hidden || !$('choices').hidden) {
+    if (!region.hidden) closeOrbit();
+    else if (!results.hidden || !$('source').hidden || !$('choices').hidden) {
       const layers = !$('choices').hidden;
       dismiss();
       field.blur();
@@ -927,7 +1001,7 @@ export async function mountMap(
   $('credit').textContent = key === 'nyc' ? 'Map data' : 'Map info';
   $('source').innerHTML =
     key === 'nyc'
-      ? '<strong>Greenwich Village, 1995</strong>Street geometry from <a href="https://github.com/fillerwriter/nyc-streets" target="_blank" rel="noopener">US Census TIGER/Line</a> and <a href="https://github.com/dwillis/nyc-maps" target="_blank" rel="noopener">NYC borough boundaries</a>. Building patterns, parks, 1995 places and walks are illustrative. Central Perk is fictional.'
+      ? '<strong>Greenwich Village, 1995</strong>Generated overhead view based on <a href="https://github.com/fillerwriter/nyc-streets" target="_blank" rel="noopener">US Census TIGER/Line</a> and <a href="https://github.com/dwillis/nyc-maps" target="_blank" rel="noopener">NYC borough boundaries</a>. Streets, parks, 1995 places and walks are approximate. Central Perk is fictional.'
       : '<strong>About this map</strong>' +
         {
           nile: 'An artistic reconstruction of Giza in the Old Kingdom.',
@@ -941,12 +1015,11 @@ export async function mountMap(
           tokyo: 'A parallel Tokyo where the Shōwa era continued.',
           agra: 'A garden plan inspired by Mughal Agra.',
           persia: 'An imagined encampment in the Persian hills.',
-          bermuda:
-            'A fictional depth chart around the research platform. Unsuitable for navigation.',
+          bermuda: 'An imagined reef around the research platform. Unsuitable for navigation.',
           titanic: 'An imagined arrangement of first-class spaces across several decks.',
           atlantis: 'An imagined city of canals before the island disappeared.',
         }[key] +
-        ' Distances and travel times are illustrative.';
+        ' Local imagery is AI-generated. Distances and travel times are approximate.';
   redrawLayer();
   content(
     $('highlights'),

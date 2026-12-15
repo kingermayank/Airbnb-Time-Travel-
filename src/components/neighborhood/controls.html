@@ -54,7 +54,32 @@
           <i data-icon="crosshair-simple"></i>
         </button>
       </div>
-      <button id="layer" aria-expanded="false" aria-controls="choices"></button>
+      <div id="modes">
+        <button id="layer" aria-expanded="false" aria-controls="choices"></button>
+        <button
+          id="orbit"
+          aria-label="View from orbit"
+          aria-controls="region"
+          aria-expanded="false"
+          hidden
+        >
+          <svg
+            width="21"
+            height="21"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.65"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="8.25" />
+            <path
+              d="M5 9C2 11 1 13 1.5 14.5c1 3 6.6 3 12 .5S23.5 9 22.5 7c-.6-1.4-2.8-1.7-5-1.35"
+            />
+          </svg>
+          <span>Orbit</span>
+        </button>
+      </div>
       <div id="choices" hidden role="group" aria-label="Map layers">
         <button data-mode="places"><i data-icon="map-pin"></i><strong>Places</strong></button>
         <button data-mode="routes"><i data-icon="path"></i><strong>Routes</strong></button>
@@ -70,6 +95,19 @@
         <button id="close" aria-label="Close place details"><i data-icon="x"></i></button>
         <div id="nearby" role="group" aria-label="Other places nearby"></div>
       </aside>
+      <section id="region" hidden aria-labelledby="regionTitle">
+        <div id="globe">
+          <img id="orbitalPhoto" alt="" />
+          <button id="returnToSite"></button>
+        </div>
+        <div id="geography">
+          <div id="planet"></div>
+          <h3 id="regionTitle"></h3>
+          <p id="description"></p>
+          <a id="attribution" target="_blank" rel="noopener"></a>
+        </div>
+        <button id="exitOrbit" aria-label="Back to local map"><i data-icon="x"></i></button>
+      </section>
       <p class="sr" id="feedback" role="status"></p>
     </div>
   </div>

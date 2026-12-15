@@ -1,10 +1,19 @@
 # Neighborhood maps
 
-The New York linework in `village.json` uses [TIGER/Line streets](https://github.com/fillerwriter/nyc-streets) and [NYC borough boundaries](https://github.com/dwillis/nyc-maps). It is projected around Bedford and Grove, with four metres per local unit. The street labels use the same segments, with abbreviated and ordinal variants combined. The townhouse patterns are illustrative, as are parks, period landmarks, routes and travel times.
+## Local imagery
 
-Each listing has a top-down vector plan in `plans/`. The 14 other locations are imagined interpretations of their settings and eras. They are unsuitable for navigation. Geometry, pins and routes share a 760 by 506⅔ reference plane. The renderer places text and interactive markers in screen pixels at each zoom level.
+Each local scene in `public/images/neighborhoods/satellite` is an AI-generated overhead reconstruction, including the fictional interiors on the Titanic. These 1536 × 1024 WebPs share a 760 × 506⅔ coordinate system with the places, paths and labels in `places.ts`. They interpret their eras and locations. Distances, geometry and travel times are approximate and unsuitable for navigation.
 
-The two generated texture sheets in `public/images/neighborhoods/` supply repeatable surface samples. The plans assign water, forest, grass, sand, stone, tile, teak and regolith to specific areas. Base colours and contour lines remain visible if the sheets cannot load.
+The Greenwich Village scene uses a guide projected around Bedford and Grove from [TIGER/Line streets](https://github.com/fillerwriter/nyc-streets) and [NYC borough boundaries](https://github.com/dwillis/nyc-maps). Zoomed street labels use the original segments stored in `village.json`. The generated scene can differ from that guide.
+
+Local scene references include the [LRO view of Tranquility Base](https://svs.gsfc.nasa.gov/31052) and the [ISS view of the Giza Plateau](https://science.nasa.gov/earth/earth-observatory/pyramids-at-giza-egypt-79253/).
+
+## Orbit
+
+The two regional photographs are served separately from the local images and loaded when Orbit opens. The hotel and colony locations are fictional overlays.
+
+- `mars-orbit.jpg` — [Color Mosaic of Olympus Mons](https://science.nasa.gov/photojournal/color-mosaic-of-olympus-mons/), PIA02982, Viking 1 Orbiter. Credit NASA/JPL.
+- `moon-orbit.jpg` — [Nearside Spectacular](https://science.nasa.gov/photojournal/nearside-spectacular/), PIA14011, Lunar Reconnaissance Orbiter. Credit NASA/GSFC/Arizona State University.
 
 ## Phosphor icons
 
