@@ -173,7 +173,9 @@ export function sleepingRooms(listing: ListingDetails) {
       index === 0 && (available.length === 1 || match === known[0])
         ? images.find(img => img.caption?.trim().toLowerCase() === 'bedroom')
         : undefined;
-    const url = specific?.image_url || image_url || primary?.image_url;
+    // Older stays also store a separate JPEG. Use the gallery version so that
+    // opening the photo starts on this bedroom and keeps the adjacent previews.
+    const url = specific?.image_url || primary?.image_url || image_url;
     const src = url && !used.has(url) ? url : undefined;
     if (src) used.add(src);
     return {
