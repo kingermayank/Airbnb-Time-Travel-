@@ -10,6 +10,7 @@ import type {
   ThingsToKnow,
 } from '../types/database';
 
+import { ListingNeighborhood } from './neighborhood/ListingNeighborhood';
 import { HostCard, HostPortrait } from './booking/HostCard';
 import { TimeWindowDial } from './booking/TimeWindowDial';
 
@@ -2280,7 +2281,7 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
         {/* Full-width divider between grid and lower sections */}
         <motion.div variants={sectionItemVariants} style={{ width: '100%', borderTop: '1px solid #EBEBEB' }} />
 
-        {/* Full-width sections: Reviews, Meet your host, Things to know */}
+        {/* Full-width sections: Reviews, neighborhood, Meet your host, Things to know */}
         <motion.div variants={sectionItemVariants} style={{ width: '100%' }}>
             {/* Reviews Section */}
             {listing.reviews.length > 0 && (
@@ -2439,6 +2440,8 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                 )}
               </div>
             )}
+
+            <ListingNeighborhood key={listing.id} listingId={listing.id} />
 
             {/* Meet your host - Card Style */}
             {listing.hosts && (

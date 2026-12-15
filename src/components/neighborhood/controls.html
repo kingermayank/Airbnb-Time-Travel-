@@ -1,0 +1,68 @@
+<section aria-labelledby="heading">
+  <h2 id="heading">Where you’ll be</h2>
+  <p id="place" aria-live="polite"></p>
+  <div id="anchor">
+    <div id="map" aria-label="Neighborhood map" role="region">
+      <div
+        id="viewport"
+        tabindex="0"
+        aria-label="Explore the map. Use the arrow keys to pan and plus or minus to zoom."
+      >
+        <canvas aria-hidden="true" id="terrain"></canvas>
+        <canvas aria-hidden="true" id="lines"></canvas>
+        <div id="marks"></div>
+        <button id="home" aria-expanded="false"><i data-icon="house-simple-fill"></i></button>
+      </div>
+      <div id="find">
+        <div id="field">
+          <i data-icon="magnifying-glass"></i>
+          <input
+            id="search"
+            type="search"
+            role="combobox"
+            placeholder="Search nearby"
+            aria-label="Search nearby places"
+            autocomplete="off"
+            spellcheck="false"
+            aria-autocomplete="list"
+            aria-controls="results"
+            aria-expanded="false"
+          />
+          <button id="clear" aria-label="Clear search" hidden><i data-icon="x"></i></button>
+        </div>
+        <div id="results" role="listbox" aria-label="Places nearby" hidden></div>
+      </div>
+      <div id="tools">
+        <button id="expand" aria-label="Expand map" title="Expand map">
+          <i data-icon="arrows-out-simple"></i>
+        </button>
+        <div class="stepper">
+          <button id="plus" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+          <button id="minus" title="Zoom out" aria-label="Zoom out">
+            <i data-icon="minus"></i>
+          </button>
+        </div>
+        <button id="reset" aria-label="Recenter on stay" title="Recenter on stay">
+          <i data-icon="crosshair-simple"></i>
+        </button>
+      </div>
+      <button id="layer" aria-pressed="false"></button>
+      <div id="key">
+        <button id="credit" aria-label="About this map" aria-expanded="false"></button
+        ><span id="scale"></span>
+      </div>
+      <aside id="source" hidden></aside>
+      <aside id="detail" aria-live="polite" hidden>
+        <div id="fact"></div>
+        <button id="close" aria-label="Close place details"><i data-icon="x"></i></button>
+        <div id="nearby" role="group" aria-label="Other places nearby"></div>
+      </aside>
+      <p class="sr" id="feedback" role="status"></p>
+    </div>
+  </div>
+  <p class="after">Exact location will be provided after booking.</p>
+  <h3>Neighborhood highlights</h3>
+  <p id="intro"></p>
+  <div id="highlights"></div>
+</section>
+<dialog id="large" aria-label="Expanded map"></dialog>
