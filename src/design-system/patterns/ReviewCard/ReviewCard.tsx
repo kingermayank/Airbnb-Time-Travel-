@@ -1,4 +1,5 @@
 import React from 'react';
+import { reviewerPortrait } from '../../../data/reviewer-portraits';
 import { Avatar } from '../../foundations/Avatar';
 import { Text } from '../../foundations/Text';
 
@@ -41,7 +42,8 @@ export function ReviewCard({
         }}
       >
         <Avatar
-          src={reviewerAvatarUrl ?? null}
+          src={reviewerPortrait(reviewerName, reviewerAvatarUrl)}
+          loading="lazy"
           alt={reviewerName}
           size="lg"
         />

@@ -1,7 +1,7 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { createPortal } from 'react-dom';
-import { Share, Heart, ChevronLeft } from 'lucide-react';
+import { Share, Heart, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useDeviceType } from '../hooks/use-mobile';
 import './PhotoViewer.css';
 
@@ -59,11 +59,11 @@ function wrapIndex(index: number, count: number) {
 
 function getDesktopFrames(width: number, height: number): DesktopFrames {
   const sideWidth = width * 0.08;
-  const sideHeight = height * 0.68;
+  const sideHeight = height * 0.56;
   const gap = DESKTOP_PANEL_GAP;
   const rawCenterWidth = width - sideWidth * 2 - gap * 2;
   const centerWidth = rawCenterWidth * DESKTOP_CENTER_SCALE;
-  const centerHeight = centerWidth * (9 / 16);
+  const centerHeight = Math.min(height, centerWidth * (9 / 16));
   const sideTop = (height - sideHeight) / 2;
   const centerTop = (height - centerHeight) / 2;
   const offscreenGap = Math.max(40, sideWidth * 0.72);
@@ -120,11 +120,12 @@ export function PhotoViewer({
   const [viewerGlare, setViewerGlare] = useState({ x: 50, y: 50, active: false });
   const shouldReduceMotion = useReducedMotion();
   const { isMobile } = useDeviceType();
-  const mainImageFrameRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const pressedBackdrop = useRef(false);
   const desktopSceneRef = useRef<HTMLDivElement>(null);
   const queuedDesktopDirectionRef = useRef<1 | -1 | null>(null);
   const animationCycleRef = useRef(0);
-  const touchStartXRef = useRef<number | null>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   const n = images.length;
   const prevIndex = n > 1 ? wrapIndex(currentIndex - 1, n) : 0;
@@ -173,25 +174,30 @@ export function PhotoViewer({
     return () => observer.disconnect();
   }, [isMobile]);
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      } else if (e.key === 'ArrowLeft') {
-        handlePrevious();
-      } else if (e.key === 'ArrowRight') {
-        handleNext();
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    dialog.showModal();
+
+    // Let the viewer own horizontal swipes. A native scroll fling can otherwise
+    // consume the next tap. Keep vertical gestures and pinch zoom available.
+    const handleMove = (event: TouchEvent) => {
+      const start = touchStart.current;
+      if (!start || event.touches.length !== 1 || !event.cancelable) return;
+      const point = event.touches[0];
+      if (Math.abs(point.clientX - start.x) > Math.abs(point.clientY - start.y)) {
+        event.preventDefault();
       }
     };
-
-    window.addEventListener('keydown', handleKeyDown);
-    document.body.style.overflow = 'hidden';
-
+    dialog.addEventListener('touchmove', handleMove, { passive: false });
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
+      dialog.removeEventListener('touchmove', handleMove);
+      dialog.close();
+      document.body.style.overflow = previousOverflow;
     };
-  });
+  }, []);
 
   const commitDesktopAnimation = useCallback((cycle: number) => {
     setDesktopAnimation((active) => {
@@ -255,15 +261,19 @@ export function PhotoViewer({
   }, [hasMultiple, isMobile, n, shouldReduceMotion, startDesktopStep]);
 
   const handleTouchStart = useCallback((e: React.TouchEvent<HTMLDivElement>) => {
-    touchStartXRef.current = e.touches[0]?.clientX ?? null;
-  }, []);
+    const first = e.touches[0];
+    touchStart.current = hasMultiple && e.touches.length === 1
+      ? { x: first.clientX, y: first.clientY }
+      : null;
+  }, [hasMultiple]);
 
   const handleTouchEnd = useCallback((e: React.TouchEvent<HTMLDivElement>) => {
-    if (!hasMultiple || touchStartXRef.current == null) return;
-    const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
-    const deltaX = endX - touchStartXRef.current;
-    touchStartXRef.current = null;
-    if (Math.abs(deltaX) < 44) return;
+    const start = touchStart.current;
+    touchStart.current = null;
+    const end = e.changedTouches[0];
+    if (!hasMultiple || !start || !end) return;
+    const deltaX = end.clientX - start.x;
+    if (Math.abs(deltaX) < 44 || Math.abs(deltaX) <= Math.abs(end.clientY - start.y)) return;
     if (deltaX > 0) {
       handlePrevious();
     } else {
@@ -308,7 +318,6 @@ export function PhotoViewer({
       key: string;
       imageIndex: number;
       role: PanelRole;
-      panelRef?: React.RefObject<HTMLDivElement | null>;
       interactive?: boolean;
       layoutIdValue?: string;
     },
@@ -338,9 +347,10 @@ export function PhotoViewer({
         }}
       >
         <div
-          ref={options.panelRef}
+          className={isCenter ? 'pv-photo' : undefined}
           onTouchStart={isCenter ? handleTouchStart : undefined}
           onTouchEnd={isCenter ? handleTouchEnd : undefined}
+          onTouchCancel={() => { touchStart.current = null; }}
           onMouseMove={isCenter && options.interactive ? ((e) => {
             if (!canUseGlare) return;
             const rect = e.currentTarget.getBoundingClientRect();
@@ -368,6 +378,7 @@ export function PhotoViewer({
         >
           <img
             src={images[options.imageIndex]}
+            draggable={false}
             alt={isCenter ? `Photo ${options.imageIndex + 1} of ${images.length}` : ''}
             aria-hidden={!isCenter}
             style={{
@@ -476,6 +487,7 @@ export function PhotoViewer({
         }}
         transition={transition}
         onAnimationComplete={onComplete}
+        className="pv-photo"
         style={{
           position: 'absolute',
           overflow: 'hidden',
@@ -495,6 +507,7 @@ export function PhotoViewer({
         >
           <img
             src={images[imageIndex]}
+            draggable={false}
             alt={isCenter ? `Photo ${imageIndex + 1} of ${images.length}` : ''}
             aria-hidden={!isCenter}
             style={{
@@ -559,7 +572,7 @@ export function PhotoViewer({
     if (!desktopAnimation) {
       return (
         <>
-          {renderStaticPanel(desktopFrames.left, {
+          {hasMultiple && renderStaticPanel(desktopFrames.left, {
             key: `idle-left-${prevIndex}`,
             imageIndex: prevIndex,
             role: 'left',
@@ -568,7 +581,6 @@ export function PhotoViewer({
             key: `idle-center-${currentIndex}`,
             imageIndex: currentIndex,
             role: 'center',
-            panelRef: mainImageFrameRef,
             interactive: true,
             layoutIdValue: centerLayoutId,
           })}
@@ -660,36 +672,62 @@ export function PhotoViewer({
     );
   };
 
+  // Keep one persistent button per direction as the panels animate underneath.
+  // Its hit area follows the visible preview, leaving the gaps for dismissal.
+  const renderStep = (side: 'left' | 'right') => {
+    const previous = side === 'left';
+    const Chevron = previous ? ChevronLeft : ChevronRight;
+    const frame = desktopFrames?.[side];
+    const hasPreview = previous || hasDualPreview;
+    return (
+      <button
+        type="button"
+        aria-label={previous ? 'Previous photo' : 'Next photo'}
+        className="pv-step"
+        onClick={previous ? handlePrevious : handleNext}
+        style={frame ? {
+          position: 'absolute',
+          left: frame.x + (hasPreview ? 0 : (frame.width - 48) / 2),
+          top: frame.y + (hasPreview ? 0 : (frame.height - 48) / 2),
+          width: hasPreview ? frame.width : 48,
+          height: hasPreview ? frame.height : 48,
+          ...(hasPreview ? getPanelRadius(side) : { borderRadius: '50%' }),
+        } : undefined}
+      >
+        <span><Chevron size={isMobile ? 20 : 24} aria-hidden="true" /></span>
+      </button>
+    );
+  };
+
   const viewer = (
     <AnimatePresence>
-      <motion.div
+      <motion.dialog
+        ref={dialogRef}
+        className="pv-dialog"
+        aria-label="Listing photos"
+        onCancel={onClose}
+        onKeyDown={event => {
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+          event.preventDefault();
+          if (event.key === 'ArrowLeft') handlePrevious();
+          else handleNext();
+        }}
         initial="hidden"
         animate="visible"
         exit="exit"
         variants={backdropVariants}
-        style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.9)',
-          zIndex: 9998,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
+        onPointerDown={event => {
+          pressedBackdrop.current = event.target === event.currentTarget;
         }}
-        onClick={(e) => {
-          const target = e.target as HTMLElement;
-          if (target.closest('[data-photo-viewer-control="true"]')) return;
-          const activeFrame = isMobile ? mainImageFrameRef.current : desktopSceneRef.current;
-          if (!activeFrame?.contains(target)) {
-            onClose();
-          }
+        onPointerUp={event => {
+          if (event.target !== event.currentTarget) pressedBackdrop.current = false;
+        }}
+        onClick={event => {
+          // Dragging off a photo must not turn the release into a backdrop click.
+          if (pressedBackdrop.current && event.target === event.currentTarget) onClose();
         }}
       >
         <div
-          data-photo-viewer-control="true"
           style={{
             position: 'absolute',
             top: 0,
@@ -735,6 +773,8 @@ export function PhotoViewer({
           </button>
 
           <div
+            aria-live="polite"
+            aria-atomic="true"
             style={{
               position: 'absolute',
               left: '50%',
@@ -759,10 +799,10 @@ export function PhotoViewer({
               right: isMobile ? 16 : 24,
               top: '50%',
               transform: 'translateY(-50%)',
-              pointerEvents: 'auto',
             }}
           >
             <button
+              aria-label="Share"
               onClick={handleShare}
               className="pv-action-btn"
               onMouseEnter={() => setIsShareHovered(true)}
@@ -781,6 +821,8 @@ export function PhotoViewer({
             </button>
 
             <button
+              aria-label="Save"
+              aria-pressed={isLiked}
               onClick={() => setIsLiked(!isLiked)}
               className={`pv-action-btn pv-save-btn${isLiked ? ' is-liked' : ''}`}
               onMouseEnter={() => setIsSaveHovered(true)}
@@ -814,18 +856,20 @@ export function PhotoViewer({
             height: '100%',
             display: 'flex',
             alignItems: 'center',
-            padding: isMobile ? '64px 0 86px' : '80px 0 60px',
+            padding: isMobile ? '64px 0 86px' : 0,
             boxSizing: 'border-box',
             zIndex: 9999,
             overflow: 'hidden',
-            maxHeight: isMobile ? '100dvh' : '85vh',
+            maxHeight: isMobile ? '100dvh' : 'min(85dvh, 100dvh - 128px)',
+            pointerEvents: 'none',
           }}
         >
           {isMobile ? (
             <div
-              ref={mainImageFrameRef}
+              className="pv-photo"
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
+              onTouchCancel={() => { touchStart.current = null; }}
               onMouseMove={(e) => {
                 if (!canUseGlare) return;
                 const rect = e.currentTarget.getBoundingClientRect();
@@ -845,10 +889,6 @@ export function PhotoViewer({
               }}
               style={{
                 position: 'relative',
-                width: '100%',
-                maxWidth: 'calc(100vw - 32px)',
-                aspectRatio: '4 / 5',
-                maxHeight: 'calc(100dvh - 190px)',
                 overflow: 'hidden',
                 borderRadius: PANEL_RADIUS,
                 background: 'transparent',
@@ -862,8 +902,7 @@ export function PhotoViewer({
                 initial={false}
                 animate={{ opacity: 1, scale: 1 }}
                 style={{
-                  position: 'absolute',
-                  inset: 0,
+                  position: 'relative',
                   borderRadius: `${PANEL_RADIUS}px`,
                   overflow: 'hidden',
                   transformOrigin: 'center',
@@ -873,12 +912,8 @@ export function PhotoViewer({
                 <img
                   src={images[currentIndex]}
                   alt={`Photo ${currentIndex + 1} of ${images.length}`}
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    objectFit: 'contain',
-                    objectPosition: 'center',
-                  }}
+                  className="pv-mobile-image"
+                  draggable={false}
                 />
                 <div
                   style={{
@@ -922,152 +957,19 @@ export function PhotoViewer({
               }}
             >
               {renderDesktopScene()}
+              {desktopFrames && hasMultiple && renderStep('left')}
+              {desktopFrames && hasMultiple && renderStep('right')}
             </div>
           )}
         </div>
 
-        {hasMultiple && !isMobile && (
-          <>
-            <button
-              onClick={handlePrevious}
-              data-photo-viewer-control="true"
-              style={{
-                position: 'absolute',
-                left: '24px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                width: '48px',
-                height: '48px',
-                borderRadius: '50%',
-                backgroundColor: 'rgba(34, 34, 34, 0.6)',
-                border: 'none',
-                color: 'white',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                transition: 'background-color 0.2s',
-                zIndex: 10000,
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = 'rgba(34, 34, 34, 0.8)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = 'rgba(34, 34, 34, 0.6)';
-              }}
-            >
-              <svg
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="white"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <polyline points="15 18 9 12 15 6" />
-              </svg>
-            </button>
-
-            <button
-              onClick={handleNext}
-              data-photo-viewer-control="true"
-              style={{
-                position: 'absolute',
-                right: '24px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                width: '48px',
-                height: '48px',
-                borderRadius: '50%',
-                backgroundColor: 'rgba(34, 34, 34, 0.6)',
-                border: 'none',
-                color: 'white',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                transition: 'background-color 0.2s',
-                zIndex: 10000,
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = 'rgba(34, 34, 34, 0.8)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = 'rgba(34, 34, 34, 0.6)';
-              }}
-            >
-              <svg
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="white"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <polyline points="9 18 15 12 9 6" />
-              </svg>
-            </button>
-          </>
-        )}
         {hasMultiple && isMobile && (
-          <div
-            data-photo-viewer-control="true"
-            style={{
-              position: 'absolute',
-              left: '50%',
-              bottom: 20,
-              transform: 'translateX(-50%)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              zIndex: 10000,
-            }}
-          >
-            <button
-              onClick={handlePrevious}
-              aria-label="Previous photo"
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: '50%',
-                backgroundColor: 'rgba(34, 34, 34, 0.72)',
-                border: 'none',
-                color: 'white',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="15 18 9 12 15 6" />
-              </svg>
-            </button>
-            <button
-              onClick={handleNext}
-              aria-label="Next photo"
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: '50%',
-                backgroundColor: 'rgba(34, 34, 34, 0.72)',
-                border: 'none',
-                color: 'white',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="9 18 15 12 9 6" />
-              </svg>
-            </button>
+          <div className="pv-mobile-steps">
+            {renderStep('left')}
+            {renderStep('right')}
           </div>
         )}
-      </motion.div>
+      </motion.dialog>
     </AnimatePresence>
   );
 

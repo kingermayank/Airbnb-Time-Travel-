@@ -79,6 +79,9 @@ i {
 section {
   padding: 24px 0;
 }
+:host > section {
+  padding-bottom: 32px;
+}
 h2,
 h3 {
   font-weight: 620;
@@ -86,15 +89,11 @@ h3 {
   line-height: 28px;
   letter-spacing: -0.03em;
 }
-#place,
-.after,
-#intro {
+#place {
   font-size: 16px;
   line-height: 24px;
   letter-spacing: -0.009em;
-}
-#place {
-  margin: 20px 0 22px;
+  margin: 11px 0 22px;
 }
 #place .year {
   white-space: nowrap;
@@ -123,6 +122,7 @@ h3 {
   border-radius: 18px;
   --gap: 16px;
   --control: 40px;
+  --layer-height: 43px;
   --ink: #315c47;
   user-select: none;
   background: #f1f1ee;
@@ -321,8 +321,7 @@ canvas,
   border-radius: 50%;
 }
 #tools > button,
-.stepper,
-#layer {
+.stepper {
   background: #fff;
   border-radius: 40px;
   box-shadow: var(--shadow);
@@ -455,6 +454,7 @@ input::-webkit-search-cancel-button {
   left: var(--gap);
   bottom: var(--gap);
   display: flex;
+  align-items: center;
   gap: 8px;
 }
 #layer,
@@ -462,22 +462,28 @@ input::-webkit-search-cancel-button {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 15px;
-  height: 40px;
+  padding: 0 14px;
+  height: var(--layer-height);
   font-size: 14px;
-  letter-spacing: -0.015em;
-  font-weight: 590;
+  font-weight: 500;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 95%);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
   transition:
-    background 0.18s,
-    color 0.18s,
+    background-color 0.18s,
     transform 0.16s var(--ease);
 }
+#layer:active,
+#orbit:active,
 #layer[aria-expanded='true'] {
-  color: white;
-  background: #222;
+  background: var(--ds-secondary, #ebebeb);
 }
-#layer:active {
-  transform: scale(0.96);
+@media (prefers-reduced-motion: no-preference) {
+  #layer:active,
+  #orbit:active {
+    transform: scale(0.97);
+  }
 }
 #layer i {
   width: 19px;
@@ -616,18 +622,6 @@ input::-webkit-search-cancel-button {
 #large[open] {
   animation: enter 0.2s var(--ease);
 }
-.after {
-  margin: 30px 0 21px;
-}
-#intro {
-  margin: 13px 0 20px;
-  max-width: 850px;
-}
-#highlights {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 28px;
-}
 .row {
   position: relative;
   text-align: left;
@@ -660,10 +654,7 @@ input::-webkit-search-cancel-button {
 .row .more {
   transition: transform 0.22s var(--ease);
 }
-.row[aria-pressed='true'] .round {
-  background: #222;
-  color: white;
-}
+
 @media (hover: hover) {
   .row:hover .more {
     transform: translateX(2px);
@@ -684,8 +675,8 @@ input::-webkit-search-cancel-button {
   #tools button:hover:not(:disabled),
   #clear:hover,
   #close:hover,
-  #orbit:hover,
-  #layer:hover:not([aria-expanded='true']) {
+  #orbit:hover:not(:active),
+  #layer:hover:not(:active, [aria-expanded='true']) {
     background: #f7f7f7;
   }
 }
@@ -707,20 +698,6 @@ input::-webkit-search-cancel-button {
     opacity: 1;
   }
 }
-@media (max-width: 1080px) {
-  #highlights {
-    gap: 20px;
-  }
-}
-@media (max-width: 925px) {
-  .row {
-    gap: 10px;
-  }
-  #highlights {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-}
 @media (max-width: 650px) {
   #place {
     margin: 12px 0 18px;
@@ -729,6 +706,7 @@ input::-webkit-search-cancel-button {
   #large #map {
     --gap: 12px;
     --control: 40px;
+    --layer-height: 38px;
   }
   #map {
     border-radius: 16px;
@@ -754,7 +732,6 @@ input::-webkit-search-cancel-button {
   }
   #layer,
   #orbit {
-    height: 38px;
     padding: 0 12px;
     font-size: 13px;
     gap: 6px;
@@ -790,12 +767,6 @@ input::-webkit-search-cancel-button {
   #fact img {
     width: 68px;
     height: 68px;
-  }
-  .after {
-    margin: 19px 0 23px;
-  }
-  #intro {
-    margin-bottom: 12px;
   }
   .pin .name {
     font-size: 13px;
@@ -900,6 +871,7 @@ input::-webkit-search-cancel-button {
     padding-bottom: env(safe-area-inset-bottom);
   }
   #large #nearby .row {
+    gap: 10px;
     width: 100%;
   }
   #large #nearby .row strong {
@@ -926,46 +898,9 @@ input::-webkit-search-cancel-button {
   }
 }
 
-.overview {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 22px;
-  gap: 10px;
-}
-.overview #place {
-  margin: 11px 0 0;
-}
-#levels {
-  display: flex;
-  padding: 4px;
-  background: #f3f3f3;
-  border-radius: 30px;
-  gap: 2px;
-}
-#levels button {
-  color: #666;
-  font-size: 14px;
-  font-weight: 580;
-  letter-spacing: -0.01em;
-  border-radius: 28px;
-  padding: 9px 17px;
-  line-height: 19px;
-  transition: color 0.2s;
-}
-#levels button[aria-pressed='true'] {
-  color: #222;
-  background: #fff;
-  box-shadow:
-    0 1px 4px #0002,
-    0 0 0 1px #00000005;
-}
-#levels button:hover {
-  color: #222;
-}
 #choices {
   position: absolute;
-  bottom: calc(var(--gap) + 48px);
+  bottom: calc(var(--gap) + var(--layer-height) + 8px);
   left: var(--gap);
   min-width: 198px;
   max-width: calc(100% - 68px);
@@ -980,12 +915,16 @@ input::-webkit-search-cancel-button {
   align-items: center;
   gap: 10px;
   padding: 12px 10px;
-  border-radius: 11px;
+  border-radius: 10px;
   text-align: left;
   width: 100%;
 }
 #choices button:hover {
   background: #f6f6f6;
+}
+#choices button:active,
+#choices button[aria-pressed='true'] {
+  background: var(--ds-secondary, #ebebeb);
 }
 #choices strong {
   font-size: 14px;
@@ -1028,41 +967,7 @@ input::-webkit-search-cancel-button {
 .pin.local[data-active='true'] .name {
   font-weight: 700;
 }
-#explore {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  margin-top: 12px;
-  font-size: 14px;
-  line-height: 21px;
-  font-weight: 610;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-#explore i {
-  width: 16px;
-  height: 16px;
-}
 
-@media (max-width: 760px) {
-  .overview {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 16px;
-    margin-bottom: 15px;
-  }
-  #levels {
-    width: 100%;
-  }
-  #levels button {
-    flex: 1;
-    padding: 8px 3px;
-    font-size: 14px;
-  }
-  #explore {
-    margin-top: 7px;
-  }
-}
 @media (max-width: 570px) {
   #anchor #map:has(#detail:not([hidden])) #find {
     display: none;
@@ -1075,7 +980,6 @@ input::-webkit-search-cancel-button {
   }
 }
 
-#orbit,
 #exitOrbit {
   border-radius: 100px;
   background: #fff;
@@ -1225,6 +1129,7 @@ input::-webkit-search-cancel-button {
 @media (max-width: 510px) {
   #orbit {
     width: 38px;
+    border-radius: 50%;
     padding: 0;
     justify-content: center;
   }

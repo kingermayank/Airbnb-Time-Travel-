@@ -54,12 +54,12 @@ export type Neighborhood = {
   location: string;
   year: string;
   home: XY;
+  routeStart?: XY;
   transport: string;
   layer: string;
   color: string;
   trail: string;
   meters: number;
-  intro: string;
   points: Place[];
   labels: Label[];
 };
@@ -76,8 +76,6 @@ export const neighborhoods: Neighborhood[] = [
     color: '#24695a',
     trail: '#126151',
     meters: 2.1,
-    intro:
-      'Vine bridges connect the nearest peaks. For the higher islands, meet your ikran at the edge of the forest.',
     points: [
       place(
         'Ikran Rookery',
@@ -371,8 +369,6 @@ export const neighborhoods: Neighborhood[] = [
     color: '#95412b',
     trail: '#91362a',
     meters: 1.55,
-    intro:
-      'Your pod sits on the southeast flank of Olympus Mons. West of the habitat, the dishes track Phobos and Deimos. To the east, the launch crew refuels the next shuttle.',
     points: [
       place(
         'Observation Dome',
@@ -461,16 +457,17 @@ export const neighborhoods: Neighborhood[] = [
         'top'
       ),
       place(
-        'Launch Pad',
+        'Starship Landing',
         604,
-        228,
+        231,
         'rocket-launch',
         '4 min by rover',
-        'The return shuttle stands inside the landing circle. Its propellant tanks line the eastern edge of the pad.',
+        'The rover drops you between two Starships. One carries guests back to Earth. The other brings fresh supplies to the colony.',
         [
           [447, 240],
           [500, 258],
-          [571, 246],
+          [547, 253],
+          [575, 254],
         ],
         'top'
       ),
@@ -623,7 +620,7 @@ export const neighborhoods: Neighborhood[] = [
       ['Habitat Ring', 396, 318, 'area', 0, 1.55],
       ['Service Track', 465, 206, 'road', -71, 1.75],
       ['Power Station', 531, 107, 'minor', 0, 1.8],
-      ['Launch Complex', 620, 276, 'area', 0, 1.6],
+      ['Cargo Bay', 637, 200, 'minor', 0, 1.8],
     ],
   },
   {
@@ -632,14 +629,14 @@ export const neighborhoods: Neighborhood[] = [
     title: 'Lunar Hilton Penthouse',
     location: 'Sea of Tranquility, Moon',
     year: '2156 CE',
-    home: [383, 243],
+    home: [395, 228],
+    // The pin sits on the roof. Rovers depart from the south portico.
+    routeStart: [397, 263],
     transport: 'jeep',
     layer: 'Rover routes',
     color: '#505886',
     trail: '#514597',
     meters: 1.15,
-    intro:
-      'The Lunar Hilton looks out over the Sea of Tranquility. Follow the rover tracks to the Apollo 11 viewing area, or stop at the motor pool for a closer look at the hotel’s lunar rovers.',
     points: [
       place(
         'Tranquility Base',
@@ -649,10 +646,12 @@ export const neighborhoods: Neighborhood[] = [
         '4 min by rover',
         'See the Apollo 11 landing site from the viewing platform just beyond the original footprints.',
         [
-          [327, 226],
-          [283, 200],
-          [230, 183],
-          [188, 194],
+          [373, 279],
+          [334, 281],
+          [276, 262],
+          [215, 276],
+          [184, 263],
+          [175, 220],
         ],
         'right'
       ),
@@ -664,9 +663,10 @@ export const neighborhoods: Neighborhood[] = [
         '4 min by rover',
         'The dish turns slowly to follow a relay satellite over the plain. Earth hangs almost still above the horizon.',
         [
-          [431, 280],
-          [483, 299],
-          [536, 306],
+          [388, 280],
+          [412, 294],
+          [481, 299],
+          [533, 310],
         ],
         'top'
       ),
@@ -678,10 +678,11 @@ export const neighborhoods: Neighborhood[] = [
         '3 min by rover',
         'The two low, wide vehicles outside the garages carry guests across the basalt plain.',
         [
-          [332, 267],
-          [310, 290],
-          [284, 335],
-          [261, 348],
+          [373, 279],
+          [334, 281],
+          [300, 281],
+          [282, 303],
+          [266, 346],
         ],
         'top'
       ),
@@ -693,9 +694,13 @@ export const neighborhoods: Neighborhood[] = [
         '4 min by rover',
         'The hotel shuttle meets incoming flights on the north pad, a short drive from the penthouse.',
         [
-          [445, 221],
+          [419, 271],
+          [448, 284],
+          [476, 263],
+          [479, 237],
+          [460, 210],
           [485, 178],
-          [535, 166],
+          [534, 158],
         ],
         'left'
       ),
@@ -707,10 +712,14 @@ export const neighborhoods: Neighborhood[] = [
         '5 min by rover',
         'These panels feed the reserve grid that keeps the hotel running through the lunar night.',
         [
-          [444, 219],
-          [490, 178],
-          [541, 169],
-          [595, 170],
+          [419, 271],
+          [448, 284],
+          [476, 263],
+          [479, 237],
+          [460, 210],
+          [485, 178],
+          [534, 158],
+          [590, 169],
         ],
         'left'
       ),
@@ -722,8 +731,11 @@ export const neighborhoods: Neighborhood[] = [
         '2 min by rover',
         'The research crew measures the temperature difference between the sun and shadow sides of the crater.',
         [
-          [338, 220],
-          [316, 196],
+          [373, 279],
+          [334, 281],
+          [276, 262],
+          [285, 225],
+          [311, 194],
         ],
         'right'
       ),
@@ -738,12 +750,12 @@ export const neighborhoods: Neighborhood[] = [
         'top'
       ),
       local(
-        'Hydroponic Garden',
-        434,
-        257,
-        'plant',
+        'Earth Lounge',
+        442,
+        236,
+        'armchair',
         'Moon',
-        'Young greens grow under lamps on the lower level.',
+        'The windows curve around the east end of the hotel. From the corner table you can watch Earth above the horizon.',
         1.28,
         'top'
       ),
@@ -755,32 +767,32 @@ export const neighborhoods: Neighborhood[] = [
         'Moon',
         'The rim hides the hotel lights during the long night.',
         1.28,
-        'top'
+        'bottom'
       ),
       local(
-        'Sample Lab',
-        343,
-        242,
-        'flask',
+        'West Suites',
+        321,
+        239,
+        'bed',
         'Moon',
-        'Look through the glass at the trays of lunar basalt.',
+        'The quiet end of the hotel looks out over the tracks to Tranquility Base.',
         1.28,
         'top'
       ),
       local(
-        'Airlock B',
-        384,
-        209,
+        'Hotel Lobby',
+        394,
+        258,
         'door',
         'Moon',
-        'Guests leave pressure suits on the outer side of this door.',
+        'Check in under the curved canopy at the center of the hotel.',
         2.06,
         'top'
       ),
       local(
         'Orbit Café',
-        416,
-        238,
+        415,
+        245,
         'coffee',
         'Moon',
         'Order your coffee with a lid for the walk back.',
@@ -789,8 +801,8 @@ export const neighborhoods: Neighborhood[] = [
       ),
       local(
         'Suit Room',
-        359,
-        263,
+        358,
+        251,
         'coat-hanger',
         'Moon',
         'The attendant fits gloves before each excursion.',
@@ -798,12 +810,12 @@ export const neighborhoods: Neighborhood[] = [
         'top'
       ),
       local(
-        'Earth Lounge',
-        400,
-        268,
-        'armchair',
+        'Rover Pickup',
+        404,
+        277,
+        'jeep',
         'Moon',
-        'The blue Earth hangs above a silver horizon.',
+        'Meet the driver on the loop outside the lobby.',
         2.06,
         'top'
       ),
@@ -873,8 +885,8 @@ export const neighborhoods: Neighborhood[] = [
       ['Little West Crater', 225, 231, 'minor', -5],
       ['West Crater', 94, 129, 'minor', -30, 1.3],
       ['South Rim', 635, 412, 'minor', -34],
-      ['Rover Tracks', 306, 307, 'road', -44, 1.28],
-      ['Lunar Hilton', 387, 191, 'area', 0, 1.55],
+      ['Rover Tracks', 288, 309, 'road', -59, 1.28],
+      ['Lunar Hilton', 356, 203, 'area', 0, 1.55],
       ['Shuttle Approach', 489, 178, 'road', -14, 1.9],
     ],
   },
@@ -890,8 +902,6 @@ export const neighborhoods: Neighborhood[] = [
     color: '#285b6d',
     trail: '#1e5f74',
     meters: 4,
-    intro:
-      'Start at Bedford and Grove, browse the record shops on Bleecker Street, then head to Washington Square. Save a subway token for the ride home.',
     points: [
       place(
         'Washington Square Park',
@@ -1175,8 +1185,6 @@ export const neighborhoods: Neighborhood[] = [
     color: '#79512b',
     trail: '#8a4d20',
     meters: 2.5,
-    intro:
-      'A narrow canal links the villa to Khufu’s harbor. At sunrise, crews unload stone at the foot of the causeway.',
     points: [
       place(
         'Khufu’s Pyramid',
@@ -1430,8 +1438,6 @@ export const neighborhoods: Neighborhood[] = [
     color: '#285b74',
     trail: '#286884',
     meters: 6,
-    intro:
-      'An electric shuttle links the diplomatic gardens with the waterfront. For the best bridge view, get off at the last stop along the bluffs.',
     points: [
       place(
         'Golden Gate Overlook',
@@ -1681,8 +1687,6 @@ export const neighborhoods: Neighborhood[] = [
     color: '#684323',
     trail: '#98511c',
     meters: 0.035,
-    intro:
-      'Turn left for afternoon tea or right for the Grand Staircase. After dinner, the lower promenade is the quietest spot to watch the sea.',
     points: [
       place(
         'Grand Staircase',
@@ -1962,8 +1966,6 @@ export const neighborhoods: Neighborhood[] = [
     color: '#105e68',
     trail: '#046673',
     meters: 1.25,
-    intro:
-      'Cross the marble bridges on foot or take a skiff between the rings. Morning boats bring fruit and flowers in through the west harbor.',
     points: [
       place(
         'Temple of the Tides',
@@ -2245,8 +2247,6 @@ export const neighborhoods: Neighborhood[] = [
     color: '#074e70',
     trail: '#073e74',
     meters: 0.55,
-    intro:
-      'The crew takes the launch to the reef at first light. On the return trip, compare your watch with the clock in the radio room.',
     points: [
       place(
         'West Reef',
@@ -2484,8 +2484,6 @@ export const neighborhoods: Neighborhood[] = [
     color: '#67401f',
     trail: '#953b23',
     meters: 1.9,
-    intro:
-      'The camp sits on a low rise above the stream. Follow the footpath down to the ford or climb past the sheep to the spring.',
     points: [
       place(
         'Stone Ford',
@@ -2730,8 +2728,6 @@ export const neighborhoods: Neighborhood[] = [
     color: '#704227',
     trail: '#904721',
     meters: 4.6,
-    intro:
-      'Walk through the gardens to the river stairs. From the boat, the white marble of the mausoleum catches the last light.',
     points: [
       place(
         'Agra Fort',
@@ -2979,8 +2975,6 @@ export const neighborhoods: Neighborhood[] = [
     color: '#564476',
     trail: '#875192',
     meters: 2,
-    intro:
-      'The monorail curves around the capsule towers. Under the tracks, a covered arcade runs from the station to the late-night noodle shops.',
     points: [
       place(
         'Loop Line Station',
@@ -3232,8 +3226,6 @@ export const neighborhoods: Neighborhood[] = [
     color: '#674639',
     trail: '#78402d',
     meters: 2,
-    intro:
-      'The loft looks over a cobbled courtyard behind a bookshop. Walk across the square to the bakery, or follow the river to Museum Island.',
     points: [
       place(
         'Linden Square',
@@ -3483,8 +3475,6 @@ export const neighborhoods: Neighborhood[] = [
     color: '#72482c',
     trail: '#88512e',
     meters: 1.4,
-    intro:
-      'At the edge of the dry lake, the diner serves breakfast until noon. The observatory keeps its own hours, according to a clock that runs backwards.',
     points: [
       place(
         'Silver Saucer Diner',
@@ -3730,8 +3720,6 @@ export const neighborhoods: Neighborhood[] = [
     color: '#524a20',
     trail: '#7f451c',
     meters: 1.5,
-    intro:
-      'The cave opens onto a clearing above the Vézère. Follow the tracks through the grass to a bend in the river where deer come to drink.',
     points: [
       place(
         'River Bend',

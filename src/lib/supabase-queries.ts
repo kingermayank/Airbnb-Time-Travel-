@@ -3,6 +3,7 @@ import { hasDedicatedAmenityIcon } from './amenity-icons';
 import { slugifyListingTitle } from './listing-slug';
 import { HOMEPAGE_LISTINGS, HOSTS_BY_LISTING_ID } from '../data/homepage-listings';
 import { MANHATTAN_LOFT_ID, apartmentDetails, loftCard, withApartmentCopy } from '../data/manhattan-loft';
+import { demoRoomPhotos, listingRooms, MARS_ID } from '../data/sleeping-arrangements';
 import { galleryById, withGalleryCover } from '../data/listing-galleries';
 import type {
   Listing,
@@ -158,7 +159,24 @@ export async function fetchListings(options?: FetchListingsOptions): Promise<Lis
 /**
  * Mock listing details for development/testing
  */
-function getMockListingDetails(listingKey: string): ListingDetails | null {
+async function getMockListingDetails(listingKey: string): Promise<ListingDetails | null> {
+  // Only load the fictional guest snapshot in the no-Supabase demo. Using the
+  // same Mars reviews on other stays would also show the wrong portraits.
+  const { default: guests } = await import('../data/demo-reviews.json');
+  function demoReviews(id: string): Review[] {
+    const items = guests[(id === 'mock-2' ? MARS_ID : id) as keyof typeof guests] ?? [];
+    return items.map((review, index) => ({
+      ...review,
+      id: id + '-review-' + index,
+      listing_id: id,
+      reviewer_avatar_url: null,
+      review_date: '',
+      rating_overall: null,
+      created_at: '',
+    }));
+  }
+
+  const marsReviews = demoReviews('mock-2');
   const mockData: Record<string, ListingDetails> = {
     'mock-2': {
       id: 'mock-2',
@@ -173,7 +191,7 @@ function getMockListingDetails(listingKey: string): ListingDetails | null {
       price_per_night: 687,
       price_display: "$687 for 1 night",
       overall_rating: 4.82,
-      total_reviews: 127,
+      total_reviews: marsReviews.length,
       is_guest_favorite: false,
       date: '2050 CE',
       location_description: "Olympus Mons, Mars",
@@ -198,10 +216,7 @@ function getMockListingDetails(listingKey: string): ListingDetails | null {
       cleaning_fee: 50,
       service_fee_percent: 12,
       occupancy_tax_percent: 8,
-      sleeping_arrangements: [
-        { room: "Main Pod", beds: "1 Queen bed" },
-        { room: "Secondary Pod", beds: "2 Single beds" }
-      ],
+      sleeping_arrangements: listingRooms('mock-2'),
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
       hosts: {
@@ -218,44 +233,14 @@ function getMockListingDetails(listingKey: string): ListingDetails | null {
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString()
       },
-      listing_images: [
-        {
-          id: 'img-1',
-          listing_id: 'mock-2',
-          image_url: "https://storage.googleapis.com/storage.magicpath.ai/user/331391857395396608/figma-assets/7e511fa2-8f7a-4b6f-82d0-e82efff3c406.jpg",
-          image_order: 1,
-          caption: "Main living area",
-          created_at: new Date().toISOString()
-        }
-      ],
+      listing_images: demoRoomPhotos('mock-2', new Date().toISOString()),
       amenities: [
         { id: 'amenity-1', name: "WiFi", icon_url: null, created_at: new Date().toISOString() },
         { id: 'amenity-2', name: "Kitchen", icon_url: null, created_at: new Date().toISOString() },
         { id: 'amenity-3', name: "Life Support", icon_url: null, created_at: new Date().toISOString() },
         { id: 'amenity-4', name: "Mars Rover", icon_url: null, created_at: new Date().toISOString() }
       ],
-      reviews: [
-        {
-          id: 'review-1',
-          listing_id: 'mock-2',
-          reviewer_name: "Neil Armstrong",
-          reviewer_avatar_url: null,
-          review_date: new Date().toISOString(),
-          rating_overall: 5,
-          comment: "Absolutely incredible experience! The views of Mars are breathtaking. The life support systems worked flawlessly. Highly recommend!",
-          created_at: new Date().toISOString()
-        },
-        {
-          id: 'review-2',
-          listing_id: 'mock-2',
-          reviewer_name: "Buzz Aldrin",
-          reviewer_avatar_url: null,
-          review_date: new Date().toISOString(),
-          rating_overall: 5,
-          comment: "One small step for man, one giant leap for Airbnb! The pod was exactly as described. The rover tour was amazing.",
-          created_at: new Date().toISOString()
-        }
-      ]
+      reviews: marsReviews,
     }
   };
 
@@ -274,6 +259,7 @@ function getMockListingDetails(listingKey: string): ListingDetails | null {
   const base = mockData['mock-2'];
   const host = HOSTS_BY_LISTING_ID.get(snap.id);
   const hostId = `mock-host-${snap.id}`;
+  const reviews = demoReviews(snap.id);
   const listing = {
     ...base,
     id: snap.id,
@@ -286,6 +272,9 @@ function getMockListingDetails(listingKey: string): ListingDetails | null {
       description: null,
     } : null,
     title: snap.title,
+    reviews,
+    total_reviews: reviews.length,
+    sleeping_arrangements: listingRooms(snap.id),
     main_image: snap.image,
     date: snap.date ?? '2050 CE',
     overall_rating: snap.rating ? parseFloat(snap.rating) : 4.75,
@@ -303,11 +292,11 @@ function getMockListingDetails(listingKey: string): ListingDetails | null {
         caption: snap.title,
         created_at: new Date().toISOString(),
       },
+      ...demoRoomPhotos(snap.id, base.created_at),
     ],
   };
-  // The demo data above inherits its descriptions and reviews from the Mars pod.
   if (snap.id === MANHATTAN_LOFT_ID) {
-    return apartmentDetails({ ...listing, total_reviews: 6 }, []);
+    return apartmentDetails(listing, reviews);
   }
   const gallery = galleryById.get(snap.id);
   if (gallery) {
@@ -316,11 +305,8 @@ function getMockListingDetails(listingKey: string): ListingDetails | null {
       ...gallery.cover,
       ...gallery.demo,
       listing_images: gallery.images(listing.created_at),
-      sleeping_arrangements: [],
       key_features: [],
       amenities: [],
-      reviews: [],
-      total_reviews: 0,
     };
   }
   return listing;
@@ -435,7 +421,7 @@ async function fetchListingDetailsById(listingId: string): Promise<ListingDetail
 
 export async function fetchListingDetails(listingId: string): Promise<ListingDetails | null> {
   if (listingId && listingId.startsWith('mock-')) {
-    const mockData = getMockListingDetails(listingId);
+    const mockData = await getMockListingDetails(listingId);
     if (mockData) return mockData;
   }
 

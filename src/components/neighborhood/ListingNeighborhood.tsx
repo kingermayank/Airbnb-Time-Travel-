@@ -65,7 +65,7 @@ export function ListingNeighborhood({ listingId, cover }: { listingId: string; c
       aria-busy={state === 'loading'}
       style={{
         borderTop: '1px solid #EBEBEB',
-        minHeight: state === 'loading' ? 'min(790px, 90vh)' : undefined,
+        minHeight: state === 'loading' ? 'clamp(490px, 50vw, 620px)' : undefined,
       }}
     />
   );

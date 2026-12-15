@@ -65,30 +65,8 @@ export async function mountMap(
     routeAnim = 0,
     routeProgress = 1;
   let hideLabels = false,
-    lastTier = 0,
     savedCamera: (typeof cam & { relative: number }) | null = null;
-  const scaleStops = [1, 1.6, 2.4];
-  const levelButtons = [...shadow.querySelectorAll<HTMLButtonElement>('#levels button')];
   const menuModes = [...shadow.querySelectorAll<HTMLButtonElement>('[data-mode]')];
-  function jumpTo(tier: number) {
-    closeOrbit();
-    if (selected !== null) clearDetail();
-    dismiss();
-    const start = initial();
-    const centered = Math.hypot(cam.x - start.x, cam.y - start.y, cam.s - start.s) < 0.001;
-    const [x, y] = centered ? world.home : [cam.x, cam.y];
-    moveTo(tier === 0 ? initial() : { x, y, s: initialZoom() * scaleStops[tier] }, 430);
-  }
-  levelButtons.forEach((button, i) => (button.onclick = () => jumpTo(i)));
-  function setTier(z: number) {
-    const active = z < 1.32 ? 0 : z < 2.14 ? 1 : 2;
-    if (lastTier !== active) {
-      levelButtons.forEach((button, i) =>
-        button.setAttribute('aria-pressed', String(i === active))
-      );
-      lastTier = active;
-    }
-  }
   function pixel(x: number, y: number): [number, number] {
     return [width / 2 + (x - cam.x) * cam.s, height / 2 + (y - cam.y) * cam.s];
   }
@@ -113,7 +91,7 @@ export async function mountMap(
       pandora: 251,
     };
     const portrait = width < height * 1.2;
-    // Allow for the zoom controls to the right of the launch pad on phones.
+    // Keep Starship Landing clear of the zoom controls on phones.
     const x =
       portrait && key === 'mars'
         ? clamp(604 - (width / 2 - 86) / initialZoom(), world.home[0], 505)
@@ -158,7 +136,15 @@ export async function mountMap(
       s,
     });
   }
-  function zoom(by: number, x = width / 2, y = height / 2, ms = 290) {
+  function zoomCenterX() {
+    // The Mars overview on phones is offset to show both ships. Keep the pod
+    // in view for +/- zoom until the visitor pans to a different location.
+    if (key !== 'mars' || width >= height * 1.2) return width / 2;
+    const [pin] = pixel(...world.home);
+    const start = width / 2 + (world.home[0] - initial().x) * initialZoom();
+    return Math.abs(pin - start) < 1 ? pin : width / 2;
+  }
+  function zoom(by: number, x = zoomCenterX(), y = height / 2, ms = 290) {
     dismiss();
     moveTo(anchorZoom(cam, cam.s * by, x, y), ms);
   }
@@ -187,11 +173,12 @@ export async function mountMap(
   function initialZoom() {
     return Math.max(width / (key === 'mars' ? SIZE : 734), height / 488);
   }
+  const routeStart = world.routeStart ?? world.home;
   function track(p: Place) {
     const curve = ['titanic', 'nyc', 'tokyo', 'berlin'].includes(world.id)
       ? curveLinear
       : curveCatmullRom.alpha(0.45);
-    const points = [world.home, ...p.via, [p.x, p.y]].map(([x, y]) => pixel(x, y));
+    const points = [routeStart, ...p.via, [p.x, p.y]].map(([x, y]) => pixel(x, y));
     return new Path2D(line().curve(curve)(points) || '');
   }
   function drawRoutes() {
@@ -205,7 +192,7 @@ export async function mountMap(
       const active = selected === j,
         line = track(p);
       const length =
-        [world.home, ...p.via, [p.x, p.y]].reduce(
+        [routeStart, ...p.via, [p.x, p.y]].reduce(
           (n, v, k, a) => (k ? n + Math.hypot(v[0] - a[k - 1][0], v[1] - a[k - 1][1]) : 0),
           0
         ) * cam.s;
@@ -265,7 +252,6 @@ export async function mountMap(
   }
   function layout() {
     const ratio = cam.s / initialZoom();
-    setTier(ratio);
     const [hx, hy] = pixel(...world.home);
     // Keep the end of the pin on the roof, with the icon floating above it.
     const m = 21;
@@ -561,21 +547,18 @@ export async function mountMap(
       el.setAttribute('aria-pressed', el.dataset.active);
     });
     home.setAttribute('aria-expanded', String(selected === -1));
-    $('highlights')
-      .querySelectorAll('button')
-      .forEach((b, j) => b.setAttribute('aria-pressed', String(selected === j)));
     $('modes').hidden = selected !== null;
     redrawLayer();
     $('detail').hidden = selected === null;
   }
-  function select(j: number, fromBelow = false) {
+  function select(j: number) {
     closeOrbit();
     dismiss();
     field.blur();
     if (selected === null) savedCamera = { ...cam, relative: cam.s / initialZoom() };
     allRoutes = false;
     hideLabels = false;
-    if (j === selected && !fromBelow) {
+    if (j === selected) {
       clearDetail(true);
       return;
     }
@@ -615,27 +598,13 @@ export async function mountMap(
           (point.minZoom ? '' : ' from your stay') +
           '</div><p>' +
           point.note +
-          '</p>' +
-          (point.minZoom
-            ? ''
-            : '<button id="explore">' +
-              symbol('magnifying-glass-plus') +
-              'Explore this area</button>')
+          '</p>'
       );
-      if (!point.minZoom)
-        $('explore').onclick = () => {
-          clearDetail();
-          moveTo({ x: point.x, y: point.y, s: initialZoom() * scaleStops[2] }, 530);
-        };
     }
     syncSelection();
     if (height !== view.clientHeight) measure();
     else moveTo(targetFor(j), 520);
     animateRoutes();
-    if (fromBelow) {
-      mapEl.scrollIntoView({ behavior: reduce.matches ? 'instant' : 'smooth', block: 'center' });
-      $('close').focus({ preventScroll: true });
-    }
   }
   function clearDetail(reset = false) {
     selected = null;
@@ -997,7 +966,6 @@ export async function mountMap(
   mapEl.setAttribute('aria-label', 'Map of ' + world.location);
   $('place').innerHTML =
     world.location + '<span class="year"><span class="dot">·</span>' + world.year + '</span>';
-  $('intro').textContent = world.intro;
   $('credit').textContent = key === 'nyc' ? 'Map data' : 'Map info';
   $('source').innerHTML =
     key === 'nyc'
@@ -1021,26 +989,6 @@ export async function mountMap(
         }[key] +
         ' Local imagery is AI-generated. Distances and travel times are approximate.';
   redrawLayer();
-  content(
-    $('highlights'),
-    world.points
-      .slice(0, 3)
-      .map(
-        (pt, j) =>
-          '<button class="row" data-pick="' +
-          j +
-          '">' +
-          summary(pt) +
-          symbol('caret-right') +
-          '</button>'
-      )
-      .join('')
-  );
-  for (const b of $('highlights').querySelectorAll('button')) {
-    b.lastElementChild!.className = 'more';
-    b.onclick = () => select(Number(b.dataset.pick), true);
-  }
-
   paintIcons();
   markers();
   syncSelection();

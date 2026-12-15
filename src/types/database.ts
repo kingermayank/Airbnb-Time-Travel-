@@ -44,6 +44,7 @@ export interface KeyFeature {
 export interface SleepingArrangement {
   room: string;
   beds: string;
+  image_url?: string | null;
 }
 
 export interface Listing {

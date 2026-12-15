@@ -12,6 +12,7 @@ export interface AvatarProps {
   src: string | null;
   alt: string;
   size?: AvatarSize;
+  loading?: 'eager' | 'lazy';
   className?: string;
   style?: React.CSSProperties;
 }
@@ -20,9 +21,11 @@ export function Avatar({
   src,
   alt,
   size = 'md',
+  loading,
   className,
   style,
 }: AvatarProps) {
+  const [failed, setFailed] = React.useState<string>();
   const px = sizeMap[size];
   const combinedStyle: React.CSSProperties = {
     width: px,
@@ -32,7 +35,7 @@ export function Avatar({
     backgroundColor: 'var(--ds-border-light)',
     ...style,
   };
-  if (!src) {
+  if (!src || failed === src) {
     return (
       <div
         className={className}
@@ -54,6 +57,8 @@ export function Avatar({
   return (
     <img
       src={src}
+      loading={loading}
+      onError={() => setFailed(src)}
       alt={alt}
       className={className}
       style={combinedStyle}
