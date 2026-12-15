@@ -388,10 +388,10 @@ export default function AgraScene({ lite }: SceneProps) {
         <mesh position={[0, 0.25, 0]} rotation-y={Math.PI / 8} material={m.plain} castShadow receiveShadow>
           <cylinderGeometry args={[2.3, 2.4, 0.5, 8, 1, true]} />
         </mesh>
-        <mesh position={[0, 0.5, 0]} rotation-y={Math.PI / 8} material={m.plain}>
+        <mesh position={[0, 0.5, 0]} rotation={[Math.PI / 2, 0, Math.PI / 8]} material={m.plain}>
           <torusGeometry args={[2.32, 0.1, 6, 8]} />
         </mesh>
-        <Water size={[4.4, 4.4]} position={[0, 0.38, 0]} color={m.water} roughness={0.05} repeat={3} speed={0.05} bump={0.03} />
+        <Water round size={[4.3, 4.3]} position={[0, 0.38, 0]} color={m.water} roughness={0.05} repeat={3} speed={0.05} bump={0.03} />
         {Array.from({ length: 10 }, (_, i) => {
           const a = (i / 10) * Math.PI * 2;
           return (

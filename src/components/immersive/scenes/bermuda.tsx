@@ -271,7 +271,7 @@ export default function BermudaScene({ lite }: SceneProps) {
             </mesh>
           ))}
           <pointLight position={[0.3, 1.2, -0.5]} color="#ffb84a" intensity={1.2} distance={3} />
-          <mesh position={[-0.35, 0.79, -0.1]} rotation-x={-Math.PI / 2} rotation-z={0.15}>
+          <mesh position={[-0.35, 0.79, -0.1]} rotation-x={-Math.PI / 2} rotation-z={0.15 + Math.PI}>
             <planeGeometry args={[0.5, 0.35]} />
             <meshStandardMaterial map={logbook} roughness={0.9} />
           </mesh>

@@ -58,7 +58,8 @@ function Pyramid({ position }: { position: Vec3 }) {
         );
       })}
       {/* Construction ramp wrapping the core */}
-      <mesh position={[-60, 30, -125]} rotation={[0.25, 0, 0]} material={ramp}>
+      {/* Rises from the ground toward the pyramid face, not away from it. */}
+      <mesh position={[-60, 30, -125]} rotation={[-0.25, 0, 0]} material={ramp}>
         <boxGeometry args={[30, 6, 240]} />
       </mesh>
       {/* Lower courses already cased smooth */}

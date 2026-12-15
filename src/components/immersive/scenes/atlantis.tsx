@@ -203,7 +203,7 @@ export default function AtlantisScene({ lite }: SceneProps) {
         <mesh position={[0, 0.3, 0]} material={m.marble} castShadow receiveShadow>
           <cylinderGeometry args={[2.4, 2.5, 0.6, 40, 1, true]} />
         </mesh>
-        <Water size={[4.7, 4.7]} position={[0, 0.45, 0]} color="#5cc6cf" roughness={0.04} repeat={3} speed={0.05} bump={0.03} />
+        <Water round size={[4.8, 4.8]} position={[0, 0.45, 0]} color="#5cc6cf" roughness={0.04} repeat={3} speed={0.05} bump={0.03} />
         <mesh position={[0, 1.0, 0]} material={m.marble} castShadow>
           <cylinderGeometry args={[0.22, 0.35, 1.4, 16]} />
         </mesh>

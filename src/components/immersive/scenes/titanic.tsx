@@ -111,7 +111,7 @@ export default function TitanicScene({ lite }: SceneProps) {
       glow: new THREE.MeshBasicMaterial({ color: '#ff8a3c', toneMapped: false }),
       shade: new THREE.MeshStandardMaterial({ color: '#f1d9a8', emissive: '#ffcc80', emissiveIntensity: 0.6, roughness: 0.8, side: THREE.DoubleSide }),
       glass: glassTint,
-      mirror: new THREE.MeshStandardMaterial({ color: '#cfd8dc', metalness: 1, roughness: 0.05 }),
+      mirror: new THREE.MeshStandardMaterial({ color: '#cdd6db', metalness: 0.35, roughness: 0.22 }),
     };
   }, []);
 

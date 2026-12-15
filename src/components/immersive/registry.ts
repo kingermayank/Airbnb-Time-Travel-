@@ -46,7 +46,7 @@ const scenes: ImmersiveSceneDef[] = [
     caption: 'Sea of Tranquility · 2156 CE',
     loadingColor: '#05070c',
     views: [
-      { label: 'Salon', position: [-1.2, 13.55, 2.6], look: [-60, 60, -620] },
+      { label: 'Salon', position: [1.6, 13.6, 3.1], look: [-58, 62, -620] },
       { label: 'Balcony', position: [0.5, 13.6, -4.6], look: [3, 12.4, -6] },
       { label: 'Dining nook', position: [1.5, 13.6, 2.2], look: [-3.6, 12.6, -0.6] },
     ],
@@ -112,8 +112,8 @@ const scenes: ImmersiveSceneDef[] = [
     caption: 'Hallelujah Mountains, Pandora · 2154 CE',
     loadingColor: '#141a33',
     views: [
-      { label: 'Platform', position: [1.5, 1.6, 3.6], look: [-1, 1, -3] },
-      { label: 'Hammock', position: [-0.6, 1.5, -1.6], look: [-40, -4, -70] },
+      { label: 'Platform', position: [2.6, 1.7, 4.6], look: [-0.6, 1.0, -1.8] },
+      { label: 'Hammock', position: [-0.6, 1.7, -1.0], look: [6, 0.6, 26] },
       { label: 'Bridge', position: [3.6, 1.2, 15], look: [0, 1.2, 0] },
     ],
     load: () => import('./scenes/pandora'),
@@ -134,9 +134,9 @@ const scenes: ImmersiveSceneDef[] = [
     caption: 'Open Atlantic, Bermuda Triangle · 1953 CE (?)',
     loadingColor: '#141c22',
     views: [
-      { label: 'Radio desk', position: [-0.3, 11.5, 0.1], look: [-0.2, 11.1, 2.2] },
+      { label: 'Radio desk', position: [-0.2, 11.65, -0.9], look: [-0.3, 10.95, 2.2] },
       { label: 'Bunks and lab', position: [1.9, 11.6, 1.3], look: [-1.5, 11.0, -1.4] },
-      { label: 'Deck', position: [9, 11.7, 9], look: [-6, 10.6, -2] },
+      { label: 'Deck', position: [9.6, 11.7, -5], look: [0, 10.9, 4] },
     ],
     load: () => import('./scenes/bermuda'),
   },
@@ -145,7 +145,7 @@ const scenes: ImmersiveSceneDef[] = [
     caption: 'Starfleet Academy, San Francisco · 2364 CE',
     loadingColor: '#1d2a33',
     views: [
-      { label: 'Salon', position: [-1.5, 1.4, 2.6], look: [-500, 60, -1500] },
+      { label: 'Salon', position: [-0.2, 1.65, 3.3], look: [-500, 40, -1500] },
       { label: 'Council room', position: [0.6, 1.6, 2.8], look: [3.2, 0.8, -0.6] },
       { label: 'Terrace', position: [2, 1.6, -5.5], look: [-500, 80, -1500], fov: 50 },
     ],
@@ -158,7 +158,7 @@ const scenes: ImmersiveSceneDef[] = [
     views: [
       { label: 'Fireside', position: [-1.6, 1.3, -1.4], look: [4, -3, 40] },
       { label: 'Shelter', position: [1, 1.6, 6.5], look: [0, 1.6, -6] },
-      { label: 'Painted chamber', position: [0, 1.5, -13.2], look: [-2.2, 1.5, -19] },
+      { label: 'Painted chamber', position: [1.0, 1.5, -14.6], look: [-2.6, 2.3, -19.6] },
     ],
     load: () => import('./scenes/lascaux'),
   },

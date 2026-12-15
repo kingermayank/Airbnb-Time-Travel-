@@ -339,8 +339,11 @@ export function Water({
   bump = 0.06,
   opacity = 1,
   repeat = 30,
+  round = false,
 }: {
   size?: [number, number];
+  /** Draws a disc of diameter size[0] instead of a rectangle, for round pools. */
+  round?: boolean;
   position?: Vec3;
   color?: string;
   roughness?: number;
@@ -361,7 +364,7 @@ export function Water({
   });
   return (
     <mesh rotation-x={-Math.PI / 2} position={position} receiveShadow>
-      <planeGeometry args={size} />
+      {round ? <circleGeometry args={[size[0] / 2, 48]} /> : <planeGeometry args={size} />}
       <meshStandardMaterial
         color={color}
         roughness={roughness}

@@ -173,7 +173,8 @@ export default function FederationScene({ lite }: SceneProps) {
           </mesh>
         </group>
       ))}
-      <mesh position={[0, -10, 6]} material={m.outside}>
+      {/* Top sits just under the suite floor so the two never fight. */}
+      <mesh position={[0, -10.08, 6]} material={m.outside}>
         <boxGeometry args={[30, 20, 30]} />
       </mesh>
 

@@ -151,6 +151,9 @@ function Bridge({ from, to, sag = 1.6, plank, rope }: { from: Vec3; to: Vec3; sa
   );
 }
 
+/** Turns the open side of the canopy toward the bridge and the arrival spot. */
+const CANOPY_ROT = Math.PI;
+
 export default function PandoraScene({ lite }: SceneProps) {
   const m = useMemo(() => {
     const deck = weave('#7b5a3a', 0.25, 28).clone();
@@ -248,15 +251,20 @@ export default function PandoraScene({ lite }: SceneProps) {
       <mesh position={[0, -0.02, 0]} rotation-x={Math.PI / 2} material={m.rope}>
         <torusGeometry args={[5.6, 0.08, 6, 64]} />
       </mesh>
-      <mesh position={[0, 0, -1]} rotation-y={Math.PI * 0.15} material={m.canopy} castShadow receiveShadow>
+      <mesh position={[0, 0, -1]} rotation-y={CANOPY_ROT} material={m.canopy} castShadow receiveShadow>
         <sphereGeometry args={[4.4, 40, 20, 0, Math.PI * 1.25, 0, Math.PI / 2]} />
       </mesh>
       {/* Hanging leaf curtains at the canopy edge */}
       {Array.from({ length: 9 }, (_, i) => {
-        const a = Math.PI * 0.15 + (i / 8) * Math.PI * 1.25;
+        // Same angle convention as three's SphereGeometry, then the canopy's turn.
+        const phi = (i / 8) * Math.PI * 1.25;
+        const bx = -Math.cos(phi) * 4.3;
+        const bz = Math.sin(phi) * 4.3;
+        const x = bx * Math.cos(CANOPY_ROT) + bz * Math.sin(CANOPY_ROT);
+        const z = -bx * Math.sin(CANOPY_ROT) + bz * Math.cos(CANOPY_ROT);
         return (
           <Drift key={i} amount={0.05} speed={0.6} phase={i}>
-            <mesh position={[Math.sin(a) * 4.3, 0.9, -1 + Math.cos(a) * 4.3]} rotation-y={a} material={m.leaf}>
+            <mesh position={[x, 0.9, -1 + z]} rotation-y={Math.atan2(x, z)} material={m.leaf}>
               <planeGeometry args={[0.5, 1.6]} />
             </mesh>
           </Drift>

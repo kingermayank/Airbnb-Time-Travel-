@@ -217,9 +217,11 @@ export default function LascauxScene({ lite }: SceneProps) {
             <mesh position={[0, 0.08, 0]} material={m.stone}>
               <cylinderGeometry args={[0.16, 0.12, 0.12, 10]} />
             </mesh>
-            <Fire position={[0, 0.12, 0]} scale={0.3} light={3.5} />
+            <Fire position={[0, 0.12, 0]} scale={0.3} light={6} />
           </group>
         ))}
+        {/* Soft fill so the paintings read: the lamps alone leave the dome too dark. */}
+        <pointLight position={[0, 1.9, 0]} intensity={9} distance={9} decay={1.4} color="#ffc98f" />
         <Sparkles count={25} scale={[8, 3, 8]} position={[0, 1.8, 0]} size={1.5} speed={0.1} color="#ffd8a0" opacity={0.4} />
       </group>
 
