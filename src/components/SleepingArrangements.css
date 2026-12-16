@@ -1,0 +1,100 @@
+.sleep-section {
+  container-type: inline-size;
+  margin: 0 0 24px;
+  padding: 0 0 24px;
+  border-bottom: 1px solid #ebebeb;
+  color: #222;
+  font:
+    400 14px/18px Figtree,
+    sans-serif;
+}
+
+.sleep-section h3 {
+  margin: 0 0 24px;
+  font:
+    500 22px/28px Figtree,
+    sans-serif;
+}
+
+.sleep-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 16px;
+}
+
+.sleep-grid figure {
+  margin: 0;
+}
+
+.sleep-grid button,
+.sleep-grid img {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+}
+
+.sleep-grid button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.sleep-grid button:focus-visible {
+  outline: 2px solid #222;
+  outline-offset: 3px;
+}
+
+.sleep-grid img {
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  background: #f5f5f5;
+}
+
+.sleep-grid figcaption {
+  margin-top: 16px;
+}
+
+.sleep-section h4 {
+  margin: 0;
+  font:
+    500 16px/20px Figtree,
+    sans-serif;
+}
+
+.sleep-section p {
+  margin: 4px 0 0;
+  font: inherit;
+  color: #717171;
+}
+
+.sleep-icons {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.sleep-icon-card {
+  box-sizing: border-box;
+  min-width: min(207px, 100%);
+  padding: 24px;
+  border: 1px solid #ddd;
+  border-radius: 12px;
+}
+
+.sleep-icon-card svg {
+  display: block;
+  margin-bottom: 16px;
+}
+
+.sleep-icon-card p {
+  margin-top: 8px;
+}
+
+@container (max-width: 520px) {
+  .sleep-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

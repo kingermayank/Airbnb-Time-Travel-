@@ -10,6 +10,10 @@ import type {
   ThingsToKnow,
 } from '../types/database';
 
+import { reviewerPortrait } from '../data/reviewer-portraits';
+import { Avatar } from '../design-system/foundations/Avatar';
+import { SleepingArrangements } from './SleepingArrangements';
+import { ListingNeighborhood } from './neighborhood/ListingNeighborhood';
 import { HostCard, HostPortrait } from './booking/HostCard';
 import { TimeWindowDial } from './booking/TimeWindowDial';
 
@@ -76,7 +80,6 @@ import {
   Compass,
   Rocket,
   DoorOpen,
-  Bed,
   ChevronLeft,
   ChevronRight,
   type LucideIcon,
@@ -536,11 +539,6 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
   const keyFeatures = typeof listing.key_features === 'string'
     ? JSON.parse(listing.key_features)
     : listing.key_features;
-
-  // Parse sleeping_arrangements if it's a string
-  const sleepingArrangements = typeof listing.sleeping_arrangements === 'string'
-    ? JSON.parse(listing.sleeping_arrangements)
-    : listing.sleeping_arrangements;
 
   // Shared pricing (same as confirmation page)
   const pricing = computeBookingPricing({
@@ -1600,57 +1598,7 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
               </motion.div>
             </Modal>
 
-            {/* Sleeping Arrangements */}
-            {sleepingArrangements && sleepingArrangements.length > 0 && (
-              <div style={{
-                paddingBottom: '24px',
-                borderBottom: '1px solid #EBEBEB',
-                marginBottom: '24px',
-              }}>
-                <h3 style={{
-                  fontFamily: '"Figtree", sans-serif',
-                  fontSize: '22px',
-                  fontWeight: 500,
-                  color: '#222',
-                  marginBottom: '24px',
-                }}>
-                  Where you'll sleep
-                </h3>
-                <div style={{
-                  display: 'flex',
-                  gap: '16px',
-                  overflowX: 'auto',
-                }}>
-                  {sleepingArrangements.map((arr: { room: string; beds: string }, idx: number) => (
-                    <div key={idx} style={{
-                      minWidth: '200px',
-                      maxWidth: '320px',
-                      padding: '24px',
-                      border: '1px solid #EBEBEB',
-                      borderRadius: '12px',
-                    }}>
-          <Bed size={24} color="#222" strokeWidth={1.5} style={{ marginBottom: '16px' }} />
-                      <div style={{
-                        fontFamily: '"Figtree", sans-serif',
-                        fontSize: '16px',
-                        fontWeight: 500,
-                        color: '#222',
-                        marginBottom: '8px',
-                      }}>
-                        {arr.room}
-                      </div>
-                      <div style={{
-                        fontFamily: '"Figtree", sans-serif',
-                        fontSize: '14px',
-                        color: '#717171',
-                      }}>
-                        {arr.beds}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+            <SleepingArrangements listing={listing} images={allImages} onPhotoClick={handleImageClick} />
 
             {/* Amenities — only show when at least one amenity has a dedicated icon */}
             {listing.amenities.some((a) => getAmenityIcon(a.name).isDedicated) && (
@@ -2362,7 +2310,7 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
         {/* Full-width divider between grid and lower sections */}
         <motion.div variants={sectionItemVariants} style={{ width: '100%', borderTop: '1px solid #EBEBEB' }} />
 
-        {/* Full-width sections: Reviews, Meet your host, Things to know */}
+        {/* Full-width sections: Reviews, neighborhood, Meet your host, Things to know */}
         <motion.div variants={sectionItemVariants} style={{ width: '100%' }}>
             {/* Reviews Section */}
             {listing.reviews.length > 0 && (
@@ -2413,35 +2361,13 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                         gap: '12px',
                         marginBottom: '12px',
                       }}>
-                        <div style={{
-                          width: '56px',
-                          height: '56px',
-                          borderRadius: '50%',
-                          overflow: 'hidden',
-                          backgroundColor: '#E0E0E0',
-                        }}>
-                          {review.reviewer_avatar_url ? (
-                            <img
-                              src={review.reviewer_avatar_url}
-                              alt={review.reviewer_name}
-                              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                            />
-                          ) : (
-                            <div style={{
-                              width: '100%',
-                              height: '100%',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              backgroundColor: '#222',
-                              color: 'white',
-                              fontSize: '20px',
-                              fontWeight: 500,
-                            }}>
-                              {review.reviewer_name.charAt(0)}
-                            </div>
-                          )}
-                        </div>
+                        <Avatar
+                          size="lg"
+                          src={reviewerPortrait(review.reviewer_name, review.reviewer_avatar_url)}
+                          alt={review.reviewer_name}
+                          loading="lazy"
+                          style={{ flexShrink: 0 }}
+                        />
                         <div>
                           <div style={{
                             fontFamily: '"Figtree", sans-serif',
@@ -2522,22 +2448,12 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
               </div>
             )}
 
+            <ListingNeighborhood key={listing.id} listingId={listing.id} cover={listing.main_image} />
+
             {/* Meet your host - Card Style */}
             {listing.hosts && (
-              <div style={{
-                paddingTop: '24px',
-                paddingBottom: '24px',
-                borderTop: '1px solid #EBEBEB',
-              }}>
-                <h2 style={{
-                  fontFamily: '"Figtree", sans-serif',
-                  fontSize: '22px',
-                  fontWeight: 500,
-                  color: '#222',
-                  marginBottom: '24px',
-                }}>
-                  Meet your host
-                </h2>
+              <div className="meet-host">
+                <h2>Meet your host</h2>
 
                 <div style={{
                   display: 'flex',
