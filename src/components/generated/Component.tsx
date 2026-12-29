@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useLayoutEffect, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { motion, AnimatePresence, useReducedMotion, type Variants } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Search } from 'lucide-react';
 import { fetchListings } from '../../lib/supabase-queries';
 import { getListingPath } from '../../lib/listing-slug';
@@ -93,15 +93,13 @@ interface TransitionListing {
 interface CardProps {
   listing: ListingCardType;
   priority: boolean;
-  variants: Variants;
   shouldReduceMotion: boolean;
   onOpen: (listing: ListingCardType) => void;
 }
 
-function Card({ listing, priority, variants, shouldReduceMotion, onOpen }: CardProps) {
+function Card({ listing, priority, shouldReduceMotion, onOpen }: CardProps) {
   return (
     <motion.div
-      variants={variants}
       whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}
       transition={{ type: 'spring', stiffness: 560, damping: 40, mass: 0.55 }}
     >
@@ -115,7 +113,6 @@ function Card({ listing, priority, variants, shouldReduceMotion, onOpen }: CardP
         year={listing.date}
         rating={listing.rating}
         isGuestFavorite={listing.isGuestFavorite}
-        imageLayoutId={`listing-card-image-${listing.id}`}
         onClick={() => {
           onOpen(listing);
         }}
@@ -126,9 +123,6 @@ function Card({ listing, priority, variants, shouldReduceMotion, onOpen }: CardP
 
 interface CardGridProps {
   listings: ListingCardType[];
-  listingResultsKey: string;
-  listingGridVariants: Variants;
-  listingItemVariants: Variants;
   isMobile: boolean;
   shouldReduceMotion: boolean;
   onOpen: (listing: ListingCardType) => void;
@@ -136,19 +130,12 @@ interface CardGridProps {
 
 function CardGrid({
   listings,
-  listingResultsKey,
-  listingGridVariants,
-  listingItemVariants,
   isMobile,
   shouldReduceMotion,
   onOpen,
 }: CardGridProps) {
   return (
-    <motion.div
-      key={listingResultsKey}
-      initial="hidden"
-      animate="show"
-      variants={listingGridVariants}
+    <div
       style={{
         display: 'grid',
         gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)',
@@ -161,18 +148,30 @@ function CardGrid({
           key={listing.id}
           listing={listing}
           priority={index < (isMobile ? 1 : 3)}
-          variants={listingItemVariants}
           shouldReduceMotion={shouldReduceMotion}
           onOpen={onOpen}
         />
       ))}
-    </motion.div>
+    </div>
   );
 }
 
+// Keep just the last opened grid in memory, scoped to its browser history entry.
+let lastBrowse: {
+  key: string;
+  top: number;
+  listings: ListingCardType[];
+  selectedTheme: string | null;
+  selectedEra: string | null;
+  adultsCount: number;
+  childrenCount: number;
+} | undefined;
+
 export const AirbnbUi = ({ hideHeader = false }: { hideHeader?: boolean }) => {
   const navigate = useNavigate();
-  const [listings, setListings] = useState<ListingCardType[]>(HOMEPAGE_LISTINGS);
+  const { key } = useLocation();
+  const [returning] = useState(() => lastBrowse?.key === key ? lastBrowse : undefined);
+  const [listings, setListings] = useState<ListingCardType[]>(returning?.listings ?? HOMEPAGE_LISTINGS);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingNavigation, setPendingNavigation] = useState<{ listingId: string } | null>(null);
@@ -183,10 +182,10 @@ export const AirbnbUi = ({ hideHeader = false }: { hideHeader?: boolean }) => {
 
   // Filter state: applied only when user clicks Search
   const [activeSection, setActiveSection] = useState<SearchFieldHoverSection>(null);
-  const [selectedTheme, setSelectedTheme] = useState<string | null>(null);
-  const [selectedEra, setSelectedEra] = useState<string | null>(null);
-  const [adultsCount, setAdultsCount] = useState(0);
-  const [childrenCount, setChildrenCount] = useState(0);
+  const [selectedTheme, setSelectedTheme] = useState<string | null>(returning?.selectedTheme ?? null);
+  const [selectedEra, setSelectedEra] = useState<string | null>(returning?.selectedEra ?? null);
+  const [adultsCount, setAdultsCount] = useState(returning?.adultsCount ?? 0);
+  const [childrenCount, setChildrenCount] = useState(returning?.childrenCount ?? 0);
   const totalGuestCount = adultsCount + childrenCount;
 
   // ── Picker transition direction tracking ──────────────────────────────
@@ -233,60 +232,10 @@ export const AirbnbUi = ({ hideHeader = false }: { hideHeader?: boolean }) => {
     };
   }, [themeOptions, eraOptions]);
 
-  const listingGridVariants = useMemo(
-    () => (
-      shouldReduceMotion
-        ? {
-          hidden: { opacity: 1 },
-          show: { opacity: 1 },
-        }
-        : {
-          hidden: { opacity: 1 },
-          show: {
-            opacity: 1,
-            transition: {
-              staggerChildren: Math.min(0.05, 0.75 / Math.max(1, listings.length)),
-              delayChildren: 0.04,
-            },
-          },
-        }
-    ),
-    [shouldReduceMotion, listings.length]
-  );
-
-  const listingItemVariants = useMemo(
-    () => (
-      shouldReduceMotion
-        ? {
-          hidden: { opacity: 1, y: 0, scale: 1 },
-          show: { opacity: 1, y: 0, scale: 1 },
-        }
-        : {
-          hidden: { opacity: 0, y: 14, scale: 0.985 },
-          show: {
-            opacity: 1,
-            y: 0,
-            scale: 1,
-            transition: {
-              type: 'spring' as const,
-              stiffness: 380,
-              damping: 30,
-              mass: 0.7,
-            },
-          },
-        }
-    ),
-    [shouldReduceMotion]
-  );
-
-  const listingResultsKey = useMemo(
-    () => listings.map((l) => l.id).join('|'),
-    [listings]
-  );
-
   const openListing = useCallback(
     (listing: ListingCardType) => {
       if (pendingNavigation) return;
+      lastBrowse = { key, top: window.scrollY, listings, selectedTheme, selectedEra, adultsCount, childrenCount };
       setPendingNavigation({ listingId: listing.id });
       navigate(getListingPath(listing.title), {
         state: {
@@ -295,7 +244,7 @@ export const AirbnbUi = ({ hideHeader = false }: { hideHeader?: boolean }) => {
         },
       });
     },
-    [navigate, pendingNavigation, totalGuestCount]
+    [navigate, pendingNavigation, totalGuestCount, key, listings, selectedTheme, selectedEra, adultsCount, childrenCount]
   );
 
   const measureEraTabCenter = useCallback(() => {
@@ -334,9 +283,13 @@ export const AirbnbUi = ({ hideHeader = false }: { hideHeader?: boolean }) => {
     []
   );
 
+  useLayoutEffect(() => {
+    if (returning) window.scrollTo({ top: returning.top, behavior: 'instant' });
+  }, [returning]);
+
   useEffect(() => {
-    loadListings(undefined, undefined, true);
-  }, [loadListings]);
+    if (!returning) loadListings(undefined, undefined, true);
+  }, [loadListings, returning]);
 
   // Dismiss picker when tapping/clicking outside the search bar and open card
   useEffect(() => {
@@ -794,9 +747,6 @@ export const AirbnbUi = ({ hideHeader = false }: { hideHeader?: boolean }) => {
         ) : (
           <CardGrid
             listings={listings}
-            listingResultsKey={listingResultsKey}
-            listingGridVariants={listingGridVariants}
-            listingItemVariants={listingItemVariants}
             isMobile={isMobile}
             shouldReduceMotion={Boolean(shouldReduceMotion)}
             onOpen={openListing}

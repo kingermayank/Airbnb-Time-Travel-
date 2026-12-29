@@ -118,12 +118,6 @@ const headerDividerStyle: React.CSSProperties = {
   backgroundColor: 'var(--ds-border-light)',
 };
 
-const headerScrollDividerStyle: React.CSSProperties = {
-  width: '100%',
-  height: 1,
-  backgroundColor: 'var(--ds-border-light)',
-};
-
 const logoRiveLayout = new Layout({
   fit: Fit.Contain,
   alignment: Alignment.Center,
@@ -289,6 +283,8 @@ export function Header({
 
   const headerStyle: React.CSSProperties = {
     ...headerBaseStyle,
+    // Show the scroll divider without remounting the header or shifting the grid.
+    boxShadow: showDividerOnScroll && !showDivider ? 'inset 0 -1px var(--ds-border-light)' : undefined,
     // Mobile-first: column layout, auto height, compact horizontal padding
     flexDirection: isMobile ? 'column' : 'row',
     height: isMobile ? 'auto' : 101,
@@ -507,16 +503,6 @@ export function Header({
       <div style={headerWrapperWithDividerStyle}>
         {headerEl}
         <div className="ds-header-divider" style={headerDividerStyle} aria-hidden />
-      </div>
-    );
-  }
-
-  // Handle scroll-based divider (showDividerOnScroll prop)
-  if (showDividerOnScroll) {
-    return (
-      <div style={headerWrapperWithDividerStyle}>
-        {headerEl}
-        <div className="ds-header-divider" style={headerScrollDividerStyle} aria-hidden />
       </div>
     );
   }

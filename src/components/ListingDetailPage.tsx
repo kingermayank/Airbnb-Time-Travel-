@@ -180,12 +180,6 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
   const [imageLoadingStates, setImageLoadingStates] = useState<Record<string, boolean>>({});
   const [isSaved, setIsSaved] = useState(false);
   const [hoveredHeroImageKey, setHoveredHeroImageKey] = useState<string | null>(null);
-  const [heroGlare, setHeroGlare] = useState<{ key: string | null; x: number; y: number; active: boolean }>({
-    key: null,
-    x: 50,
-    y: 50,
-    active: false,
-  });
   const [isShareHovered, setIsShareHovered] = useState(false);
   const [isSaveHovered, setIsSaveHovered] = useState(false);
   const [guestCountPulseTick, setGuestCountPulseTick] = useState(0);
@@ -196,7 +190,7 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
   const guestDropdownRef = useRef<HTMLDivElement>(null);
   const bookingCardRef = useRef<HTMLDivElement>(null);
   const appliedInitialGuestCountRef = useRef(false);
-  const mobileTouchStartXRef = useRef<number | null>(null);
+  const mobileTouchStart = useRef<{ x: number; y: number } | null>(null);
   const preloadedImageUrlsRef = useRef<Set<string>>(new Set());
   const [mobileCarouselIndex, setMobileCarouselIndex] = useState(0);
   const [mobileCarouselDirection, setMobileCarouselDirection] = useState<1 | -1>(1);
@@ -210,21 +204,14 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
   const heroGlareBackground =
     'radial-gradient(circle 44px at var(--listing-glare-x, 50%) var(--listing-glare-y, 50%), hsla(2, 88%, 62%, 0.38) 0%, hsla(44, 95%, 62%, 0.34) 28%, hsla(190, 92%, 64%, 0.30) 56%, hsla(318, 92%, 66%, 0.32) 78%, hsla(318, 92%, 66%, 0) 100%)';
 
-  const updateHeroGlare = useCallback((imageKey: string, e: React.MouseEvent<HTMLDivElement>) => {
+  // Keep pointer movement local to this tile instead of rendering the entire listing.
+  const updateHeroGlare = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (!canUseGlare) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const relativeX = e.clientX - rect.left;
-    const relativeY = e.clientY - rect.top;
-    const percentX = Math.max(0, Math.min(100, (relativeX / rect.width) * 100));
-    const percentY = Math.max(0, Math.min(100, (relativeY / rect.height) * 100));
-    setHeroGlare({ key: imageKey, x: percentX, y: percentY, active: true });
+    const tile = e.currentTarget;
+    const rect = tile.getBoundingClientRect();
+    tile.style.setProperty('--listing-glare-x', `${e.clientX - rect.left}px`);
+    tile.style.setProperty('--listing-glare-y', `${e.clientY - rect.top}px`);
   }, [canUseGlare]);
-
-  const clearHeroGlare = useCallback((imageKey: string) => {
-    setHeroGlare((prev) => (
-      prev.key === imageKey ? { ...prev, active: false } : prev
-    ));
-  }, []);
 
   // Pre-fill guest count from homepage when navigating with state
   useEffect(() => {
@@ -427,8 +414,8 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
   }, [preloadImage]);
 
   const firstImageUrl = allImages[0];
-  const nextImageUrl = allImages[1];
-  const previousImageUrl = allImages[allImages.length - 1];
+  const nextImageUrl = allImages[mobileCarouselIndex + 1];
+  const previousImageUrl = allImages[isMobile ? mobileCarouselIndex - 1 : allImages.length - 1];
 
   useEffect(() => {
     scheduleImagePreload(firstImageUrl);
@@ -452,15 +439,17 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
   }, [allImages.length]);
 
   const handleMobileTouchStart = useCallback((e: React.TouchEvent<HTMLDivElement>) => {
-    mobileTouchStartXRef.current = e.touches[0]?.clientX ?? null;
+    const touch = e.touches[0];
+    mobileTouchStart.current = e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
   }, []);
 
   const handleMobileTouchEnd = useCallback((e: React.TouchEvent<HTMLDivElement>) => {
-    if (allImages.length <= 1 || mobileTouchStartXRef.current == null) return;
-    const endX = e.changedTouches[0]?.clientX ?? mobileTouchStartXRef.current;
-    const deltaX = endX - mobileTouchStartXRef.current;
-    mobileTouchStartXRef.current = null;
-    if (Math.abs(deltaX) < 44) return;
+    const start = mobileTouchStart.current;
+    mobileTouchStart.current = null;
+    if (!start || allImages.length <= 1) return;
+    const touch = e.changedTouches[0];
+    const deltaX = touch.clientX - start.x;
+    if (Math.abs(deltaX) < 44 || Math.abs(deltaX) <= Math.abs(touch.clientY - start.y)) return;
     if (deltaX > 0) {
       handleMobileCarouselStep(-1);
     } else {
@@ -861,10 +850,14 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                 <motion.div
                   key={mobileCarouselIndex}
                   custom={mobileCarouselDirection}
-                  initial={shouldReduceMotion ? false : { x: mobileCarouselDirection > 0 ? '12%' : '-12%', opacity: 0.7 }}
+                  variants={{
+                    enter: (direction: number) => ({ x: `${direction * 10}%`, opacity: 0.7 }),
+                    exit: (direction: number) => ({ x: `${direction * -10}%`, opacity: 0 }),
+                  }}
+                  initial={shouldReduceMotion ? false : 'enter'}
                   animate={{ x: '0%', opacity: 1 }}
-                  exit={shouldReduceMotion ? { opacity: 1 } : { x: mobileCarouselDirection > 0 ? '-12%' : '12%', opacity: 0.55 }}
-                  transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.34, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }}
+                  exit={shouldReduceMotion ? undefined : 'exit'}
+                  transition={{ duration: shouldReduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
                   style={{
                     position: 'absolute',
                     inset: 0,
@@ -897,6 +890,7 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                 <button
                   type="button"
                   aria-label="Previous photo"
+                  disabled={mobileCarouselIndex === 0}
                   onClick={() => handleMobileCarouselStep(-1)}
                   style={{
                     position: 'absolute',
@@ -912,7 +906,8 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                     border: '1px solid rgba(255,255,255,0.6)',
                     background: 'rgba(255,255,255,0.9)',
                     color: '#222',
-                    cursor: 'pointer',
+                    opacity: mobileCarouselIndex === 0 ? 0.45 : 1,
+                    cursor: mobileCarouselIndex === 0 ? 'default' : 'pointer',
                     borderRadius: '50%',
                     boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
                   }}
@@ -922,6 +917,7 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                 <button
                   type="button"
                   aria-label="Next photo"
+                  disabled={mobileCarouselIndex === allImages.length - 1}
                   onClick={() => handleMobileCarouselStep(1)}
                   style={{
                     position: 'absolute',
@@ -937,7 +933,8 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                     border: '1px solid rgba(255,255,255,0.6)',
                     background: 'rgba(255,255,255,0.9)',
                     color: '#222',
-                    cursor: 'pointer',
+                    opacity: mobileCarouselIndex === allImages.length - 1 ? 0.45 : 1,
+                    cursor: mobileCarouselIndex === allImages.length - 1 ? 'default' : 'pointer',
                     borderRadius: '50%',
                     boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
                   }}
@@ -991,13 +988,12 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
             onMouseEnter={(e) => {
               scheduleImagePreload(allImages[0]);
               setHoveredHeroImageKey('main');
-              updateHeroGlare('main', e);
+              updateHeroGlare(e);
             }}
             onTouchStart={() => scheduleImagePreload(allImages[0])}
-            onMouseMove={(e) => updateHeroGlare('main', e)}
+            onMouseMove={updateHeroGlare}
             onMouseLeave={() => {
               setHoveredHeroImageKey((prev) => (prev === 'main' ? null : prev));
-              clearHeroGlare('main');
             }}
             style={{
               gridRow: isMobile ? 'auto' : 'span 2',
@@ -1019,13 +1015,13 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                 height: '100%',
                 background: 'linear-gradient(90deg, #e5e7eb 0%, #d1d5db 50%, #e5e7eb 100%)',
                 backgroundSize: '200% 100%',
-                animation: 'shimmer 1.5s ease-in-out infinite',
+                animation: shouldReduceMotion || isImageLoaded('main') ? 'none' : 'shimmer 1.5s ease-in-out infinite',
                 borderRadius: isMobile ? '16px' : '16px 0 0 16px',
                 zIndex: 1,
                 margin: 0,
                 padding: 0,
                 opacity: isImageLoaded('main') ? 0 : 1,
-                transition: 'opacity 0.38s ease',
+                transition: shouldReduceMotion ? 'none' : 'opacity 0.18s ease-out',
                 pointerEvents: 'none',
               }}
             />
@@ -1044,14 +1040,13 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                 height: '100%',
                 objectFit: 'cover',
                 objectPosition: coverPosition(listing.id),
-                transition: 'transform 0.3s ease, opacity 0.38s ease, filter 0.38s ease',
+                transition: shouldReduceMotion ? 'none' : 'transform 0.22s ease-out, opacity 0.18s ease-out',
                 opacity: isImageLoaded('main') ? 1 : 0,
-                filter: isImageLoaded('main') ? 'blur(0px)' : 'blur(8px)',
                 zIndex: 2,
                 margin: 0,
                 padding: 0,
                 display: 'block',
-                transform: hoveredHeroImageKey === 'main' ? 'scale(1.04)' : 'scale(1)',
+                transform: supportsHover && !shouldReduceMotion && hoveredHeroImageKey === 'main' ? 'scale(1.02)' : 'none',
               }}
             />
             <div
@@ -1059,14 +1054,12 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                 position: 'absolute',
                 inset: 0,
                 background: heroGlareBackground,
-                opacity: canUseGlare && heroGlare.key === 'main' && heroGlare.active ? 0.5 : 0,
+                opacity: canUseGlare && hoveredHeroImageKey === 'main' ? 0.5 : 0,
                 transition: 'opacity 0.2s ease',
                 pointerEvents: 'none',
                 zIndex: 3,
                 mixBlendMode: 'screen',
                 filter: 'blur(4px) saturate(1.05)',
-                ['--listing-glare-x' as string]: `${heroGlare.key === 'main' ? heroGlare.x : 50}%`,
-                ['--listing-glare-y' as string]: `${heroGlare.key === 'main' ? heroGlare.y : 50}%`,
               }}
             />
             <div
@@ -1105,13 +1098,12 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                 onMouseEnter={(e) => {
                   scheduleImagePreload(allImages[idx + 1]);
                   setHoveredHeroImageKey(imageKey);
-                  updateHeroGlare(imageKey, e);
+                  updateHeroGlare(e);
                 }}
                 onTouchStart={() => scheduleImagePreload(allImages[idx + 1])}
-                onMouseMove={(e) => updateHeroGlare(imageKey, e)}
+                onMouseMove={updateHeroGlare}
                 onMouseLeave={() => {
                   setHoveredHeroImageKey((prev) => (prev === imageKey ? null : prev));
-                  clearHeroGlare(imageKey);
                 }}
                 style={{
                   cursor: 'pointer',
@@ -1132,13 +1124,13 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                     height: '100%',
                     background: 'linear-gradient(90deg, #e5e7eb 0%, #d1d5db 50%, #e5e7eb 100%)',
                     backgroundSize: '200% 100%',
-                    animation: 'shimmer 1.5s ease-in-out infinite',
+                    animation: shouldReduceMotion || isImageLoaded(imageKey) ? 'none' : 'shimmer 1.5s ease-in-out infinite',
                     borderRadius,
                     zIndex: 1,
                     margin: 0,
                     padding: 0,
                     opacity: isImageLoaded(imageKey) ? 0 : 1,
-                    transition: 'opacity 0.38s ease',
+                    transition: shouldReduceMotion ? 'none' : 'opacity 0.18s ease-out',
                     pointerEvents: 'none',
                   }}
                 />
@@ -1157,14 +1149,13 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                     height: '100%',
                     objectFit: 'cover',
                     objectPosition: 'center',
-                    transition: 'transform 0.3s ease, opacity 0.38s ease, filter 0.38s ease',
+                    transition: shouldReduceMotion ? 'none' : 'transform 0.22s ease-out, opacity 0.18s ease-out',
                     opacity: isImageLoaded(imageKey) ? 1 : 0,
-                    filter: isImageLoaded(imageKey) ? 'blur(0px)' : 'blur(8px)',
                     zIndex: 2,
                     margin: 0,
                     padding: 0,
                     display: 'block',
-                    transform: hoveredHeroImageKey === imageKey ? 'scale(1.04)' : 'scale(1)',
+                    transform: supportsHover && !shouldReduceMotion && hoveredHeroImageKey === imageKey ? 'scale(1.02)' : 'none',
                   }}
                 />
                 <div
@@ -1172,14 +1163,12 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                     position: 'absolute',
                     inset: 0,
                     background: heroGlareBackground,
-                    opacity: canUseGlare && heroGlare.key === imageKey && heroGlare.active ? 0.5 : 0,
+                    opacity: canUseGlare && hoveredHeroImageKey === imageKey ? 0.5 : 0,
                     transition: 'opacity 0.2s ease',
                     pointerEvents: 'none',
                     zIndex: 3,
                     mixBlendMode: 'screen',
                     filter: 'blur(4px) saturate(1.05)',
-                    ['--listing-glare-x' as string]: `${heroGlare.key === imageKey ? heroGlare.x : 50}%`,
-                    ['--listing-glare-y' as string]: `${heroGlare.key === imageKey ? heroGlare.y : 50}%`,
                   }}
                 />
                 <div

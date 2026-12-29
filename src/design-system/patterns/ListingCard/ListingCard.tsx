@@ -28,17 +28,10 @@ export interface ListingCardProps {
   style?: React.CSSProperties;
 }
 
-const HOVER_LIFT_PX = 4;
-const HOVER_SCALE = 1.01;
-const TILT_MAX_DEG = 2.6;
+const HOVER_LIFT_PX = 2;
+const HOVER_SCALE = 1.005;
+const TILT_MAX_DEG = 1.5;
 const SPECULAR_OPACITY = 0.5;
-const CURSOR_LERP = 0.12;
-const SPECULAR_DRIFT_POINTS = 5;
-const SPECULAR_DRIFT_CYCLE_MS = 1800;
-const SPECULAR_DRIFT_PERCENT = 0.5;
-const SPECULAR_RIPPLE_AMOUNT = 0.4;
-const SPECULAR_RIPPLE_SPEED_MS = 2500;
-const HOVER_DURATION_MS = 220;
 
 const cardWrapperStyle: React.CSSProperties = {
   display: 'flex',
@@ -87,15 +80,6 @@ const priceRowStyle: React.CSSProperties = {
   gap: 'var(--ds-spacing-4)',
 };
 
-const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
-const SPECULAR_WAYPOINTS = [
-  { x: -0.85, y: 0.7 },
-  { x: 0.9, y: -0.75 },
-  { x: 0.35, y: 0.95 },
-  { x: -1.0, y: -0.25 },
-  { x: 0.72, y: 0.2 },
-] as const;
-
 export function ListingCard({
   id,
   image,
@@ -118,6 +102,7 @@ export function ListingCard({
   const [isHoveringImage, setIsHoveringImage] = useState(false);
   const imageContainerRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
+  const lastFrame = useRef(0);
   const targetRef = useRef({ x: 0, y: 0, px: 50, py: 50, hover: 0 });
   const currentRef = useRef({ x: 0, y: 0, px: 50, py: 50, hover: 0 });
 
@@ -136,38 +121,25 @@ export function ListingCard({
     const scale = 1 + (HOVER_SCALE - 1) * hoverProgress;
     const rotateX = -current.y * TILT_MAX_DEG * hoverProgress;
     const rotateY = current.x * TILT_MAX_DEG * hoverProgress;
-    const now = performance.now();
-    const driftProgress = (now % SPECULAR_DRIFT_CYCLE_MS) / SPECULAR_DRIFT_CYCLE_MS;
-    const segmentLength = 1 / SPECULAR_DRIFT_POINTS;
-    const segment = Math.min(SPECULAR_DRIFT_POINTS - 1, Math.floor(driftProgress / segmentLength));
-    const segmentT = (driftProgress - segment * segmentLength) / segmentLength;
-    const from = SPECULAR_WAYPOINTS[segment];
-    const to = SPECULAR_WAYPOINTS[(segment + 1) % SPECULAR_DRIFT_POINTS];
-    const driftX = (from.x + (to.x - from.x) * segmentT) * SPECULAR_DRIFT_PERCENT * hoverProgress;
-    const driftY = (from.y + (to.y - from.y) * segmentT) * SPECULAR_DRIFT_PERCENT * hoverProgress;
-    const rippleProgress = (now % SPECULAR_RIPPLE_SPEED_MS) / SPECULAR_RIPPLE_SPEED_MS;
-    const rippleWave = Math.sin(rippleProgress * Math.PI * 2) * SPECULAR_RIPPLE_AMOUNT * hoverProgress;
-    const highlightX = Math.max(0, Math.min(100, current.px + driftX));
-    const highlightY = Math.max(0, Math.min(100, current.py + driftY + rippleWave));
-    const highlightSize = 40 + SPECULAR_RIPPLE_AMOUNT * 6 * (0.5 + 0.5 * Math.sin(rippleProgress * Math.PI * 2));
-
-    el.style.transform =
+    el.style.transform = hoverProgress === 0 ? 'none' :
       `perspective(920px) translateY(${translateY.toFixed(3)}px) scale(${scale.toFixed(4)}) rotateX(${rotateX.toFixed(3)}deg) rotateY(${rotateY.toFixed(3)}deg)`;
-    el.style.setProperty('--ds-listing-highlight-x', `${highlightX.toFixed(2)}%`);
-    el.style.setProperty('--ds-listing-highlight-y', `${highlightY.toFixed(2)}%`);
+    el.style.setProperty('--ds-listing-highlight-x', `${current.px.toFixed(2)}%`);
+    el.style.setProperty('--ds-listing-highlight-y', `${current.py.toFixed(2)}%`);
     el.style.setProperty('--ds-listing-highlight-opacity', `${(SPECULAR_OPACITY * hoverProgress).toFixed(3)}`);
-    el.style.setProperty('--ds-listing-highlight-size', `${highlightSize.toFixed(2)}px`);
   }, []);
 
-  const animatePointer = useCallback(() => {
+  const animatePointer = useCallback((now: number) => {
+    // Keep the response consistent on 60 Hz and high-refresh displays.
+    const elapsed = Math.max(0, now - lastFrame.current);
+    lastFrame.current = now;
+    const blend = 1 - Math.exp(-elapsed / 55);
     const target = targetRef.current;
     const current = currentRef.current;
-    current.x += (target.x - current.x) * CURSOR_LERP;
-    current.y += (target.y - current.y) * CURSOR_LERP;
-    current.px += (target.px - current.px) * CURSOR_LERP;
-    current.py += (target.py - current.py) * CURSOR_LERP;
-    current.hover += (target.hover - current.hover) * CURSOR_LERP;
-    applyPointerStyles();
+    current.x += (target.x - current.x) * blend;
+    current.y += (target.y - current.y) * blend;
+    current.px += (target.px - current.px) * blend;
+    current.py += (target.py - current.py) * blend;
+    current.hover += (target.hover - current.hover) * blend;
 
     const isSettled =
       Math.abs(target.x - current.x) < 0.001 &&
@@ -175,7 +147,9 @@ export function ListingCard({
       Math.abs(target.px - current.px) < 0.01 &&
       Math.abs(target.py - current.py) < 0.01 &&
       Math.abs(target.hover - current.hover) < 0.001;
-    if (!isSettled || target.hover > 0.001) {
+    if (isSettled) Object.assign(current, target);
+    applyPointerStyles();
+    if (!isSettled) {
       rafRef.current = window.requestAnimationFrame(animatePointer);
       return;
     }
@@ -184,6 +158,7 @@ export function ListingCard({
 
   const queuePointerAnimation = useCallback(() => {
     if (rafRef.current == null) {
+      lastFrame.current = performance.now();
       rafRef.current = window.requestAnimationFrame(animatePointer);
     }
   }, [animatePointer]);
@@ -224,21 +199,13 @@ export function ListingCard({
     overflow: 'hidden',
     position: 'relative',
     backgroundColor: '#f3f3f3',
-    transform:
-      !enableCursorEffects && isHoveringImage
-        ? `translateY(-${HOVER_LIFT_PX}px) scale(${HOVER_SCALE})`
-        : 'translateY(0) scale(1)',
-    transition: enableCursorEffects
-      ? undefined
-      : `transform ${HOVER_DURATION_MS}ms ${EASE_OUT}, box-shadow ${HOVER_DURATION_MS}ms ease`,
+    transition: enableCursorEffects ? 'box-shadow 0.18s ease-out' : 'none',
     boxShadow: isHoveringImage
       ? '0 16px 34px rgba(0,0,0,0.13), 0 6px 16px rgba(0,0,0,0.08)'
       : '0 4px 12px rgba(0,0,0,0.04)',
-    willChange: 'transform, opacity',
     ['--ds-listing-highlight-x' as string]: '50%',
     ['--ds-listing-highlight-y' as string]: '50%',
     ['--ds-listing-highlight-opacity' as string]: '0',
-    ['--ds-listing-highlight-size' as string]: '40px',
   };
 
   return (
@@ -250,7 +217,9 @@ export function ListingCard({
       ].filter(Boolean).join(' ')}
       style={{ ...cardWrapperStyle, ...style }}
       onClick={onClick}
-      onKeyDown={(e) => e.key === 'Enter' && onClick?.()}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && e.key === 'Enter') onClick?.();
+      }}
       role="button"
       tabIndex={0}
     >
@@ -259,8 +228,8 @@ export function ListingCard({
         className="ds-listing-card-image-shell"
         style={imageContainerDynamicStyle}
         onMouseEnter={(e) => {
-          setIsHoveringImage(true);
           if (!enableCursorEffects) return;
+          setIsHoveringImage(true);
           targetRef.current.hover = 1;
           syncPointerTarget(e);
           queuePointerAnimation();
@@ -294,8 +263,6 @@ export function ListingCard({
             height: '100%',
             objectFit: 'cover',
             objectPosition: imagePosition,
-            transform: 'scale(1)',
-            transition: `transform ${HOVER_DURATION_MS}ms ${EASE_OUT}`,
           }}
         />
         <div
@@ -311,6 +278,7 @@ export function ListingCard({
           type="button"
           className={`ds-listing-card-heart-btn${isLiked ? ' is-liked' : ''}`}
           style={heartButtonStyle}
+          onPointerDownCapture={(e) => e.stopPropagation()}
           onClick={handleHeartClick}
           aria-label={isLiked ? 'Remove from favorites' : 'Add to favorites'}
         >

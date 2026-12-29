@@ -20,10 +20,6 @@
   pointer-events: none;
 }
 
-.ds-listing-card-image-shell {
-  will-change: transform, opacity;
-}
-
 .ds-listing-card-specular-highlight {
   position: absolute;
   inset: 0;
@@ -31,7 +27,6 @@
   border-radius: inherit;
   z-index: 1;
   opacity: var(--ds-listing-highlight-opacity, 0);
-  will-change: opacity;
   mix-blend-mode: screen;
   background: radial-gradient(
     circle var(--ds-listing-highlight-size, 40px) at var(--ds-listing-highlight-x, 50%) var(--ds-listing-highlight-y, 50%),

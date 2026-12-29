@@ -14,15 +14,15 @@ export type DeviceType = {
 };
 
 export function useDeviceType(): DeviceType {
-  const [width, setWidth] = React.useState<number | undefined>(undefined);
+  const [width, setWidth] = React.useState<number | undefined>(() =>
+    typeof window === 'undefined' ? undefined : window.innerWidth
+  );
 
   React.useEffect(() => {
     const handleResize = () => {
       setWidth(window.innerWidth);
     };
 
-    // Initialize on mount
-    handleResize();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);

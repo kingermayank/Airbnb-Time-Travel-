@@ -474,48 +474,6 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
     }
   };
 
-  const easeSmooth = [0.22, 1, 0.36, 1] as const;
-
-  // The form stays in place while the selected miniature lifts away.
-  const formPageVariants = {
-    hidden: shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 16 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: shouldReduceMotion ? 0.01 : 0.35, ease: easeSmooth },
-    },
-  } as const;
-
-  const stagedContainer = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: shouldReduceMotion ? 0 : 0.08,
-        delayChildren: shouldReduceMotion ? 0 : 0.06,
-      },
-    },
-  } as const;
-
-  const stagedItem = {
-    hidden: shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 16 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: shouldReduceMotion ? 0.01 : 0.32, ease: [0.22, 1, 0.36, 1] },
-    },
-  } as const;
-
-  const teleportCardsVariants = {
-    hidden: { opacity: 1 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: shouldReduceMotion ? 0 : 0.07,
-      },
-    },
-  } as const;
-
   return (
       <LayoutGroup id={`confirmation-flow-${listing.id}`}>
         {phase !== 'confirmed' && (
@@ -555,12 +513,9 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
         )}
 
         {phase !== 'confirmed' && (
-          <motion.div
+          <div
             inert={showWarpLoader}
             key="form"
-            variants={formPageVariants}
-            initial="hidden"
-            animate="visible"
             style={{
               width: '100%',
               minHeight: '100vh',
@@ -570,10 +525,7 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
             }}
           >
       {/* Main Content */}
-      <motion.div
-        variants={stagedContainer}
-        initial="hidden"
-        animate="visible"
+      <div
         style={{
         backgroundColor: 'white',
         display: 'flex',
@@ -588,8 +540,7 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
         boxSizing: 'border-box',
       }}>
         {/* Back Button and Title */}
-        <motion.div
-          variants={stagedItem}
+        <div
           style={{
           display: 'flex',
           flexDirection: 'row',
@@ -613,16 +564,14 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
           }}>
             Confirm and pay
           </div>
-        </motion.div>
+        </div>
 
         {/* Two Column Layout */}
-        <motion.div
-          variants={stagedItem}
+        <div
           className="checkout-columns"
         >
           {/* Left Column */}
-          <motion.div
-            variants={stagedContainer}
+          <div
             style={{
             display: 'flex',
             flexDirection: 'column',
@@ -632,7 +581,7 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
             alignItems: 'flex-start'
           }}>
             {/* Payment Method */}
-            <motion.div variants={stagedItem} style={{
+            <div style={{
               border: '1px solid rgba(221, 221, 221, 1)',
               borderRadius: '24px',
               padding: '24px',
@@ -706,10 +655,10 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
                   Change
                 </button>
               </div>
-            </motion.div>
+            </div>
 
             {/* Teleportation Method Selection */}
-            <motion.div className="checkout-transport" variants={stagedItem} style={{
+            <div className="checkout-transport" style={{
               border: '1px solid rgba(221, 221, 221, 1)',
               borderRadius: '24px',
               padding: '24px',
@@ -727,8 +676,7 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
               }}>
                 Select teleportation method
               </div>
-              <motion.div
-                variants={teleportCardsVariants}
+              <div
                 style={{
                 display: 'flex',
                 flexDirection: 'column',
@@ -751,7 +699,6 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
                       className="checkout-choice"
                       aria-pressed={isSelected}
                       tabIndex={0}
-                      variants={stagedItem}
                       onClick={handleClick}
                       onKeyDown={event => {
                         if (event.key === 'Enter' || event.key === ' ') {
@@ -899,28 +846,27 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
                     </motion.div>
                   );
                 })}
-              </motion.div>
-            </motion.div>
+              </div>
+            </div>
 
-            <motion.div variants={stagedItem} style={{ width: '100%' }}>
+            <div style={{ width: '100%' }}>
               <ExtractionCover
                 checked={insuranceSelected}
                 onChange={setInsuranceSelected}
                 symbol={selectedPaymentMethod.symbol}
               />
-            </motion.div>
-          </motion.div>
+            </div>
+          </div>
 
           {/* Right Column - Booking Summary */}
-          <motion.div
-            variants={stagedContainer}
+          <div
             style={{
             display: 'flex',
             flexDirection: 'column',
             gap: '16px',
             flexShrink: 0
           }}>
-            <motion.div variants={stagedItem} style={{
+            <div style={{
               border: '1px solid rgba(221, 221, 221, 1)',
               borderRadius: '24px',
               padding: '24px',
@@ -1325,10 +1271,10 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
               >
                 Confirm and Warp
               </motion.button>
-            </motion.div>
-          </motion.div>
-        </motion.div>
-      </motion.div>
+            </div>
+          </div>
+        </div>
+      </div>
 
       {/* Guests Selection Modal */}
       <Modal
@@ -1681,7 +1627,7 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
               paddingBottom: 'var(--ds-section-padding-y)',
             }}
           />
-          </motion.div>
+          </div>
         )}
 
       {/* Share Modal */}
