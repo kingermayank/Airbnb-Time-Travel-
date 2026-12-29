@@ -97,6 +97,53 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+const stayAmenities: [string[], LucideIcon][] = [
+  [['typewriter'], Keyboard],
+  [['mandolin', 'cassette player'], Music],
+  [['cookware', 'spice bread'], Utensils],
+  [['coffee'], CupSoda],
+  [['dressing gowns', 'curtains', 'face cloths'], Feather],
+  [['luggage storage'], Archive],
+  [['private porch', 'private terrace'], Armchair],
+  [['television'], Tv],
+  [['beach access'], Waves],
+  [['mosquito net', 'dust masks'], Shield],
+  [['carriage pickup', 'transit pass'], Car],
+  [['lanterns'], Flame],
+  [['lift access'], Building],
+  [['navigation charts', 'road map'], Map],
+  [['lockable sea chest'], Lock],
+  [['stilltent'], Tent],
+  [['insulated floor', 'heated cabin'], Thermometer],
+  [['blackboard'], PenLine],
+  [['water flask', 'water pouches', 'water recovery', 'wash', 'shower', 'rinse', 'water skin', 'basin', 'recycling pouches'], Droplets],
+  [['soap', 'oil scraper', 'bandages', 'towel', 'quilt', 'wool', 'blankets'], Feather],
+  [['fireplace', 'by the fire', 'candle', 'hearth'], Flame],
+  [['seating', 'reading chair', 'reading lounge'], Armchair],
+  [['books', 'photo albums'], BookOpen],
+  [['raven post', 'owl post'], Bird],
+  [['tea ', 'breakfast', 'fresh bread', 'basket', 'provisions'], Utensils],
+  [['refrigerator'], Refrigerator],
+  [['sunset'], Sun],
+  [['dog-friendly', 'pet snail'], PawPrint],
+  [['christmas tree'], TreePine],
+  [['games', 'game console'], Gamepad2],
+  [['fans'], Wind],
+  [['slide'], Waves],
+  [['piano', 'dance floor', 'guitar', 'violin'], Music],
+  [['binoculars'], Binoculars],
+  [['flower'], Leaf],
+  [['workshop tools'], Settings],
+  [['lights', 'lamp', 'flashlight'], Zap],
+  [['reception', 'concierge'], ConciergeBell],
+  [['whiteboard'], PenLine],
+  [['laundry'], Recycle],
+  [['charm collection', 'bubble wands'], Sparkles],
+  [['shield', 'goggles'], Shield],
+  [['gravity'], Globe],
+  [['rope ladder'], DoorOpen],
+];
+
 export type AmenityIconResult = { Icon: LucideIcon; isDedicated: boolean };
 
 function match(
@@ -226,7 +273,7 @@ export function getAmenityIcon(amenityName: string): AmenityIconResult {
   if (match(name, ['cave', 'entrance', 'predator-resistant'], DoorOpen)) return { Icon: DoorOpen, isDedicated: true };
   if (match(name, ['mammoth', 'comfort'], Heart)) return { Icon: Heart, isDedicated: true };
   if (match(name, ['smoke', 'ventilation', 'smoke-hole'], Wind)) return { Icon: Wind, isDedicated: true };
-  if (match(name, ['rock', 'seating'], Circle)) return { Icon: Circle, isDedicated: false };
+  if (match(name, ['rock'], Circle)) return { Icon: Circle, isDedicated: false };
   if (match(name, ['predator', 'protection'], Shield)) return { Icon: Shield, isDedicated: true };
 
   // ── Bermuda / Mystery ──
@@ -266,6 +313,12 @@ export function getAmenityIcon(amenityName: string): AmenityIconResult {
   if (match(name, ['dust storm', 'alert'], AlertTriangle)) return { Icon: AlertTriangle, isDedicated: true };
   if (match(name, ['motivational poster', 'bucephalus', 'night sky unpolluted', 'unpolluted'], Star)) return { Icon: Star, isDedicated: true };
   if (match(name, ['electric lighting', 'edwardian electric'], Zap)) return { Icon: Zap, isDedicated: true };
+
+  // Household items and forms of lodging that predate indoor plumbing.
+  for (const [words, icon] of stayAmenities) {
+    const found = match(name, words, icon);
+    if (found) return found;
+  }
 
   // No dedicated icon
   return { Icon: Circle, isDedicated: false };

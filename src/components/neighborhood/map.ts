@@ -174,10 +174,8 @@ export async function mountMap(
     return Math.max(width / (key === 'mars' ? SIZE : 734), height / 488);
   }
   const routeStart = world.routeStart ?? world.home;
+  const curve = world.straightRoutes ? curveLinear : curveCatmullRom.alpha(0.45);
   function track(p: Place) {
-    const curve = ['titanic', 'nyc', 'tokyo', 'berlin'].includes(world.id)
-      ? curveLinear
-      : curveCatmullRom.alpha(0.45);
     const points = [routeStart, ...p.via, [p.x, p.y]].map(([x, y]) => pixel(x, y));
     return new Path2D(line().curve(curve)(points) || '');
   }
@@ -971,7 +969,7 @@ export async function mountMap(
     key === 'nyc'
       ? '<strong>Greenwich Village, 1995</strong>Generated overhead view based on <a href="https://github.com/fillerwriter/nyc-streets" target="_blank" rel="noopener">US Census TIGER/Line</a> and <a href="https://github.com/dwillis/nyc-maps" target="_blank" rel="noopener">NYC borough boundaries</a>. Streets, parks, 1995 places and walks are approximate. Central Perk is fictional.'
       : '<strong>About this map</strong>' +
-        {
+        (({
           nile: 'An artistic reconstruction of Giza in the Old Kingdom.',
           bay: 'An imagined future of San Francisco’s Presidio.',
           moon: 'An imagined neighborhood around the Lunar Hilton.',
@@ -986,7 +984,7 @@ export async function mountMap(
           bermuda: 'An imagined reef around the research platform. Unsuitable for navigation.',
           titanic: 'An imagined arrangement of first-class spaces across several decks.',
           atlantis: 'An imagined city of canals before the island disappeared.',
-        }[key] +
+        } as Partial<Record<MapId, string>>)[key] ?? 'An imagined setting for ' + world.title + '.') +
         ' Local imagery is AI-generated. Distances and travel times are approximate.';
   redrawLayer();
   paintIcons();

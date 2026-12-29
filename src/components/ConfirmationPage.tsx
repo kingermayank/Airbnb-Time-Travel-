@@ -1,3 +1,4 @@
+import { accommodationSummary } from '../lib/accommodation';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { fetchListingDetails, createBooking, getBookingCountForListing } from '../lib/supabase-queries';
@@ -438,7 +439,7 @@ export function ConfirmationPage({ hideHeader: _hideHeader = false }: { hideHead
 
   const shareUrl = getShareUrl();
   const shareTitle = listing.title;
-  const shareSummary = `${listing.property_type ?? 'Stay'} · ★${listing.overall_rating?.toFixed(2) ?? '—'} · ${listing.bedrooms} bedroom${listing.bedrooms !== 1 ? 's' : ''} · ${listing.beds} bed${listing.beds !== 1 ? 's' : ''} · ${listing.baths} bath${listing.baths !== 1 ? 's' : ''}`;
+  const shareSummary = `${listing.property_type ?? 'Stay'} · ★${listing.overall_rating?.toFixed(2) ?? '—'} · ${accommodationSummary(listing)}`;
   const shareWarmIntro = `Check out this place I found on WarpBnB: ${shareTitle}`;
 
   const handleShareOption = (option: 'copy' | 'email' | 'messages' | 'linkedin' | 'twitter' | 'embed') => {

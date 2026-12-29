@@ -1,10 +1,11 @@
+import { findStay, stayCards } from '../data/stays/catalog';
 import { supabase, isSupabaseConfigured } from './supabase';
 import { hasDedicatedAmenityIcon } from './amenity-icons';
 import { slugifyListingTitle } from './listing-slug';
 import { HOMEPAGE_LISTINGS, HOSTS_BY_LISTING_ID } from '../data/homepage-listings';
 import { MANHATTAN_LOFT_ID, apartmentDetails, loftCard, withApartmentCopy } from '../data/manhattan-loft';
-import { demoRoomPhotos, listingRooms, MARS_ID } from '../data/sleeping-arrangements';
-import { galleryById, withGalleryCover } from '../data/listing-galleries';
+import { listingRooms, MARS_ID } from '../data/sleeping-arrangements';
+import { galleries, galleryById, withGalleryCover } from '../data/listing-galleries';
 import type {
   Listing,
   ListingWithHost,
@@ -30,11 +31,9 @@ const isDev = import.meta.env.DEV;
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function fetchListings(options?: FetchListingsOptions): Promise<ListingCard[]> {
-  if (!isSupabaseConfigured()) {
-    if (isDev) console.warn('⚠️ fetchListings: Supabase not configured');
-    // Return empty array instead of throwing - let component handle fallback
-    return [];
-  }
+  const matches = (card: ListingCard) =>
+    (!options?.theme || options.theme === card.theme) && (!options?.era || options.era === card.era);
+  if (!isSupabaseConfigured()) return HOMEPAGE_LISTINGS.filter(matches);
 
   if (isDev) console.log('🔄 fetchListings: Querying Supabase for listings...', options ?? {});
   let query = supabase
@@ -80,7 +79,8 @@ export async function fetchListings(options?: FetchListingsOptions): Promise<Lis
     'a1b2c3d4-e5f6-7890-abcd-222222222222', // Amazon Rainforest Biodome — Brazil, 2203
     'a1b2c3d4-e5f6-7890-abcd-444444444444', // Floating City Apartment — Neo-Pacific, 2178
   ]);
-  const filtered = (data || []).filter((listing) => !EXCLUDED_LISTING_IDS.has(listing.id));
+  const filtered = (data || []).filter((listing) => !EXCLUDED_LISTING_IDS.has(listing.id)
+    && !findStay(listing.id) && !findStay(slugifyListingTitle(listing.title)));
 
   // Only these specific listings should show the "frequently revisited" pill
   const FREQUENTLY_REVISITED_LISTINGS = [
@@ -153,7 +153,7 @@ export async function fetchListings(options?: FetchListingsOptions): Promise<Lis
   
   if (isDev) console.log('📋 fetchListings: Transformed listings:', sorted.map(l => ({ id: l.id, title: l.title })));
 
-  return sorted;
+  return [...sorted, ...stayCards.filter(matches)];
 }
 
 /**
@@ -182,7 +182,7 @@ async function getMockListingDetails(listingKey: string): Promise<ListingDetails
       id: 'mock-2',
       host_id: 'mock-host-1',
       title: "Mars Colony Pod, Olympus Mons",
-      main_image: "https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/10b2efa4-819b-4a10-99a0-1f5dc580b080/home/v3-cover-fb7daeab28.webp",
+      main_image: galleries.mars.cover.main_image,
       property_type: "Space Pod",
       guest_capacity: 10,
       bedrooms: 2,
@@ -233,7 +233,7 @@ async function getMockListingDetails(listingKey: string): Promise<ListingDetails
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString()
       },
-      listing_images: demoRoomPhotos('mock-2', new Date().toISOString()),
+      listing_images: galleries.mars.images(new Date().toISOString(), 'mock-2'),
       amenities: [
         { id: 'amenity-1', name: "WiFi", icon_url: null, created_at: new Date().toISOString() },
         { id: 'amenity-2', name: "Kitchen", icon_url: null, created_at: new Date().toISOString() },
@@ -292,7 +292,6 @@ async function getMockListingDetails(listingKey: string): Promise<ListingDetails
         caption: snap.title,
         created_at: new Date().toISOString(),
       },
-      ...demoRoomPhotos(snap.id, base.created_at),
     ],
   };
   if (snap.id === MANHATTAN_LOFT_ID) {
@@ -420,6 +419,11 @@ async function fetchListingDetailsById(listingId: string): Promise<ListingDetail
 }
 
 export async function fetchListingDetails(listingId: string): Promise<ListingDetails | null> {
+  const key = findStay(listingId);
+  if (key) {
+    const { stayDetails } = await import('../data/stays/details');
+    return stayDetails(key);
+  }
   if (listingId && listingId.startsWith('mock-')) {
     const mockData = await getMockListingDetails(listingId);
     if (mockData) return mockData;

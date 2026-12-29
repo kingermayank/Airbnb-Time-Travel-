@@ -27,6 +27,7 @@ import { PORTAL_ICON_URL, MINDSCAPES_ICON_URL } from '../../design-system/patter
 import { HeaderRightSlotWithUserMenu } from '../HeaderRightSlotWithUserMenu';
 import { ListingCardSkeleton } from '../ListingCardSkeleton';
 import { useIsMobile } from '../../hooks/use-mobile';
+import { coverPosition } from '../../data/cover-position';
 import { HOMEPAGE_LISTINGS } from '../../data/homepage-listings';
 
 const FIGMA_NAV_ITEMS = [
@@ -107,6 +108,7 @@ function Card({ listing, priority, variants, shouldReduceMotion, onOpen }: CardP
       <ListingCardPattern
         id={listing.id}
         image={listing.image}
+        imagePosition={coverPosition(listing.id)}
         imageLoading={priority ? 'eager' : 'lazy'}
         imageFetchPriority={priority ? 'high' : 'auto'}
         title={listing.title}
@@ -243,13 +245,13 @@ export const AirbnbUi = ({ hideHeader = false }: { hideHeader?: boolean }) => {
           show: {
             opacity: 1,
             transition: {
-              staggerChildren: 0.05,
+              staggerChildren: Math.min(0.05, 0.75 / Math.max(1, listings.length)),
               delayChildren: 0.04,
             },
           },
         }
     ),
-    [shouldReduceMotion]
+    [shouldReduceMotion, listings.length]
   );
 
   const listingItemVariants = useMemo(
@@ -308,7 +310,6 @@ export const AirbnbUi = ({ hideHeader = false }: { hideHeader?: boolean }) => {
 
   const loadListings = useCallback(
     async (theme?: string, era?: string, background = false) => {
-      if (!isSupabaseConfigured()) return;
       try {
         if (!background) {
           setIsLoading(true);
@@ -355,9 +356,7 @@ export const AirbnbUi = ({ hideHeader = false }: { hideHeader?: boolean }) => {
 
   const handleSearch = useCallback(() => {
     setActiveSection(null);
-    if (isSupabaseConfigured()) {
-      loadListings(selectedTheme ?? undefined, selectedEra ?? undefined);
-    }
+    loadListings(selectedTheme ?? undefined, selectedEra ?? undefined);
   }, [selectedTheme, selectedEra, loadListings]);
 
   // Scroll listener to detect when search bar area moves behind the sticky header

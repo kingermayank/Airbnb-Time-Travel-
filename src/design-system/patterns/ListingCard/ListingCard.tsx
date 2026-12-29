@@ -9,6 +9,7 @@ import './ListingCard.css';
 export interface ListingCardProps {
   id: string;
   image: string;
+  imagePosition?: React.CSSProperties['objectPosition'];
   imageLoading?: 'eager' | 'lazy';
   imageFetchPriority?: 'high' | 'low' | 'auto';
   title: string;
@@ -98,6 +99,7 @@ const SPECULAR_WAYPOINTS = [
 export function ListingCard({
   id,
   image,
+  imagePosition,
   imageLoading = 'lazy',
   imageFetchPriority = 'auto',
   title,
@@ -291,6 +293,7 @@ export function ListingCard({
             width: '100%',
             height: '100%',
             objectFit: 'cover',
+            objectPosition: imagePosition,
             transform: 'scale(1)',
             transition: `transform ${HOVER_DURATION_MS}ms ${EASE_OUT}`,
           }}

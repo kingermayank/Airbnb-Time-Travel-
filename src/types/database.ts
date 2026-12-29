@@ -130,6 +130,7 @@ export interface ListingWithHost extends Listing {
 }
 
 export interface ListingDetails extends Listing {
+  accommodation_summary?: string;
   hosts: Host | null;
   listing_images: ListingImage[];
   amenities: Amenity[];

@@ -12,7 +12,7 @@ export const loftCard = {
 
 // The first photo is the cover. The next four fill the desktop grid.
 const photos = [
-  ['living-room', 'Monica’s living room with a cream sofa and a writing desk by the window'],
+  ['living-room', 'The view from Monica’s sofa to the open kitchen and the yellow frame on the door'],
   ['bedford', 'The navy awnings at 90 Bedford Street on the corner of Grove Street'],
   ['kitchen', 'Blue kitchen shelves and the yellow frame on Monica’s purple door'],
   ['balcony', 'The brick balcony overlooking the Greenwich Village courtyard'],
@@ -76,18 +76,22 @@ export function withApartmentCopy(listing: ListingWithHost): ListingWithHost {
   return { ...listing, ...apartment, hosts: apartmentHost(listing.hosts) };
 }
 
+export function apartmentImages(createdAt: string) {
+  return photos.map(([name, caption], index) => ({
+    id: `${MANHATTAN_LOFT_ID}-${name}`,
+    listing_id: MANHATTAN_LOFT_ID,
+    image_url: `${folder}/${name}.webp`,
+    image_order: index + 1,
+    caption,
+    created_at: createdAt,
+  }));
+}
+
 export function apartmentDetails(listing: ListingWithHost, reviews: Review[]): ListingDetails {
   return {
     ...withApartmentCopy(listing),
     reviews,
-    listing_images: photos.map(([name, caption], index) => ({
-      id: `${listing.id}-${name}`,
-      listing_id: listing.id,
-      image_url: `${folder}/${name}.webp`,
-      image_order: index + 1,
-      caption,
-      created_at: listing.created_at,
-    })),
+    listing_images: apartmentImages(listing.created_at),
     amenities: amenityNames.map((name, index) => ({
       id: `${listing.id}-amenity-${index}`,
       name,

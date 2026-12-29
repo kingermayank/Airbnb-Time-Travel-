@@ -1,3 +1,4 @@
+import { stayCards, stays, stayKeys, imagePath } from './stays/catalog';
 import { MANHATTAN_LOFT_ID, loftCard } from './manhattan-loft';
 import { galleries, NILE_DATE } from './listing-galleries';
 import type { ListingCard } from '../types/database';
@@ -44,30 +45,30 @@ const listingSnapshot = [
     era: 'classical',
   },
   {
-    id: 'bdf429ac-9274-44e1-9986-b43dcffe87e9',
+    id: galleries.agra.id,
     title: "Shah Jahan's Marble Suite, Agra",
     host: { name: 'Emperor Shah Jahan', portrait: '/images/hosts/shah-jahan.webp' },
-    image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/bdf429ac-9274-44e1-9986-b43dcffe87e9/home/v3-cover-lawn-0a5d7f5a45.webp',
+    image: galleries.agra.cover.thumbnail_image,
     rating: '4.48',
     date: '1650 CE',
     theme: 'grandeur',
     era: 'classical',
   },
   {
-    id: '10b2efa4-819b-4a10-99a0-1f5dc580b080',
+    id: galleries.mars.id,
     title: 'Mars Colony Pod, Olympus Mons',
     host: { name: 'Elon Musk', portrait: '/images/hosts/elon.webp' },
-    image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/10b2efa4-819b-4a10-99a0-1f5dc580b080/home/v3-cover-fb7daeab28.webp',
+    image: galleries.mars.cover.thumbnail_image,
     rating: '4.83',
     date: '2050 CE',
     theme: 'sci-fi',
     era: 'future',
   },
   {
-    id: '0580d737-156f-49ea-abcb-621797f493cf',
+    id: galleries.titanic.id,
     title: 'First-Class Suite, RMS Titanic',
     host: { name: 'Captain Edward Smith', portrait: '/images/hosts/edward.webp' },
-    image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/0580d737-156f-49ea-abcb-621797f493cf/home/v3-cover-exterior-view-61d92086f9.webp',
+    image: galleries.titanic.cover.thumbnail_image,
     rating: '4.57',
     date: 'April 1912',
     theme: 'grandeur',
@@ -104,20 +105,20 @@ const listingSnapshot = [
     era: 'future',
   },
   {
-    id: 'a7c3e8f1-5b2d-4a9e-8c6f-3d1e7b4a2c5f',
+    id: galleries.tokyo.id,
     title: 'Neo-Showa Capsule Pod, Parallel Tokyo',
     host: { name: 'Tanaka-san', portrait: '/images/hosts/tanaka.webp' },
-    image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/a7c3e8f1-5b2d-4a9e-8c6f-3d1e7b4a2c5f/home/cover-living-room-eed0b46f831d.webp',
+    image: galleries.tokyo.cover.thumbnail_image,
     rating: '4.8',
     date: '2087 CE (Parallel)',
     theme: 'sci-fi',
     era: 'future',
   },
   {
-    id: 'a1b2c3d4-e5f6-7890-abcd-777777777777',
+    id: galleries.area51.id,
     title: 'Classified Barracks, Area 51',
     host: { name: '[REDACTED]', portrait: '/images/hosts/redacted.webp' },
-    image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/a1b2c3d4-e5f6-7890-abcd-777777777777/home/v3-cover-exterior-view-e9404d4295.webp',
+    image: galleries.area51.cover.thumbnail_image,
     rating: '4.5',
     date: '1962 CE',
     theme: 'classified',
@@ -144,10 +145,10 @@ const listingSnapshot = [
     era: 'future',
   },
   {
-    id: 'a1b2c3d4-e5f6-7890-abcd-888888888888',
+    id: galleries.lascaux.id,
     title: 'Cave Dwelling, Lascaux',
     host: { name: 'Grok of the River Clan', portrait: '/images/hosts/grok.webp' },
-    image: 'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/a1b2c3d4-e5f6-7890-abcd-888888888888/home/v3-cover-cave-entrance-2ffa5c134b.webp',
+    image: galleries.lascaux.cover.thumbnail_image,
     rating: '4.66',
     date: '15,000 BCE',
     theme: 'myth',
@@ -167,7 +168,17 @@ const listingSnapshot = [
 
 export const HOSTS_BY_LISTING_ID = new Map(listingSnapshot.map(({ id, host }) => [id, host]));
 
-export const HOMEPAGE_LISTINGS: ListingCard[] = listingSnapshot.map(({ host, ...listing }) => ({
-  ...listing,
-  isGuestFavorite: frequentlyRevisited.has(listing.title),
-}));
+for (const key of stayKeys) {
+  HOSTS_BY_LISTING_ID.set(stays[key].id, {
+    name: stays[key].host.name,
+    portrait: imagePath(key, 'host'),
+  });
+}
+
+export const HOMEPAGE_LISTINGS: ListingCard[] = [
+  ...listingSnapshot.map(({ host, ...listing }) => ({
+    ...listing,
+    isGuestFavorite: frequentlyRevisited.has(listing.title),
+  })),
+  ...stayCards,
+];

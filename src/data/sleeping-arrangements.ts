@@ -1,17 +1,16 @@
-import type { ListingDetails, ListingImage, SleepingArrangement } from '../types/database';
+import type { ListingDetails, SleepingArrangement } from '../types/database';
 import { galleries } from './listing-galleries';
 import { MANHATTAN_LOFT_ID } from './manhattan-loft';
 
-export const MARS_ID = '10b2efa4-819b-4a10-99a0-1f5dc580b080';
+export const MARS_ID = galleries.mars.id;
 
 interface Room extends SleepingArrangement {
   photo?: string;
   caption?: string;
-  demoFile?: string;
+  displayName?: string;
 }
 
-// The room names and bed setups mirror the listing snapshots for the offline demo.
-// On live listings, match a photo by room and shorten only the known long copy.
+// Match the stored room name even if the updated photo uses a different label.
 const rooms: Record<string, Room[]> = {
   [galleries.pandora.id]: [
     { room: 'Bioluminescent Nest', beds: '1 woven hammock bed', photo: 'nest' },
@@ -21,7 +20,7 @@ const rooms: Record<string, Room[]> = {
       room: 'Zero-G Sleep Pod',
       beds: '2 zero-gravity suspension pods',
       caption: '2 zero-G pods',
-      demoFile: 'v3-bedroom-aa317ac442.webp',
+      photo: 'bedroom',
     },
   ],
   [galleries.lunar.id]: [
@@ -58,14 +57,20 @@ const rooms: Record<string, Room[]> = {
     { room: 'Secondary Suite', beds: '1 queen bed', photo: 'guest' },
   ],
   [galleries.atlantis.id]: [
-    { room: 'Underwater Suite', beds: '1 floating crystal bed', photo: 'bedroom' },
+    {
+      room: 'Underwater Suite',
+      displayName: 'Harbor Suite',
+      beds: '1 floating crystal bed',
+      caption: '1 canopy bed',
+      photo: 'bedroom',
+    },
   ],
-  '0580d737-156f-49ea-abcb-621797f493cf': [
+  [galleries.titanic.id]: [
     {
       room: 'First-Class Stateroom',
       beds: '1 queen bed with mahogany frame',
       caption: '1 queen bed',
-      demoFile: 'v3-bedroom-54234fb306.webp',
+      photo: 'bedroom',
     },
   ],
   [galleries.bermuda.id]: [
@@ -89,58 +94,38 @@ const rooms: Record<string, Room[]> = {
       photo: 'cot',
     },
   ],
-  'bdf429ac-9274-44e1-9986-b43dcffe87e9': [
+  [galleries.agra.id]: [
     {
       room: 'Royal Bedchamber',
       beds: '1 king bed with silk canopy',
       caption: '1 king canopy bed',
-      demoFile: 'v3-bedroom-a09806a9f6.webp',
+      photo: 'bedroom',
     },
   ],
-  'a7c3e8f1-5b2d-4a9e-8c6f-3d1e7b4a2c5f': [
+  [galleries.tokyo.id]: [
     {
       room: 'Capsule Pod',
       beds: '1 Neo-Showa sleeping platform with memory foam from Dimension C-137',
       caption: '1 memory foam bed',
-      demoFile: 'bedroom-09d7a2811e.webp',
+      photo: 'bedroom',
     },
   ],
-  'a1b2c3d4-e5f6-7890-abcd-777777777777': [
-    { room: 'Barracks Room A', beds: '2 military bunks', demoFile: 'v3-bedroom-89d97478ba.webp' },
+  [galleries.area51.id]: [
+    { room: 'Barracks Room A', beds: '2 military bunks', photo: 'bedroom' },
     { room: 'Barracks Room B', beds: '2 military bunks' },
   ],
-  'a1b2c3d4-e5f6-7890-abcd-888888888888': [
+  [galleries.lascaux.id]: [
     {
       room: 'Main Cave',
       beds: 'Communal fur pile (mammoth, very soft)',
-      caption: '1 shared pile of mammoth fur',
-      demoFile: 'v3-bedroom-50522ad035.webp',
+      caption: '1 shared pile of soft hides',
+      photo: 'bedroom',
     },
   ],
 };
 
 export function listingRooms(id: string) {
   return rooms[id === 'mock-2' ? MARS_ID : id] ?? [];
-}
-
-export function demoRoomPhotos(id: string, createdAt: string): ListingImage[] {
-  const listingId = id === 'mock-2' ? MARS_ID : id;
-  const file = listingRooms(id)[0]?.demoFile;
-  if (!file) return [];
-  return [
-    {
-      id: id + '-bedroom',
-      listing_id: id,
-      image_url:
-        'https://bsloiphxznbbwfntuxmu.supabase.co/storage/v1/object/public/listing-images/' +
-        listingId +
-        '/display/' +
-        file,
-      image_order: 2,
-      caption: 'Bedroom',
-      created_at: createdAt,
-    },
-  ];
 }
 
 function parseRooms(value: ListingDetails['sleeping_arrangements']): SleepingArrangement[] {
@@ -155,7 +140,9 @@ function parseRooms(value: ListingDetails['sleeping_arrangements']): SleepingArr
   }
 }
 
-export function sleepingRooms(listing: ListingDetails) {
+export function sleepingRooms(
+  listing: Pick<ListingDetails, 'id' | 'listing_images' | 'sleeping_arrangements'>
+) {
   const images = listing.listing_images;
   const available = parseRooms(listing.sleeping_arrangements);
   const known = listingRooms(listing.id);
@@ -171,7 +158,10 @@ export function sleepingRooms(listing: ListingDetails) {
     // A generic bedroom shot belongs to just the primary room, never every bunk.
     const primary =
       index === 0 && (available.length === 1 || match === known[0])
-        ? images.find(img => img.caption?.trim().toLowerCase() === 'bedroom')
+        ? images.find(
+            img =>
+              img.id === listing.id + '-bedroom' || img.caption?.trim().toLowerCase() === 'bedroom'
+          )
         : undefined;
     // Older stays also store a separate JPEG. Use the gallery version so that
     // opening the photo starts on this bedroom and keeps the adjacent previews.
@@ -179,7 +169,7 @@ export function sleepingRooms(listing: ListingDetails) {
     const src = url && !used.has(url) ? url : undefined;
     if (src) used.add(src);
     return {
-      room,
+      room: match?.displayName ?? room,
       beds: match?.beds === beds && match.caption ? match.caption : beds,
       src,
       alt: images.find(img => img.image_url === src)?.caption || room,

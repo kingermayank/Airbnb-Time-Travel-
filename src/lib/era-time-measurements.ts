@@ -1,3 +1,4 @@
+import { findStay, stays } from '../data/stays/catalog';
 import { loftCard } from '../data/manhattan-loft';
 import type { ListingDetails } from '../types/database';
 
@@ -163,6 +164,13 @@ export function formatEraAppropriateDuration(
   joinDate: string | null,
   listing: ListingDetails
 ): { count: string; text: string; fullText: string } {
+  const key = findStay(listing.id);
+  if (key) {
+    const { duration, unit } = stays[key].host;
+    const text = unit + ' hosting';
+    return { count: String(duration), text, fullText: duration + ' ' + text };
+  }
+
   // Look up hardcoded duration by listing title
   const hardcoded = HOSTING_DURATIONS[listing.title];
 

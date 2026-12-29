@@ -1,3 +1,5 @@
+import { findStay, stays } from '../data/stays/catalog';
+import { slugifyListingTitle } from './listing-slug';
 /**
  * Listing-specific loading messages for the "Confirm and Warp" transaction state.
  * Messages are mapped by keyword match against listing title.
@@ -205,6 +207,9 @@ const FALLBACK_MESSAGES = [
  * Matches against listing title using keywords.
  */
 export function getWarpLoadingMessages(listingTitle: string): string[] {
+  // Keep broad matches such as “loft” and “penthouse” specific to older stays.
+  const key = findStay(slugifyListingTitle(listingTitle));
+  if (key) return [`Checking in with ${stays[key].host.name}…`, ...FALLBACK_MESSAGES];
   const lower = listingTitle.toLowerCase();
   for (const set of LISTING_MESSAGE_SETS) {
     if (set.keywords.some((kw) => lower.includes(kw.toLowerCase()))) {
@@ -220,9 +225,11 @@ export function getWarpLoadingMessages(listingTitle: string): string[] {
  * the default cream rgba(243, 239, 236, 1).
  */
 export function getConfirmationBackgroundColor(listingTitle: string): string {
+  const key = findStay(slugifyListingTitle(listingTitle));
+  if (key) return stays[key].backdrop;
   const lower = listingTitle.toLowerCase();
 
-  // All 15 listings — each with a visibly distinct color.
+  // Legacy titles can have different wording in Supabase.
   // Ordered to match the homepage sort order for easy reference.
   const colorMap: { keywords: string[]; color: string }[] = [
     { keywords: ['lost atlantean', 'crystal villa'],              color: 'rgba(214, 233, 244, 1)' },  // 1.  deep ocean mist — cool submerged blue

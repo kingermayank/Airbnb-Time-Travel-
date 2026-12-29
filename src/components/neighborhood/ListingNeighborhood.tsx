@@ -1,3 +1,4 @@
+import { stays, stayKeys } from '../../data/stays/catalog';
 import { useEffect, useRef, useState } from 'react';
 import { galleries } from '../../data/listing-galleries';
 import { MANHATTAN_LOFT_ID } from '../../data/manhattan-loft';
@@ -12,15 +13,16 @@ const maps = new Map<string, MapId>([
   [galleries.bermuda.id, 'bermuda'],
   [galleries.alexander.id, 'persia'],
   [galleries.berlin.id, 'berlin'],
-  ['bdf429ac-9274-44e1-9986-b43dcffe87e9', 'agra'],
-  ['0580d737-156f-49ea-abcb-621797f493cf', 'titanic'],
-  ['a7c3e8f1-5b2d-4a9e-8c6f-3d1e7b4a2c5f', 'tokyo'],
-  ['a1b2c3d4-e5f6-7890-abcd-777777777777', 'area'],
-  ['a1b2c3d4-e5f6-7890-abcd-888888888888', 'lascaux'],
+  [galleries.agra.id, 'agra'],
+  [galleries.titanic.id, 'titanic'],
+  [galleries.tokyo.id, 'tokyo'],
+  [galleries.area51.id, 'area'],
+  [galleries.lascaux.id, 'lascaux'],
   [MANHATTAN_LOFT_ID, 'nyc'],
-  ['10b2efa4-819b-4a10-99a0-1f5dc580b080', 'mars'],
+  [galleries.mars.id, 'mars'],
   ['mock-2', 'mars'], // Mars demo when Supabase is unavailable.
 ]);
+for (const key of stayKeys) maps.set(stays[key].id, key);
 
 export function ListingNeighborhood({ listingId, cover }: { listingId: string; cover: string }) {
   const id = maps.get(listingId);

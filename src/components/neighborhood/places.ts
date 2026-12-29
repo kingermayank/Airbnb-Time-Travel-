@@ -1,3 +1,7 @@
+import { galleries } from '../../data/listing-galleries';
+import { stayNeighborhoods } from './stay-places';
+import type { StayKey } from '../../data/stays/catalog';
+
 // The unit space is 760 by 506 2/3. Coordinates refer to the full map, never a viewport.
 export type MapId =
   | 'pandora'
@@ -14,7 +18,8 @@ export type MapId =
   | 'tokyo'
   | 'berlin'
   | 'area'
-  | 'lascaux';
+  | 'lascaux'
+  | StayKey;
 type XY = [number, number];
 type Side = 'top' | 'left' | 'right' | 'bottom';
 export type Label = [
@@ -55,6 +60,7 @@ export type Neighborhood = {
   year: string;
   home: XY;
   routeStart?: XY;
+  straightRoutes?: boolean;
   transport: string;
   layer: string;
   color: string;
@@ -359,7 +365,7 @@ export const neighborhoods: Neighborhood[] = [
   },
   {
     id: 'mars',
-    cover: '/images/neighborhoods/mars-stay.webp',
+    cover: galleries.mars.cover.thumbnail_image,
     title: 'Mars Colony Pod',
     location: 'Olympus Mons, Mars',
     year: '2050 CE',
@@ -892,6 +898,7 @@ export const neighborhoods: Neighborhood[] = [
   },
   {
     id: 'nyc',
+    straightRoutes: true,
     cover: '/images/manhattan-loft/home.webp',
     title: 'Monica’s Apartment',
     location: 'Greenwich Village, New York, United States',
@@ -1677,7 +1684,8 @@ export const neighborhoods: Neighborhood[] = [
   },
   {
     id: 'titanic',
-    cover: '/images/neighborhoods/titanic-stay.webp',
+    straightRoutes: true,
+    cover: galleries.titanic.cover.thumbnail_image,
     title: 'First-Class Suite',
     location: 'B Deck, RMS Titanic, North Atlantic',
     year: 'April 1912',
@@ -2718,7 +2726,7 @@ export const neighborhoods: Neighborhood[] = [
   },
   {
     id: 'agra',
-    cover: '/images/neighborhoods/agra-stay.webp',
+    cover: galleries.agra.cover.thumbnail_image,
     title: 'Shah Jahan’s Marble Suite',
     location: 'Yamuna Riverfront, Agra',
     year: '1650 CE',
@@ -2965,7 +2973,8 @@ export const neighborhoods: Neighborhood[] = [
   },
   {
     id: 'tokyo',
-    cover: '/images/neighborhoods/tokyo-stay.webp',
+    straightRoutes: true,
+    cover: galleries.tokyo.cover.thumbnail_image,
     title: 'Neo-Showa Capsule Pod',
     location: 'Parallel Tokyo, Japan',
     year: '2087 CE',
@@ -3216,6 +3225,7 @@ export const neighborhoods: Neighborhood[] = [
   },
   {
     id: 'berlin',
+    straightRoutes: true,
     cover: '/images/berlin-safehouse/home.webp',
     title: 'Resistance Safehouse Loft',
     location: 'Mitte, Berlin, Germany',
@@ -3466,6 +3476,7 @@ export const neighborhoods: Neighborhood[] = [
   },
   {
     id: 'area',
+    cover: galleries.area51.cover.thumbnail_image,
     title: 'Classified Barracks',
     location: 'Groom Lake, Nevada, United States',
     year: '1962 CE',
@@ -3711,6 +3722,7 @@ export const neighborhoods: Neighborhood[] = [
   },
   {
     id: 'lascaux',
+    cover: galleries.lascaux.cover.thumbnail_image,
     title: 'Cave Dwelling',
     location: 'Vézère Valley, Lascaux',
     year: '15,000 BCE',
@@ -3956,4 +3968,5 @@ export const neighborhoods: Neighborhood[] = [
       ['Cave Mouth', 344, 212, 'minor', -22, 1.85],
     ],
   },
+  ...stayNeighborhoods,
 ];

@@ -1,3 +1,6 @@
+import { coverPosition } from '../data/cover-position';
+import { highlightIcon } from '../data/stays/highlights';
+import { accommodationSummary } from '../lib/accommodation';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { fetchListingDetails } from '../lib/supabase-queries';
@@ -77,7 +80,6 @@ import {
   Fish,
   Compass,
   Rocket,
-  DoorOpen,
   ChevronLeft,
   ChevronRight,
   type LucideIcon,
@@ -544,7 +546,7 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
   const btcTotal = pricing.totalBtc;
   const shareUrl = getShareUrl();
   const shareTitle = listing.title;
-  const shareSummary = `${listing.property_type ?? 'Stay'} · ★${listing.overall_rating?.toFixed(2) ?? '—'} · ${listing.bedrooms} bedroom${listing.bedrooms !== 1 ? 's' : ''} · ${listing.beds} bed${listing.beds !== 1 ? 's' : ''} · ${listing.baths} bath${listing.baths !== 1 ? 's' : ''}`;
+  const shareSummary = `${listing.property_type ?? 'Stay'} · ★${listing.overall_rating?.toFixed(2) ?? '—'} · ${accommodationSummary(listing)}`;
   const shareWarmIntro = `Check out this place I found on WarpBnB: ${shareTitle}`;
 
   const handleShareOption = (optionId: 'copy' | 'email' | 'messages' | 'linkedin' | 'twitter' | 'embed') => {
@@ -880,7 +882,7 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                       width: '100%',
                       height: '100%',
                       objectFit: 'cover',
-                      objectPosition: 'center',
+                      objectPosition: mobileCarouselIndex === 0 ? coverPosition(listing.id) : 'center',
                       backgroundColor: '#111',
                       display: 'block',
                       verticalAlign: 'middle',
@@ -1041,7 +1043,7 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                 width: '100%',
                 height: '100%',
                 objectFit: 'cover',
-                objectPosition: 'center',
+                objectPosition: coverPosition(listing.id),
                 transition: 'transform 0.3s ease, opacity 0.38s ease, filter 0.38s ease',
                 opacity: isImageLoaded('main') ? 1 : 0,
                 filter: isImageLoaded('main') ? 'blur(0px)' : 'blur(8px)',
@@ -1270,7 +1272,7 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                 fontSize: '16px',
                 color: '#222',
               }}>
-                {listing.guest_capacity} guests · {listing.bedrooms} bedroom{listing.bedrooms !== 1 ? 's' : ''} · {listing.beds} bed{listing.beds !== 1 ? 's' : ''} · {listing.baths} bath{listing.baths !== 1 ? 's' : ''}
+                {listing.guest_capacity} guest{listing.guest_capacity !== 1 ? 's' : ''} · {accommodationSummary(listing)}
               </div>
               {listing.overall_rating != null && (
                 <div style={{
@@ -1350,52 +1352,44 @@ export function ListingDetailPage({ hideHeader = false }: { hideHeader?: boolean
                 borderBottom: '1px solid #EBEBEB',
                 marginBottom: '24px',
               }}>
-                {keyFeatures.map((feature: { title: string; description: string }, idx: number) => (
-                  <div key={idx} style={{
-                    display: 'flex',
-                    gap: '16px',
-                    marginBottom: idx < keyFeatures.length - 1 ? '24px' : 0,
-                  }}>
-                    <div style={{
-                      width: '24px',
-                      height: '24px',
+                {keyFeatures.map((feature: { title: string; description: string }, idx: number) => {
+                  const Icon = highlightIcon(listing.id, idx);
+                  return (
+                    <div key={idx} style={{
                       display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
+                      gap: '16px',
+                      marginBottom: idx < keyFeatures.length - 1 ? '24px' : 0,
                     }}>
-                      {idx === 0 && (
-                        <DoorOpen size={24} color="#222" strokeWidth={1.5} />
-                      )}
-                      {idx === 1 && (
-                        <Star size={24} color="#222" strokeWidth={1.5} />
-                      )}
-                      {idx === 2 && (
-                        <Clock size={24} color="#222" strokeWidth={1.5} />
-                      )}
-                      {idx === 3 && (
-                        <Shield size={24} color="#222" strokeWidth={1.5} />
-                      )}
-                    </div>
-                    <div>
                       <div style={{
-                        fontFamily: '"Figtree", sans-serif',
-                        fontSize: '16px',
-                        fontWeight: 500,
-                        color: '#222',
-                        marginBottom: '4px',
+                        width: '24px',
+                        height: '24px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
                       }}>
-                        {feature.title}
+                        {Icon && <Icon size={24} color="#222" strokeWidth={1.5} />}
                       </div>
-                      <div style={{
-                        fontFamily: '"Figtree", sans-serif',
-                        fontSize: '14px',
-                        color: '#717171',
-                      }}>
-                        {feature.description}
+                      <div>
+                        <div style={{
+                          fontFamily: '"Figtree", sans-serif',
+                          fontSize: '16px',
+                          fontWeight: 500,
+                          color: '#222',
+                          marginBottom: '4px',
+                        }}>
+                          {feature.title}
+                        </div>
+                        <div style={{
+                          fontFamily: '"Figtree", sans-serif',
+                          fontSize: '14px',
+                          color: '#717171',
+                        }}>
+                          {feature.description}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
